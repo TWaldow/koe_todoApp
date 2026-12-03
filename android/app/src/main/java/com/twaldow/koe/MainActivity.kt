@@ -16,14 +16,20 @@ import com.twaldow.koe.ui.folders.FolderManagementScreen
 import com.twaldow.koe.ui.main.MainScreen
 import com.twaldow.koe.ui.theme.KoeTheme
 import com.twaldow.koe.viewmodel.MainViewModel
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import androidx.activity.result.contract.ActivityResultContracts
 
 class MainActivity : ComponentActivity() {
+    private val localNetLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) localNetLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
         setContent {
             KoeTheme {
-                // Eine MainViewModel-Instanz fuer die ganze Activity, damit Edit-/Ordner-Screen
+                // Eine MainViewModel-Instanz fuer die ganze Activity, damit    Edit-/Ordner-Screen
                 // denselben Zustand sehen und per refresh() aktualisieren koennen.
                 val mainViewModel: MainViewModel = viewModel()
                 val navController = rememberNavController()
@@ -43,3 +49,4 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+

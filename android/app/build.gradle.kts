@@ -6,7 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// local.properties ist nicht committed (siehe local.properties.example). Backend-URL und
+//  ist nicht committed (siehe .example). Backend-URL und
 // API-Token landen so in BuildConfig statt hartcodiert im Quellcode.
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
