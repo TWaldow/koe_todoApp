@@ -14,6 +14,7 @@ import androidx.navigation.compose.rememberNavController
 import com.twaldow.koe.ui.edit.EditTodoScreen
 import com.twaldow.koe.ui.folders.FolderManagementScreen
 import com.twaldow.koe.ui.main.MainScreen
+import com.twaldow.koe.ui.settings.SettingsScreen
 import com.twaldow.koe.ui.theme.KoeTheme
 import com.twaldow.koe.viewmodel.MainViewModel
 import android.Manifest
@@ -43,6 +44,9 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("folders") {
                         FolderManagementScreen(navController = navController, mainViewModel = mainViewModel)
+                    }
+                    composable("settings") {
+                        SettingsScreen(navController = navController)
                     }
                 }
             }

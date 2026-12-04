@@ -27,6 +27,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.twaldow.koe.data.repository.VoiceRepository
+import com.twaldow.koe.data.settings.VoiceSettings
 import com.twaldow.koe.util.needsDarkText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -105,6 +107,16 @@ fun VoiceAddButton(
         }
     }
 
+    // Nur wenn die Einstellung "Text nach Aufnahme bearbeiten" aktiv ist, wird der Text statt
+    // sofort zu senden erst zur Bestätigung angezeigt (VoiceUiState.Confirming).
+    fun finishRecording(text: String) {
+        if (VoiceSettings.isEditAfterRecordingEnabled(context)) {
+            state = VoiceUiState.Confirming(text)
+        } else {
+            sendTranscript(text)
+        }
+    }
+
     val controller = remember {
         SpeechRecognizerController(
             context = context,
@@ -118,7 +130,7 @@ fun VoiceAddButton(
             },
             onFinalResult = { text ->
                 if (state is VoiceUiState.Recording || state is VoiceUiState.Pinned) {
-                    sendTranscript(text)
+                    finishRecording(text)
                 }
             },
             onError = { message ->
@@ -141,7 +153,7 @@ fun VoiceAddButton(
         scope.launch {
             delay(1500)
             if (state is VoiceUiState.Recording || state is VoiceUiState.Pinned) {
-                sendTranscript(lastPartialText)
+                finishRecording(lastPartialText)
             }
         }
     }
@@ -156,10 +168,16 @@ fun VoiceAddButton(
                 onRetry = { sendTranscript(s.transcript) },
                 onDismiss = { state = VoiceUiState.Idle },
             )
+            is VoiceUiState.Confirming -> ConfirmCard(
+                initialText = s.text,
+                onSend = { editedText -> sendTranscript(editedText) },
+                onCancel = { state = VoiceUiState.Idle },
+            )
             else -> {}
         }
 
         when (val s = state) {
+            is VoiceUiState.Confirming -> {}
             is VoiceUiState.Pinned -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(
@@ -294,6 +312,24 @@ private fun TranscriptBubble(text: String) {
 }
 
 @Composable
+private fun ConfirmCard(initialText: String, onSend: (String) -> Unit, onCancel: () -> Unit) {
+    var text by remember(initialText) { mutableStateOf(initialText) }
+    Card(modifier = Modifier.padding(bottom = 8.dp).widthIn(max = 280.dp)) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text("Erkannter Text") },
+            )
+            Row {
+                TextButton(onClick = onCancel) { Text("Abbrechen") }
+                TextButton(onClick = { onSend(text) }, enabled = text.isNotBlank()) { Text("Abschicken") }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ErrorCard(message: String, transcript: String, onRetry: () -> Unit, onDismiss: () -> Unit) {
     Card(modifier = Modifier.padding(bottom = 8.dp).widthIn(max = 280.dp)) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -321,6 +357,7 @@ private fun VoiceResultDialog(result: com.twaldow.koe.domain.model.VoiceResult, 
                 if (result.created.isEmpty() && result.skipped.isEmpty()) {
                     Text("Nichts erkannt.")
                 }
+                result.createdFolders.forEach { folder -> Text("📁 Ordner „${folder.name}“ angelegt") }
                 result.created.forEach { todo -> Text("✓ ${todo.text}") }
                 result.skipped.forEach { skipped ->
                     Text("– ${skipped.text} (${skipped.reason})", color = MaterialTheme.colorScheme.error)

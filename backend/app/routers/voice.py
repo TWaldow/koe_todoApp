@@ -3,6 +3,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import schemas
@@ -45,7 +46,7 @@ def create_voice_todos(data: schemas.VoiceRequest, db: Session = Depends(get_db)
     current_folder = db.get(Folder, data.folder_id) if data.folder_id else None
     current_folder_name = current_folder.name if current_folder else "Allgemein"
 
-    log.debug("Transkript: %r", data.text)
+    log.debug("Transkript-Länge: %d", len(data.text))
     start = time.perf_counter()
     try:
         items = claude_client.parse_transcript(
@@ -55,14 +56,15 @@ def create_voice_todos(data: schemas.VoiceRequest, db: Session = Depends(get_db)
             folder_names=list(folder_by_name.keys()),
             current_folder=current_folder_name,
         )
-    except (ValueError, KeyError, IndexError):
-        log.exception("Haiku-Antwort nicht parsebar")
+    except (ValueError, KeyError, IndexError) as e:
+        log.error("Haiku-Antwort nicht parsebar (%s)", type(e).__name__)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Could not parse response from Claude",
         )
-    except anthropic.APIError:
-        log.exception("Claude API Fehler")
+    except anthropic.APIError as e:
+        status_code = getattr(e, "status_code", None)
+        log.error("Claude API Fehler (%s, status_code=%s)", type(e).__name__, status_code)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Claude API not reachable",
@@ -70,7 +72,9 @@ def create_voice_todos(data: schemas.VoiceRequest, db: Session = Depends(get_db)
     claude_ms = (time.perf_counter() - start) * 1000
 
     created: list[Todo] = []
+    created_folders: list[Folder] = []
     skipped: list[dict] = []
+    next_folder_position = max((f.position for f in folders), default=-1) + 1
 
     for item in items:
         due_type = item.get("due_type")
@@ -79,7 +83,27 @@ def create_voice_todos(data: schemas.VoiceRequest, db: Session = Depends(get_db)
             skipped.append({"text": item["text"], "reason": "fixed_not_supported"})
             continue
 
-        folder_id = folder_by_name.get(item.get("folder"), folder_by_name.get("Allgemein"))
+        folder_name = item.get("folder")
+        if folder_name in folder_by_name:
+            folder_id = folder_by_name[folder_name]
+        elif item.get("new_folder") and folder_name:
+            new_folder = Folder(name=folder_name, color="#4169E1", position=next_folder_position)
+            db.add(new_folder)
+            try:
+                db.flush()
+            except IntegrityError:
+                # Name existiert doch schon (Race oder Groß-/Kleinschreibung) -> nachschlagen
+                db.rollback()
+                existing = db.scalar(select(Folder).where(Folder.name == folder_name))
+                folder_id = existing.id if existing else folder_by_name.get("Allgemein")
+            else:
+                next_folder_position += 1
+                folder_by_name[folder_name] = new_folder.id
+                created_folders.append(new_folder)
+                folder_id = new_folder.id
+        else:
+            folder_id = folder_by_name.get("Allgemein")
+
         recurrence = Recurrence(item.get("recurrence", "none"))
 
         todo = Todo(
@@ -98,6 +122,8 @@ def create_voice_todos(data: schemas.VoiceRequest, db: Session = Depends(get_db)
     today, day_start = logical_now(db)
     for todo in created:
         db.refresh(todo)
+    for folder in created_folders:
+        db.refresh(folder)
 
     log.info(
         "Haiku-Call %.0f ms, %d Todos erzeugt, %d übersprungen",
@@ -106,5 +132,6 @@ def create_voice_todos(data: schemas.VoiceRequest, db: Session = Depends(get_db)
     return schemas.VoiceResponse(
         created=[to_read(t, today, day_start) for t in created],
         skipped=skipped,
+        created_folders=[schemas.FolderRead.model_validate(f) for f in created_folders],
         question=None,
     )

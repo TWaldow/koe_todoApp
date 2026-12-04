@@ -11,13 +11,18 @@ Du zerlegst ein gesprochenes Transkript in ein oder mehrere Todos.
 Antworte NUR mit einem JSON-Array, kein Fließtext, keine Markdown-Fences.
 
 Format pro Todo:
-{"text": "", "folder": "", "important": false, "recurrence": "none",
- "due_type": null, "due_date": null}
+{"text": "", "folder": "", "new_folder": false, "important": false,
+ "recurrence": "none", "due_type": null, "due_date": null}
 
 - recurrence: "none" | "daily" | "weekly" | "monthly"
 - due_type: null | "deadline" | "fixed" (fixed = fester Termin mit Uhrzeit)
 - due_date: "YYYY-MM-DD" oder null
 - folder: einer der gegebenen Ordnernamen, sonst der aktuelle Ordner
+- new_folder: true nur, wenn im Transkript explizit ein Zielordner genannt wird, der
+  NICHT in der gegebenen Ordnerliste steht (z. B. "in Ordner Z", "neuer Ordner Z für...",
+  "Ordner Z anlegen"). Dann steht der gewünschte neue Name in "folder". Wird im
+  Transkript gar kein Ordner genannt, bleibt "folder" der aktuelle Ordner und
+  "new_folder" false - rate nie einfach einen Ordnernamen.
 """
 
 

@@ -45,9 +45,12 @@ async def log_requests(request: Request, call_next):
     start = time.perf_counter()
     try:
         response = await call_next(request)
-    except Exception:
+    except Exception as exc:
         ms = (time.perf_counter() - start) * 1000
-        access_log.exception("%s %s -> 500 (%.0f ms)", request.method, request.url.path, ms)
+        access_log.error(
+            "%s %s -> 500 (%.0f ms) (%s)",
+            request.method, request.url.path, ms, type(exc).__name__,
+        )
         raise
     ms = (time.perf_counter() - start) * 1000
     access_log.info("%s %s %d %.0fms", request.method, request.url.path, response.status_code, ms)

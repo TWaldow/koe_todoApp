@@ -8,5 +8,6 @@ data class SkippedItem(
 data class VoiceResult(
     val created: List<Todo>,
     val skipped: List<SkippedItem>,
+    val createdFolders: List<Folder>,
     val question: String?,
 )

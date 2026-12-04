@@ -20,5 +20,6 @@ data class SkippedItemDto(
 data class VoiceResponse(
     val created: List<TodoDto>,
     val skipped: List<SkippedItemDto>,
+    @SerialName("created_folders") val createdFolders: List<FolderDto> = emptyList(),
     val question: String? = null,
 )

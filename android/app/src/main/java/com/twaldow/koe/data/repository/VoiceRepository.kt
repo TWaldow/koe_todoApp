@@ -14,6 +14,7 @@ class VoiceRepository(private val api: KoeApi = NetworkModule.api) {
         return VoiceResult(
             created = response.created.map { it.toDomain() },
             skipped = response.skipped.map { SkippedItem(it.text, it.reason) },
+            createdFolders = response.createdFolders.map { it.toDomain() },
             question = response.question,
         )
     }

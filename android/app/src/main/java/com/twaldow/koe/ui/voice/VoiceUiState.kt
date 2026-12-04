@@ -8,6 +8,8 @@ sealed interface VoiceUiState {
     data class Recording(val partialText: String) : VoiceUiState
     /** Hochgeschoben: Aufnahme läuft weiter, Button ist in Senden/Abbrechen geteilt. */
     data class Pinned(val text: String) : VoiceUiState
+    /** Nur wenn die Einstellung "Text nach Aufnahme bearbeiten" aktiv ist. */
+    data class Confirming(val text: String) : VoiceUiState
     data class Sending(val text: String) : VoiceUiState
     data class Result(val result: VoiceResult) : VoiceUiState
     /** Schlägt der Request fehl, bleibt das Transkript erhalten (spec: nie verloren gehen). */

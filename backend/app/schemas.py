@@ -109,6 +109,7 @@ class SkippedItem(BaseModel):
 class VoiceResponse(BaseModel):
     created: list[TodoRead]
     skipped: list[SkippedItem]
+    created_folders: list[FolderRead] = []  # per Sprache neu angelegte Ordner
     question: str | None = None  # gesetzt -> nichts wurde gespeichert
 
 
