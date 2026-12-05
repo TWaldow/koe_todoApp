@@ -3,7 +3,7 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app import schemas
@@ -31,6 +31,19 @@ def require_folder(db: Session, folder_id: int) -> None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Folder not found")
 
 
+def is_urgent(today: date):
+    """Dringend-Bedingung (spec-v1.md Abschnitt 2): einmalig, Deadline, offen, wichtig,
+    <= 2 Tage bis fällig. Genutzt von `/todos/urgent` und zum Ausschluss aus `GET /todos`,
+    damit Dringende nicht zusätzlich unter „Einmalig“ erscheinen."""
+    return and_(
+        Todo.recurrence == Recurrence.NONE,
+        Todo.due_type == DueType.DEADLINE,
+        Todo.completed_at.is_(None),
+        Todo.important.is_(True),
+        Todo.due_date <= today + timedelta(days=2),
+    )
+
+
 # ---------- Lesen ----------
 
 @router.get("", response_model=list[schemas.TodoRead])
@@ -54,6 +67,7 @@ def list_todos(
     else:
         require_folder(db, folder_id)
         # Einmalige sind sichtbar, solange offen oder heute erledigt. Wiederkehrende immer.
+        # Dringende werden ausgeschlossen, die haben ihren eigenen Bereich (spec-v1.md Abschnitt 2).
         stmt = stmt.where(
             Todo.folder_id == folder_id,
             or_(
@@ -61,9 +75,13 @@ def list_todos(
                 Todo.completed_at.is_(None),
                 Todo.completed_at >= day_start,
             ),
+            ~is_urgent(today),
         )
 
-    todos = db.scalars(stmt.order_by(Todo.created_at, Todo.id)).all()
+    # Deadline zuerst (nächste Fälligkeit zuerst), Rest nach Erstellungsdatum (ältestes zuerst).
+    todos = db.scalars(
+        stmt.order_by(Todo.due_date.is_(None), Todo.due_date, Todo.created_at, Todo.id)
+    ).all()
     return [to_read(t, today, day_start) for t in todos]
 
 
@@ -72,15 +90,7 @@ def list_urgent(db: Session = Depends(get_db)):
     """Dringend-Bereich: einmalig, Deadline, offen, wichtig, <= 2 Tage bis fällig."""
     today, day_start = logical_now(db)
     todos = db.scalars(
-        select(Todo)
-        .where(
-            Todo.recurrence == Recurrence.NONE,
-            Todo.due_type == DueType.DEADLINE,
-            Todo.completed_at.is_(None),
-            Todo.important.is_(True),
-            Todo.due_date <= today + timedelta(days=2),
-        )
-        .order_by(Todo.due_date)  # am längsten Überfälliges oben
+        select(Todo).where(is_urgent(today)).order_by(Todo.due_date)  # am längsten Überfälliges oben
     ).all()
     return [to_read(t, today, day_start) for t in todos]
 
