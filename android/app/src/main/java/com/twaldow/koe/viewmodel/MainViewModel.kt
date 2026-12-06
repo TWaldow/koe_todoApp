@@ -5,8 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.twaldow.koe.data.repository.FolderRepository
 import com.twaldow.koe.data.repository.TodoRepository
 import com.twaldow.koe.domain.model.Folder
+import com.twaldow.koe.domain.model.Recurrence
 import com.twaldow.koe.domain.model.Todo
 import com.twaldow.koe.util.TodoSections
+import com.twaldow.koe.util.isUrgentCandidate
+import com.twaldow.koe.util.todoDisplayOrder
 import com.twaldow.koe.util.toSections
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +24,9 @@ data class MainUiState(
     val sections: TodoSections = TodoSections(emptyList(), emptyList(), emptyList(), emptyList()),
     val isLoading: Boolean = true,
     val error: String? = null,
+    /** Kurzlebige Fehlermeldung einer einzelnen Aktion (z. B. fehlgeschlagenes Abhaken), nicht
+     * der Lade-Fehler oben. Wird nach Anzeige per [MainViewModel.clearActionError] geleert. */
+    val actionError: String? = null,
 ) {
     val currentFolder: Folder? get() = folders.getOrNull(currentFolderIndex)
 }
@@ -75,28 +81,58 @@ class MainViewModel(
         loadFolders()
     }
 
-    fun completeTodo(id: Int) {
+    /** Abhaken/Rueckgaengig per Optimistic Update (kein Snackbar-Undo mehr, siehe
+     * spec-v1.md Abschnitt 4 - Rueckgaengig geht durch erneutes Antippen der Checkbox).
+     * Der lokale Zustand aendert sich sofort (kein Reload, kein Lade-Indikator); schlaegt der
+     * API-Call fehl, wird der vorherige Zustand wiederhergestellt und [actionError] gesetzt. */
+    fun completeTodo(todo: Todo) = toggle(todo, isDone = true) { todoRepository.completeTodo(todo.id) }
+
+    fun uncompleteTodo(todo: Todo) = toggle(todo, isDone = false) { todoRepository.uncompleteTodo(todo.id) }
+
+    fun clearActionError() {
+        _uiState.update { it.copy(actionError = null) }
+    }
+
+    private fun toggle(todo: Todo, isDone: Boolean, apiCall: suspend () -> Todo) {
+        _uiState.update { relocate(it, todo.copy(isDone = isDone)) }
         viewModelScope.launch {
             try {
-                todoRepository.completeTodo(id)
-                loadTodosForCurrentFolder()
-                loadUrgentTodos()
+                val fresh = apiCall()
+                _uiState.update { relocate(it, fresh) }
             } catch (e: Exception) {
-                _uiState.update { it.copy(error = e.message ?: e.toString()) }
+                // Zurück auf den unveraenderten Stand von `todo` - nur dieses Todo wird
+                // zurueckgesetzt, der Rest des inzwischen evtl. veraenderten Zustands bleibt.
+                _uiState.update { relocate(it, todo).copy(actionError = e.message ?: e.toString()) }
             }
         }
     }
 
-    fun uncompleteTodo(id: Int) {
-        viewModelScope.launch {
-            try {
-                todoRepository.uncompleteTodo(id)
-                loadTodosForCurrentFolder()
-                loadUrgentTodos()
-            } catch (e: Exception) {
-                _uiState.update { it.copy(error = e.message ?: e.toString()) }
-            }
+    /** Entfernt [updated] (per id) aus allen Listen und fuegt es sortiert dort wieder ein, wo
+     * es laut seinem (neuen) Stand hingehoert - Dringend oder sein normaler Abschnitt
+     * (siehe [isUrgentCandidate], [todoDisplayOrder]). */
+    private fun relocate(state: MainUiState, updated: Todo): MainUiState {
+        val withoutOld = state.copy(
+            urgentTodos = state.urgentTodos.filterNot { it.id == updated.id },
+            sections = state.sections.let { s ->
+                TodoSections(
+                    daily = s.daily.filterNot { it.id == updated.id },
+                    weekly = s.weekly.filterNot { it.id == updated.id },
+                    monthly = s.monthly.filterNot { it.id == updated.id },
+                    oneTime = s.oneTime.filterNot { it.id == updated.id },
+                )
+            },
+        )
+        if (!updated.isDone && isUrgentCandidate(updated)) {
+            return withoutOld.copy(urgentTodos = (withoutOld.urgentTodos + updated).sortedBy { it.dueDate })
         }
+        val sections = withoutOld.sections
+        val newSections = when (updated.recurrence) {
+            Recurrence.DAILY -> sections.copy(daily = (sections.daily + updated).sortedWith(todoDisplayOrder))
+            Recurrence.WEEKLY -> sections.copy(weekly = (sections.weekly + updated).sortedWith(todoDisplayOrder))
+            Recurrence.MONTHLY -> sections.copy(monthly = (sections.monthly + updated).sortedWith(todoDisplayOrder))
+            Recurrence.NONE -> sections.copy(oneTime = (sections.oneTime + updated).sortedWith(todoDisplayOrder))
+        }
+        return withoutOld.copy(sections = newSections)
     }
 
     private fun loadTodosForCurrentFolder() {
