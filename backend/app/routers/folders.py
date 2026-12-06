@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy import select, update, delete, func
@@ -63,15 +65,24 @@ def update_folder(folder_id: int, data: schemas.FolderUpdate, db: Session = Depe
 
 
 @router.delete("/{folder_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_folder(folder_id: int, db: Session = Depends(get_db)):
-    """Ordner löschen. 409 bei "Allgemein" (is_system)."""
+def delete_folder(
+    folder_id: int,
+    todos: Literal["move", "delete"] = "move",
+    db: Session = Depends(get_db),
+):
+    """Ordner löschen. 409 bei "Allgemein" (is_system). `todos` bestimmt, was mit seinen
+    Todos passiert (auch ausgeblendete erledigte): `move` (Standard) verschiebt sie nach
+    Allgemein, `delete` löscht sie mit."""
     folder = db.get(Folder, folder_id)
     if folder is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Folder not found")
     if folder.is_system:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="System folder cannot be deleted")
 
-    general = db.scalar(select(Folder).where(Folder.is_system))
-    db.execute(update(Todo).where(Todo.folder_id == folder_id).values(folder_id=general.id))
+    if todos == "delete":
+        db.execute(delete(Todo).where(Todo.folder_id == folder_id))
+    else:
+        general = db.scalar(select(Folder).where(Folder.is_system))
+        db.execute(update(Todo).where(Todo.folder_id == folder_id).values(folder_id=general.id))
     db.delete(folder)
     db.commit()

@@ -121,11 +121,13 @@ class SettingsRead(BaseModel):
 
     timezone: str
     reset_hour: int
+    urgent_days: int
 
 
 class SettingsUpdate(BaseModel):
     timezone: str | None = None
     reset_hour: int | None = Field(default=None, ge=0, le=23)
+    urgent_days: int | None = Field(default=None, ge=0, le=14)
 
     @field_validator("timezone")
     @classmethod
