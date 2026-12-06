@@ -148,7 +148,9 @@ fun EditTodoScreen(
             TopAppBar(
                 title = { Text(if (initial == null) "Todo anlegen" else "Todo bearbeiten") },
                 navigationIcon = {
-                    TextButton(onClick = { navController.popBackStack() }) { Text("Abbrechen") }
+                    TextButton(onClick = {
+                        if (navController.previousBackStackEntry != null) navController.popBackStack()
+                    }) { Text("Abbrechen") }
                 },
             )
         },

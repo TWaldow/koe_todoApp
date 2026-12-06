@@ -44,8 +44,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -73,6 +75,35 @@ fun MainScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    // Schuetzt gegen schnelles Doppel-Tippen: ohne diese Sperre starten zwei ueberlappende
+    // Coroutines auf demselben drawerState, bzw. navigate() wird zweimal aufgerufen, bevor
+    // der Screen-Wechsel greift (siehe Bugfix-Notiz in docs/CONTEXT.md).
+    var isDrawerBusy by remember { mutableStateOf(false) }
+
+    fun openDrawer() {
+        if (isDrawerBusy) return
+        isDrawerBusy = true
+        scope.launch {
+            try {
+                if (drawerState.isOpen) drawerState.close() else drawerState.open()
+            } finally {
+                isDrawerBusy = false
+            }
+        }
+    }
+
+    fun closeDrawerThen(action: () -> Unit) {
+        if (isDrawerBusy) return
+        isDrawerBusy = true
+        scope.launch {
+            try {
+                drawerState.close()
+            } finally {
+                isDrawerBusy = false
+            }
+            action()
+        }
+    }
 
     fun onToggle(todo: Todo) {
         if (todo.isDone) {
@@ -90,12 +121,12 @@ fun MainScreen(
 
     fun onEdit(todo: Todo) {
         viewModel.pendingEditTodo = todo
-        navController.navigate("edit_todo")
+        navController.navigate("edit_todo") { launchSingleTop = true }
     }
 
     fun onAdd() {
         viewModel.pendingEditTodo = null
-        navController.navigate("edit_todo")
+        navController.navigate("edit_todo") { launchSingleTop = true }
     }
 
     ModalNavigationDrawer(
@@ -108,8 +139,7 @@ fun MainScreen(
                     icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
                     selected = false,
                     onClick = {
-                        scope.launch { drawerState.close() }
-                        navController.navigate("settings")
+                        closeDrawerThen { navController.navigate("settings") { launchSingleTop = true } }
                     },
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                 )
@@ -118,8 +148,7 @@ fun MainScreen(
                     icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
                     selected = false,
                     onClick = {
-                        scope.launch { drawerState.close() }
-                        navController.navigate("folders")
+                        closeDrawerThen { navController.navigate("folders") { launchSingleTop = true } }
                     },
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                 )
@@ -159,8 +188,8 @@ fun MainScreen(
                     folder = folders[pagerState.currentPage],
                     folderCount = folders.size,
                     currentIndex = pagerState.currentPage,
-                    onMenuClick = { scope.launch { drawerState.open() } },
-                    onHeaderClick = { navController.navigate("folders") },
+                    onMenuClick = { openDrawer() },
+                    onHeaderClick = { navController.navigate("folders") { launchSingleTop = true } },
                 )
 
                 Surface(

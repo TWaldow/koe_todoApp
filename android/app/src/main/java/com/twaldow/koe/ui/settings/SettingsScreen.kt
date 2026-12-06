@@ -40,7 +40,9 @@ fun SettingsScreen(navController: NavHostController) {
             TopAppBar(
                 title = { Text("Einstellungen") },
                 navigationIcon = {
-                    TextButton(onClick = { navController.popBackStack() }) { Text("Zurück") }
+                    TextButton(onClick = {
+                        if (navController.previousBackStackEntry != null) navController.popBackStack()
+                    }) { Text("Zurück") }
                 },
             )
         },

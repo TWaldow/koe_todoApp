@@ -66,7 +66,9 @@ fun FolderManagementScreen(
             TopAppBar(
                 title = { Text("Ordner") },
                 navigationIcon = {
-                    TextButton(onClick = { navController.popBackStack() }) { Text("Zurück") }
+                    TextButton(onClick = {
+                        if (navController.previousBackStackEntry != null) navController.popBackStack()
+                    }) { Text("Zurück") }
                 },
             )
         },
