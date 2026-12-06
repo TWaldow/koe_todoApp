@@ -97,23 +97,28 @@ private fun hslToHex(h: Double, s: Double, l: Double): String {
     return "#%02X%02X%02X".format(r, g, b)
 }
 
+private const val RED_HUE_DEGREES = 0.0
+private const val RED_SATURATION = 0.85
+private const val HUE_TOO_CLOSE_TO_RED_DEGREES = 35.0
+
 /**
- * Komplementärfarbe (Hue +180°) von [folderColorHex] für das "seit X Tagen überfällig"-
- * Label (siehe spec-v1.md §4). Zuerst wird nur die Helligkeit (HSL L) verschoben, bis der
- * Kontrast zum tatsächlichen Zeilenhintergrund [rowBackgroundHex] mindestens [minContrast]
- * erreicht; reicht das nicht (z. B. auf einer wichtigen Zeile in Ordnerfarbe selbst), fällt
- * die Farbe auf Schwarz/Weiß zurück (per [needsDarkText]).
+ * Rot für das "seit X Tagen überfällig"-Label (siehe spec-v1.md §4). Zuerst wird nur die
+ * Helligkeit (HSL L) eines roten Tons verschoben, bis der Kontrast zum tatsächlichen
+ * Zeilenhintergrund [rowBackgroundHex] mindestens [minContrast] erreicht. Liegt
+ * [folderColorHex] selbst schon farblich nah an Rot (z. B. eine rote Ordnerfarbe) oder reicht
+ * kein roter Ton für ausreichenden Kontrast, fällt die Farbe auf Schwarz zurück.
  */
 fun overdueLabelColorHex(folderColorHex: String, rowBackgroundHex: String, minContrast: Double = 4.5): String {
     val (r, g, b) = hexToRgb(folderColorHex)
-    val (hue, saturation, _) = rgbToHsl(r, g, b)
-    val complementHue = (hue + 180.0) % 360.0
+    val (folderHue, _, _) = rgbToHsl(r, g, b)
+    val hueDistanceToRed = min(folderHue, 360.0 - folderHue)
+    if (hueDistanceToRed <= HUE_TOO_CLOSE_TO_RED_DEGREES) return "#000000"
 
     var lightness = 0.0
     while (lightness <= 1.0) {
-        val candidateHex = hslToHex(complementHue, saturation, lightness)
+        val candidateHex = hslToHex(RED_HUE_DEGREES, RED_SATURATION, lightness)
         if (contrastRatio(candidateHex, rowBackgroundHex) >= minContrast) return candidateHex
         lightness += 0.05
     }
-    return if (needsDarkText(rowBackgroundHex)) "#000000" else "#FFFFFF"
+    return "#000000"
 }
