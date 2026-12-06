@@ -47,6 +47,19 @@ android/   Android-App und Widgets
 
 ## Setup
 
+### Tailscale (Fernzugriff)
+
+Die App spricht das Backend immer über Tailscale an, nicht übers lokale WLAN.
+
+- Auf dem Pi: Tailscale installieren und einloggen (`tailscale up`), Tag
+  `tag:koe-server` setzen. Die Tailscale-ACL erlaubt eingehend nur Port 8000
+  auf diesem Tag.
+- Auf dem Handy: Tailscale-App installieren, einloggen, als Always-on-VPN
+  aktivieren (Android-Einstellungen -> VPN -> Tailscale -> "Immer aktiv").
+  Die App selbst enthält keine VPN-Logik.
+- MagicDNS-Name des Pis (z. B. `pi-name.tailnet-xyz.ts.net`) im Tailscale-
+  Admin-Dashboard nachsehen.
+
 ### Backend starten
 
 ```
@@ -56,26 +69,23 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 (`backend/.env` muss existieren, siehe Kommentare darin für die nötigen Werte.)
 
-`--host 0.0.0.0` ist wichtig, sonst ist der Server nur vom PC selbst erreichbar, nicht vom
-Handy im WLAN. Falls Windows beim ersten Start eine Firewall-Eingabeaufforderung zeigt
-(oder nicht erreichbar bleibt), muss eingehender Traffic auf Port 8000 erlaubt werden
-(Windows-Firewall -> Eingehende Regeln -> für Python/uvicorn bzw. den Port freigeben).
+`--host 0.0.0.0` ist wichtig, sonst ist der Server nur vom Pi selbst erreichbar, nicht
+über Tailscale vom Handy.
 
-Erreichbarkeit prüfen: `curl http://<LAN-IP-des-Rechners>:8000/health` sollte
-`{"status":"ok"}` liefern - einmal vom Rechner selbst, einmal vom Handy-Browser aus.
+Erreichbarkeit prüfen: `curl http://<magicdns-name>.ts.net:8000/health` sollte
+`{"status":"ok"}` liefern - einmal vom Pi selbst, einmal vom Handy-Browser aus (bei
+aktivem Tailscale-VPN).
 
 ### Android-App bauen und installieren
 
 1. `android/local.properties.example` nach `android/local.properties` kopieren und ausfüllen:
    - `sdk.dir`: Pfad zum Android SDK
-   - `koe.baseUrl`: `http://<LAN-IP-des-Rechners>:8000/` (Emulator: `http://10.0.2.2:8000/`)
+   - `koe.baseUrl`: `http://<pi-name>.<tailnet>.ts.net:8000/` (Notfall ohne
+     Tailscale oder Emulator: siehe auskommentierte Alternativen in der Datei)
    - `koe.apiToken`: muss zu `API_TOKEN` in `backend/.env` passen
-2. Falls sich die LAN-IP ändert, auch
-   `android/app/src/main/res/xml/network_security_config.xml` anpassen - dort ist
-   Klartext-HTTP nur für die dort eingetragenen Adressen erlaubt.
-3. Gerät per USB oder drahtlosem Debugging verbinden (`adb devices` muss es zeigen; bei
+2. Gerät per USB oder drahtlosem Debugging verbinden (`adb devices` muss es zeigen; bei
    WLAN-Debugging ggf. `adb mdns services` zur Fehlersuche, falls die Verbindung abreißt).
-4. Bauen und installieren:
+3. Bauen und installieren:
    ```
    cd android
    ./gradlew :app:assembleDebug
@@ -83,8 +93,8 @@ Erreichbarkeit prüfen: `curl http://<LAN-IP-des-Rechners>:8000/health` sollte
    ```
    Oder einfach über Android Studio "Run" auf das verbundene Gerät.
 
-Handy und Rechner müssen im selben WLAN sein (Thin Client - die App lädt bei jeder
-Aktion frisch vom Backend, es gibt keinen Offline-Modus).
+Auf dem Handy muss Tailscale als Always-on-VPN aktiv sein (Thin Client - die App lädt
+bei jeder Aktion frisch vom Backend, es gibt keinen Offline-Modus).
 
 ### Tests
 
@@ -102,3 +112,5 @@ Abhaken mit Rückgängig-Snackbar, Bearbeiten/Löschen-Formular, Ordnerverwaltun
 Sprachaufnahme über den Hinzufügen-Button (SpeechRecognizer de-DE -> `/voice-todos`).
 Nicht umgesetzt: Home-Screen-Widgets (Slice 3), Kalender-Anbindung, `/settings`
 (Backend liefert dafür bewusst `501`).
+
+Fernzugriff über Tailscale (Always-on-VPN auf dem Handy, MagicDNS-Name statt LAN-IP).
