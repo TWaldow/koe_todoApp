@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -20,15 +21,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -61,6 +72,7 @@ fun MainScreen(
     val folders = uiState.folders
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
 
     fun onToggle(todo: Todo) {
         if (todo.isDone) {
@@ -86,48 +98,84 @@ fun MainScreen(
         navController.navigate("edit_todo")
     }
 
-    Scaffold(
-        modifier = modifier,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            VoiceAddButton(
-                folderId = uiState.currentFolder?.id,
-                folderColorHex = uiState.currentFolder?.color ?: "#4169E1",
-                onManualAdd = { onAdd() },
-                onCreated = { viewModel.refresh() },
-            )
-        },
-    ) { padding ->
-        if (folders.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                if (uiState.error != null) {
-                    Text("Fehler: ${uiState.error}")
-                } else {
-                    CircularProgressIndicator()
-                }
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = drawerState.isOpen,
+        drawerContent = {
+            ModalDrawerSheet {
+                NavigationDrawerItem(
+                    label = { Text("Einstellungen") },
+                    icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                    selected = false,
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        navController.navigate("settings")
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+                NavigationDrawerItem(
+                    label = { Text("Ordner verwalten") },
+                    icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
+                    selected = false,
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        navController.navigate("folders")
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
             }
-            return@Scaffold
-        }
-
-        val pagerState = rememberPagerState(initialPage = 0) { folders.size }
-        LaunchedEffect(pagerState.currentPage) {
-            viewModel.selectFolder(pagerState.currentPage)
-        }
-
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            FolderHeader(
-                folder = folders[pagerState.currentPage],
-                folderCount = folders.size,
-                currentIndex = pagerState.currentPage,
-                onHeaderClick = { navController.navigate("folders") },
-            )
-
-            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
-                if (page == uiState.currentFolderIndex && !uiState.isLoading) {
-                    FolderTodoList(folder = folders[page], uiState = uiState, onToggle = ::onToggle, onEdit = ::onEdit)
-                } else {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        },
+    ) {
+        Scaffold(
+            modifier = modifier,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            floatingActionButton = {
+                VoiceAddButton(
+                    folderId = uiState.currentFolder?.id,
+                    folderColorHex = uiState.currentFolder?.color ?: "#4169E1",
+                    onManualAdd = { onAdd() },
+                    onCreated = { viewModel.refresh() },
+                )
+            },
+        ) { padding ->
+            if (folders.isEmpty()) {
+                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                    if (uiState.error != null) {
+                        Text("Fehler: ${uiState.error}")
+                    } else {
                         CircularProgressIndicator()
+                    }
+                }
+                return@Scaffold
+            }
+
+            val pagerState = rememberPagerState(initialPage = 0) { folders.size }
+            LaunchedEffect(pagerState.currentPage) {
+                viewModel.selectFolder(pagerState.currentPage)
+            }
+
+            Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+                FolderHeader(
+                    folder = folders[pagerState.currentPage],
+                    folderCount = folders.size,
+                    currentIndex = pagerState.currentPage,
+                    onMenuClick = { scope.launch { drawerState.open() } },
+                    onHeaderClick = { navController.navigate("folders") },
+                )
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                    color = MaterialTheme.colorScheme.background,
+                ) {
+                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                        if (page == uiState.currentFolderIndex && !uiState.isLoading) {
+                            FolderTodoList(folder = folders[page], uiState = uiState, onToggle = ::onToggle, onEdit = ::onEdit)
+                        } else {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
+                        }
                     }
                 }
             }
@@ -136,22 +184,37 @@ fun MainScreen(
 }
 
 @Composable
-private fun FolderHeader(folder: Folder, folderCount: Int, currentIndex: Int, onHeaderClick: () -> Unit) {
-    val color = parseColor(folder.color)
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 12.dp).clickable { onHeaderClick() },
-        horizontalAlignment = Alignment.CenterHorizontally,
+private fun FolderHeader(
+    folder: Folder,
+    folderCount: Int,
+    currentIndex: Int,
+    onMenuClick: () -> Unit,
+    onHeaderClick: () -> Unit,
+) {
+    val backgroundColor by animateColorAsState(targetValue = parseColor(folder.color), label = "folderHeaderColor")
+    val contentColor = if (needsDarkText(folder.color)) Color.Black else Color.White
+
+    Box(
+        modifier = Modifier.fillMaxWidth().background(backgroundColor).padding(top = 24.dp, bottom = 28.dp),
     ) {
-        Text(text = folder.name, style = MaterialTheme.typography.headlineMedium, color = color)
-        if (folderCount > 1) {
-            Row(modifier = Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                repeat(folderCount) { index ->
-                    val dotColor = if (index == currentIndex) color else MaterialTheme.colorScheme.outlineVariant
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .background(dotColor, CircleShape)
-                    )
+        IconButton(onClick = onMenuClick, modifier = Modifier.align(Alignment.TopStart)) {
+            Icon(Icons.Filled.Menu, contentDescription = "Menü öffnen", tint = contentColor)
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth().clickable { onHeaderClick() },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(text = folder.name, style = MaterialTheme.typography.headlineMedium, color = contentColor)
+            if (folderCount > 1) {
+                Row(modifier = Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    repeat(folderCount) { index ->
+                        val dotColor = if (index == currentIndex) contentColor else contentColor.copy(alpha = 0.4f)
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .background(dotColor, CircleShape)
+                        )
+                    }
                 }
             }
         }
