@@ -4,16 +4,20 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -32,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,14 +45,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.twaldow.koe.data.repository.VoiceRepository
 import com.twaldow.koe.data.settings.VoiceSettings
 import com.twaldow.koe.util.needsDarkText
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -176,131 +185,199 @@ fun VoiceAddButton(
             else -> {}
         }
 
-        when (val s = state) {
-            is VoiceUiState.Confirming -> {}
-            is VoiceUiState.Pinned -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .border(width = 2.dp, color = folderColor, shape = CircleShape)
-                            .clickable {
-                                controller.cancel()
-                                state = VoiceUiState.Idle
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Filled.Close, contentDescription = "Abbrechen", tint = folderColor)
+        // Confirming hat keinen Button (Bestätigungskarte ersetzt ihn); alle anderen Zustände
+        // teilen sich EINEN Composable-Aufruf (VoiceButtonCluster), damit die laufende Geste
+        // (der Finger ist ja noch unten) nicht durch einen Node-Wechsel abgebrochen wird - siehe
+        // Kommentar dort.
+        if (state !is VoiceUiState.Confirming) {
+            VoiceButtonCluster(
+                state = state,
+                folderColor = folderColor,
+                onColor = onColor,
+                onTap = onManualAdd,
+                onHoldStart = {
+                    if (!hasAudioPermission) {
+                        permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        false
+                    } else if (!controller.isAvailable) {
+                        state = VoiceUiState.Error("", "Spracherkennung auf diesem Gerät nicht verfügbar")
+                        false
+                    } else {
+                        lastPartialText = ""
+                        state = VoiceUiState.Recording("")
+                        controller.start()
+                        true
                     }
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .background(folderColor, CircleShape)
-                            .clickable { stopAndSend() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Filled.Check, contentDescription = "Senden", tint = onColor)
-                    }
-                }
-            }
-            is VoiceUiState.Sending -> {
-                Box(modifier = Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = folderColor)
-                }
-            }
-            else -> {
-                // Idle/Recording/Error/Result teilen sich bewusst EINEN Composable-Aufruf (fester
-                // Call-Site): wechselt man z. B. bei Idle->Recording in einen eigenen `when`-Zweig,
-                // baut Compose eine neue Node und die laufende Geste (der Finger ist ja noch unten)
-                // würde abgebrochen - mit einem gemeinsamen Aufruf bleibt pointerInput über den
-                // ganzen Press-Hold-Drag-Vorgang hinweg an derselben Node und damit am Leben.
-                PressToRecordButton(
-                    onTap = onManualAdd,
-                    onHoldStart = {
-                        if (!hasAudioPermission) {
-                            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                            false
-                        } else if (!controller.isAvailable) {
-                            state = VoiceUiState.Error("", "Spracherkennung auf diesem Gerät nicht verfügbar")
-                            false
-                        } else {
-                            lastPartialText = ""
-                            state = VoiceUiState.Recording("")
-                            controller.start()
-                            true
-                        }
-                    },
-                    onPin = { state = VoiceUiState.Pinned((state as? VoiceUiState.Recording)?.partialText ?: "") },
-                    onReleaseWithoutPin = { stopAndSend() },
-                    recording = state is VoiceUiState.Recording,
-                    color = folderColor,
-                )
-                if (s is VoiceUiState.Result) {
-                    VoiceResultDialog(result = s.result, onDismiss = { state = VoiceUiState.Idle })
-                }
-            }
+                },
+                onPin = { state = VoiceUiState.Pinned((state as? VoiceUiState.Recording)?.partialText ?: "") },
+                onReleaseWithoutPin = { stopAndSend() },
+                onCancelPinned = {
+                    controller.cancel()
+                    state = VoiceUiState.Idle
+                },
+                onSendPinned = { stopAndSend() },
+            )
+        }
+
+        (state as? VoiceUiState.Result)?.let { result ->
+            VoiceResultDialog(result = result.result, onDismiss = { state = VoiceUiState.Idle })
         }
     }
 }
 
 /**
- * Eigene Gestenerkennung statt combinedClickable: wir brauchen Tippen, Halten *und* ein
- * Hochziehen während des Haltens gleichzeitig - dafür reichen die Standard-Click-Modifier
- * nicht. awaitFirstDown/waitForUpOrCancellation sind dieselben Bausteine, aus denen
- * detectTapGestures selbst gebaut ist.
+ * Vereint Hinzufügen-/Senden-Kreis und Abbrechen-Kreis in EINEM Composable (siehe Aufrufer),
+ * damit die Press-Hold-Drag-Geste über Idle→Recording→Pinned→Sending hinweg an derselben
+ * Node bleibt. Die eigentliche Gestenerkennung (Tippen vs. Halten vs. Hochziehen-zum-Fixieren)
+ * ist unverändert aus PressToRecordButton übernommen - [dragOffsetY]/[pinProgress]/[isPressed]
+ * sind reine Darstellung und ändern keine der bestehenden Entscheidungen (onTap/onHoldStart/
+ * onPin/onReleaseWithoutPin werden exakt wie bisher und an denselben Stellen aufgerufen).
  */
 @Composable
-private fun PressToRecordButton(
+private fun VoiceButtonCluster(
+    state: VoiceUiState,
+    folderColor: Color,
+    onColor: Color,
     onTap: () -> Unit,
     onHoldStart: () -> Boolean,
     onPin: () -> Unit,
     onReleaseWithoutPin: () -> Unit,
-    recording: Boolean = false,
-    color: Color = MaterialTheme.colorScheme.primary,
+    onCancelPinned: () -> Unit,
+    onSendPinned: () -> Unit,
 ) {
-    val pinThresholdPx = with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.toPx() }
+    val density = LocalDensity.current
+    val pinThresholdPx = with(density) { 64.dp.toPx() }
+    val splitGapPx = with(density) { 72.dp.toPx() }
+    val animScope = rememberCoroutineScope()
 
-    Box(
-        modifier = Modifier
-            .size(56.dp)
-            .background(if (recording) color else MaterialTheme.colorScheme.primaryContainer, CircleShape)
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val longPressMillis = viewConfiguration.longPressTimeoutMillis
-                    val upBeforeLongPress = withTimeoutOrNull(longPressMillis) { waitForUpOrCancellation() }
-                    if (upBeforeLongPress != null) {
-                        onTap()
-                        return@awaitEachGesture
-                    }
-                    val started = onHoldStart()
-                    if (!started) return@awaitEachGesture
+    // dragOffsetY: px, 0 (Ruheposition) bis -pinThresholdPx (Lock-Schwelle) - folgt beim Ziehen
+    // 1:1 dem Finger (snapTo), federt danach zurück (animateTo). pinProgress: 0 = ein Kreis,
+    // 1 = voll aufgeteilt in Senden/Abbrechen.
+    val dragOffsetY = remember { Animatable(0f) }
+    val pinProgress = remember { Animatable(0f) }
+    var isPressed by remember { mutableStateOf(false) }
 
-                    var pinned = false
-                    var totalDragY = 0f
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) {
-                            if (!pinned) onReleaseWithoutPin()
-                            break
+    val isPinned = state is VoiceUiState.Pinned
+    val isSending = state is VoiceUiState.Sending
+    val isFilled = state is VoiceUiState.Recording || isPinned || isSending
+    val springSpec = spring<Float>(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
+
+    LaunchedEffect(isPinned) {
+        pinProgress.animateTo(if (isPinned) 1f else 0f, springSpec)
+    }
+
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.92f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "voiceButtonPressScale",
+    )
+
+    Box(contentAlignment = Alignment.Center) {
+        // Abbrechen-Kreis: fährt beim Fixieren nach links raus, beim Entsperren zurück in den
+        // Hauptkreis (gemeinsame vertikale Position mit dragOffsetY).
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .offset { IntOffset((-pinProgress.value * splitGapPx).roundToInt(), dragOffsetY.value.roundToInt()) }
+                .graphicsLayer { alpha = pinProgress.value }
+                .border(width = 2.dp, color = folderColor, shape = CircleShape)
+                .then(
+                    if (isPinned) {
+                        Modifier.clickable {
+                            animScope.launch { dragOffsetY.animateTo(0f, springSpec) }
+                            onCancelPinned()
                         }
-                        totalDragY += change.positionChange().y
-                        change.consume()
-                        if (!pinned && totalDragY < -pinThresholdPx) {
-                            pinned = true
-                            onPin()
+                    } else {
+                        Modifier
+                    }
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.Close, contentDescription = "Abbrechen", tint = folderColor)
+        }
+
+        // Hauptkreis: Hinzufügen-Button, der beim Hochschieben nach oben folgt und am Lock-Punkt
+        // zum "Senden"-Kreis wird (Icon crossfaded Add -> Check).
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+                .offset { IntOffset(0, dragOffsetY.value.roundToInt()) }
+                .background(if (isFilled) folderColor else MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                .then(
+                    if (isPinned) {
+                        Modifier.clickable {
+                            animScope.launch { dragOffsetY.animateTo(0f, springSpec) }
+                            onSendPinned()
+                        }
+                    } else {
+                        Modifier.pointerInput(Unit) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                isPressed = true
+                                try {
+                                    val longPressMillis = viewConfiguration.longPressTimeoutMillis
+                                    val upBeforeLongPress = withTimeoutOrNull(longPressMillis) { waitForUpOrCancellation() }
+                                    if (upBeforeLongPress != null) {
+                                        onTap()
+                                        return@awaitEachGesture
+                                    }
+                                    val started = onHoldStart()
+                                    if (!started) return@awaitEachGesture
+
+                                    var pinned = false
+                                    var totalDragY = 0f
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                        if (!change.pressed) {
+                                            if (!pinned) {
+                                                onReleaseWithoutPin()
+                                                animScope.launch { dragOffsetY.animateTo(0f, springSpec) }
+                                            }
+                                            break
+                                        }
+                                        totalDragY += change.positionChange().y
+                                        change.consume()
+                                        // snapTo ist eine normale suspend fun, die der restricted
+                                        // Coroutine-Scope von awaitPointerEvent() nicht direkt
+                                        // aufrufen darf - deshalb über eine eigene Coroutine.
+                                        if (!pinned) {
+                                            val clamped = totalDragY.coerceIn(-pinThresholdPx, 0f)
+                                            animScope.launch { dragOffsetY.snapTo(clamped) }
+                                        }
+                                        if (!pinned && totalDragY < -pinThresholdPx) {
+                                            pinned = true
+                                            onPin()
+                                            animScope.launch { dragOffsetY.snapTo(-pinThresholdPx) }
+                                        }
+                                    }
+                                } finally {
+                                    isPressed = false
+                                }
+                            }
                         }
                     }
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Filled.Add,
-            contentDescription = "Todo anlegen (tippen) oder aufnehmen (halten)",
-            tint = if (recording) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
-        )
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isSending) {
+                CircularProgressIndicator(color = onColor, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+            } else {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = "Todo anlegen (tippen) oder aufnehmen (halten)",
+                    tint = if (isFilled) onColor else MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.graphicsLayer { alpha = 1f - pinProgress.value },
+                )
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = "Senden",
+                    tint = onColor,
+                    modifier = Modifier.graphicsLayer { alpha = pinProgress.value },
+                )
+            }
+        }
     }
 }
 

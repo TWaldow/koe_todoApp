@@ -2,54 +2,81 @@ package com.twaldow.koe.ui.main
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.domain.model.Todo
+import com.twaldow.koe.ui.common.SystemBarIcons
 import com.twaldow.koe.ui.voice.VoiceAddButton
 import com.twaldow.koe.util.needsDarkText
+import com.twaldow.koe.util.overdueLabelColorHex
 import com.twaldow.koe.viewmodel.MainUiState
 import com.twaldow.koe.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 
 private fun parseColor(hex: String): Color = Color(android.graphics.Color.parseColor(hex))
+
+private fun colorToHex(color: Color): String = "#%06X".format(color.toArgb() and 0xFFFFFF)
 
 @Composable
 fun MainScreen(
@@ -61,6 +88,36 @@ fun MainScreen(
     val folders = uiState.folders
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    // Schuetzt gegen schnelles Doppel-Tippen: ohne diese Sperre starten zwei ueberlappende
+    // Coroutines auf demselben drawerState, bzw. navigate() wird zweimal aufgerufen, bevor
+    // der Screen-Wechsel greift (siehe Bugfix-Notiz in docs/CONTEXT.md).
+    var isDrawerBusy by remember { mutableStateOf(false) }
+
+    fun openDrawer() {
+        if (isDrawerBusy) return
+        isDrawerBusy = true
+        scope.launch {
+            try {
+                if (drawerState.isOpen) drawerState.close() else drawerState.open()
+            } finally {
+                isDrawerBusy = false
+            }
+        }
+    }
+
+    fun closeDrawerThen(action: () -> Unit) {
+        if (isDrawerBusy) return
+        isDrawerBusy = true
+        scope.launch {
+            try {
+                drawerState.close()
+            } finally {
+                isDrawerBusy = false
+            }
+            action()
+        }
+    }
 
     fun onToggle(todo: Todo) {
         if (todo.isDone) {
@@ -78,56 +135,97 @@ fun MainScreen(
 
     fun onEdit(todo: Todo) {
         viewModel.pendingEditTodo = todo
-        navController.navigate("edit_todo")
+        navController.navigate("edit_todo") { launchSingleTop = true }
     }
 
     fun onAdd() {
         viewModel.pendingEditTodo = null
-        navController.navigate("edit_todo")
+        navController.navigate("edit_todo") { launchSingleTop = true }
     }
 
-    Scaffold(
-        modifier = modifier,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            VoiceAddButton(
-                folderId = uiState.currentFolder?.id,
-                folderColorHex = uiState.currentFolder?.color ?: "#4169E1",
-                onManualAdd = { onAdd() },
-                onCreated = { viewModel.refresh() },
-            )
-        },
-    ) { padding ->
-        if (folders.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                if (uiState.error != null) {
-                    Text("Fehler: ${uiState.error}")
-                } else {
-                    CircularProgressIndicator()
-                }
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = drawerState.isOpen,
+        drawerContent = {
+            ModalDrawerSheet {
+                NavigationDrawerItem(
+                    label = { Text("Einstellungen") },
+                    icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                    selected = false,
+                    onClick = {
+                        closeDrawerThen { navController.navigate("settings") { launchSingleTop = true } }
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+                NavigationDrawerItem(
+                    label = { Text("Ordner verwalten") },
+                    icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
+                    selected = false,
+                    onClick = {
+                        closeDrawerThen { navController.navigate("folders") { launchSingleTop = true } }
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
             }
-            return@Scaffold
-        }
-
-        val pagerState = rememberPagerState(initialPage = 0) { folders.size }
-        LaunchedEffect(pagerState.currentPage) {
-            viewModel.selectFolder(pagerState.currentPage)
-        }
-
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            FolderHeader(
-                folder = folders[pagerState.currentPage],
-                folderCount = folders.size,
-                currentIndex = pagerState.currentPage,
-                onHeaderClick = { navController.navigate("folders") },
-            )
-
-            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
-                if (page == uiState.currentFolderIndex && !uiState.isLoading) {
-                    FolderTodoList(folder = folders[page], uiState = uiState, onToggle = ::onToggle, onEdit = ::onEdit)
-                } else {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        },
+    ) {
+        Scaffold(
+            modifier = modifier,
+            // Oben ohne Status-Bar-Inset: der Header soll selbst bis unter die Statusleiste
+            // reichen (statusBarsPadding() auf seinem Inhalt, siehe FolderHeader) statt dass
+            // Scaffold hier schon eine Lücke in Theme-Hintergrundfarbe freihält (Bug: weiße,
+            // unlesbare Statusleiste).
+            contentWindowInsets = WindowInsets.safeDrawing.exclude(WindowInsets.statusBars),
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            floatingActionButton = {
+                VoiceAddButton(
+                    folderId = uiState.currentFolder?.id,
+                    folderColorHex = uiState.currentFolder?.color ?: "#4169E1",
+                    onManualAdd = { onAdd() },
+                    onCreated = { viewModel.refresh() },
+                )
+            },
+        ) { padding ->
+            if (folders.isEmpty()) {
+                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                    if (uiState.error != null) {
+                        Text("Fehler: ${uiState.error}")
+                    } else {
                         CircularProgressIndicator()
+                    }
+                }
+                return@Scaffold
+            }
+
+            val pagerState = rememberPagerState(initialPage = 0) { folders.size }
+            LaunchedEffect(pagerState.currentPage) {
+                viewModel.selectFolder(pagerState.currentPage)
+            }
+            // Icon-Kontrast der Statusleiste richtet sich nach der aktuellen (nicht der beim
+            // Swipen geblendeten) Ordnerfarbe - aktualisiert sich damit beim Ordnerwechsel.
+            SystemBarIcons(useDarkIcons = needsDarkText(folders[pagerState.currentPage].color))
+
+            Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+                FolderHeader(
+                    folders = folders,
+                    pagerState = pagerState,
+                    onMenuClick = { openDrawer() },
+                    onHeaderClick = { navController.navigate("folders") { launchSingleTop = true } },
+                )
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                    color = MaterialTheme.colorScheme.background,
+                ) {
+                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                        if (page == uiState.currentFolderIndex && !uiState.isLoading) {
+                            FolderTodoList(folder = folders[page], uiState = uiState, onToggle = ::onToggle, onEdit = ::onEdit)
+                        } else {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
+                        }
                     }
                 }
             }
@@ -135,25 +233,65 @@ fun MainScreen(
     }
 }
 
+/**
+ * Hintergrund blendet fließend zwischen den Ordnerfarben, proportional zum Swipe-Fortschritt
+ * (pagerState.currentPageOffsetFraction), statt erst nach dem Umblättern zu animieren - so
+ * folgt die Farbe exakt dem Finger, auch beim Zurückswipen ohne Seitenwechsel. Punkte-Indikator
+ * blendet aus demselben Fortschritt mit.
+ */
 @Composable
-private fun FolderHeader(folder: Folder, folderCount: Int, currentIndex: Int, onHeaderClick: () -> Unit) {
-    val color = parseColor(folder.color)
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 12.dp).clickable { onHeaderClick() },
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(text = folder.name, style = MaterialTheme.typography.headlineMedium, color = color)
-        if (folderCount > 1) {
-            Row(modifier = Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                repeat(folderCount) { index ->
-                    val dotColor = if (index == currentIndex) color else MaterialTheme.colorScheme.outlineVariant
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .background(dotColor, CircleShape)
-                    )
+private fun FolderHeader(
+    folders: List<Folder>,
+    pagerState: PagerState,
+    onMenuClick: () -> Unit,
+    onHeaderClick: () -> Unit,
+) {
+    val currentPage = pagerState.currentPage
+    val pageOffset = pagerState.currentPageOffsetFraction
+    val neighborPage = (currentPage + (if (pageOffset >= 0f) 1 else -1)).coerceIn(0, folders.lastIndex)
+    val blendFraction = pageOffset.coerceIn(-1f, 1f).let { if (it < 0f) -it else it }
+
+    val currentFolder = folders[currentPage]
+    val backgroundColor = lerp(parseColor(currentFolder.color), parseColor(folders[neighborPage].color), blendFraction)
+    val backgroundHex = colorToHex(backgroundColor)
+    val contentColor = if (needsDarkText(backgroundHex)) Color.Black else Color.White
+
+    // Icon und Titel-Spalte sind Row-Geschwister statt übereinandergelegter Box-Kinder: vorher
+    // lag eine fillMaxWidth().clickable-Spalte über dem Hamburger-Icon und fing dessen Taps ab
+    // (Bug: Hamburger öffnete die Ordnerliste statt der Sidebar). Der Spacer rechts balanciert
+    // die Icon-Breite, damit der Titel trotzdem zentriert wirkt.
+    Box(modifier = Modifier.fillMaxWidth().background(backgroundColor)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(top = 8.dp, bottom = 28.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            IconButton(onClick = onMenuClick, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Filled.Menu, contentDescription = "Menü öffnen", tint = contentColor)
+            }
+            Column(
+                modifier = Modifier.weight(1f).clickable { onHeaderClick() },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(text = currentFolder.name, style = MaterialTheme.typography.headlineMedium, color = contentColor)
+                if (folders.size > 1) {
+                    Row(modifier = Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val fractionalPage = currentPage + pageOffset
+                        repeat(folders.size) { index ->
+                            val activeAmount = (1f - (fractionalPage - index).let { if (it < 0f) -it else it }).coerceIn(0f, 1f)
+                            val dotColor = lerp(contentColor.copy(alpha = 0.4f), contentColor, activeAmount)
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .background(dotColor, CircleShape)
+                            )
+                        }
+                    }
                 }
             }
+            Spacer(modifier = Modifier.size(48.dp))
         }
     }
 }
@@ -245,12 +383,14 @@ private fun SubSectionLabel(text: String) {
 /**
  * Wichtige Todos bekommen einen Zeilenhintergrund in Ordnerfarbe; Text-/Iconfarbe darauf
  * wird per Helligkeitsberechnung gewählt (needsDarkText), damit es z. B. auf Gelb lesbar bleibt.
- * Tippen auf die Checkbox hakt ab/entfernt den Haken, Tippen auf den Rest der Zeile öffnet
- * das Bearbeiten-Formular.
+ * Tippen irgendwo auf die Zeile hakt ab/entfernt den Haken, langes Drücken öffnet das
+ * Bearbeiten-Formular.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TodoRow(todo: Todo, folderColorHex: String, onToggle: (Todo) -> Unit, onEdit: (Todo) -> Unit) {
-    val background = if (todo.important) parseColor(folderColorHex) else Color.Transparent
+    val rowBackgroundColor = if (todo.important) parseColor(folderColorHex) else MaterialTheme.colorScheme.surfaceVariant
+    val rowBackgroundHex = if (todo.important) folderColorHex else colorToHex(MaterialTheme.colorScheme.surfaceVariant)
     val contentColor = if (todo.important) {
         if (needsDarkText(folderColorHex)) Color.Black else Color.White
     } else {
@@ -260,8 +400,8 @@ private fun TodoRow(todo: Todo, folderColorHex: String, onToggle: (Todo) -> Unit
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(background, RoundedCornerShape(14.dp))
-            .clickable { onEdit(todo) }
+            .background(rowBackgroundColor, RoundedCornerShape(14.dp))
+            .combinedClickable(onClick = { onToggle(todo) }, onLongClick = { onEdit(todo) })
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -271,14 +411,12 @@ private fun TodoRow(todo: Todo, folderColorHex: String, onToggle: (Todo) -> Unit
                 imageVector = Icons.Filled.CheckCircle,
                 contentDescription = "Erledigt, antippen zum Entfernen",
                 tint = contentColor,
-                modifier = Modifier.clickable { onToggle(todo) },
             )
         } else {
             Box(
                 modifier = Modifier
                     .size(24.dp)
                     .border(width = 2.dp, color = contentColor, shape = CircleShape)
-                    .clickable { onToggle(todo) }
             )
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -287,18 +425,20 @@ private fun TodoRow(todo: Todo, folderColorHex: String, onToggle: (Todo) -> Unit
                 color = contentColor,
                 textDecoration = if (todo.isDone) TextDecoration.LineThrough else null,
             )
-            deadlineLabel(todo)?.let { label ->
-                Text(text = label, style = MaterialTheme.typography.labelSmall, color = contentColor)
+            todo.daysUntilDue?.let { days ->
+                val labelColor = if (days < 0) {
+                    parseColor(overdueLabelColorHex(folderColorHex, rowBackgroundHex))
+                } else {
+                    contentColor
+                }
+                Text(text = deadlineLabelText(days), style = MaterialTheme.typography.labelSmall, color = labelColor)
             }
         }
     }
 }
 
-private fun deadlineLabel(todo: Todo): String? {
-    val days = todo.daysUntilDue ?: return null
-    return when {
-        days < 0 -> "seit ${-days} Tagen überfällig"
-        days == 0 -> "heute fällig"
-        else -> "noch $days Tage"
-    }
+private fun deadlineLabelText(days: Int): String = when {
+    days < 0 -> "seit ${-days} Tagen überfällig"
+    days == 0 -> "heute fällig"
+    else -> "noch $days Tage"
 }

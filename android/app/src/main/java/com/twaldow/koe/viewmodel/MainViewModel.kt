@@ -66,6 +66,7 @@ class MainViewModel(
     fun selectFolder(index: Int) {
         if (index == _uiState.value.currentFolderIndex) return
         _uiState.update { it.copy(currentFolderIndex = index) }
+        loadUrgentTodos()
         loadTodosForCurrentFolder()
     }
 
@@ -112,9 +113,10 @@ class MainViewModel(
     }
 
     private fun loadUrgentTodos() {
+        val folder = _uiState.value.currentFolder ?: return
         viewModelScope.launch {
             try {
-                val urgent = todoRepository.getUrgentTodos()
+                val urgent = todoRepository.getUrgentTodos(folder.id)
                 _uiState.update { it.copy(urgentTodos = urgent) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(error = e.message ?: e.toString()) }

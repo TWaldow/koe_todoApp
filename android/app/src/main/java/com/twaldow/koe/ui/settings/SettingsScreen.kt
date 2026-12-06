@@ -19,14 +19,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.twaldow.koe.data.settings.VoiceSettings
+import com.twaldow.koe.ui.common.SystemBarIcons
+import com.twaldow.koe.util.needsDarkText
+
+private fun colorToHex(color: androidx.compose.ui.graphics.Color): String = "#%06X".format(color.toArgb() and 0xFFFFFF)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(navController: NavHostController) {
+fun SettingsScreen(
+    navController: NavHostController,
+    isDarkTheme: Boolean,
+    onDarkThemeChange: (Boolean) -> Unit,
+) {
     val context = LocalContext.current
     var editAfterRecording by remember {
         mutableStateOf(VoiceSettings.isEditAfterRecordingEnabled(context))
@@ -35,12 +44,17 @@ fun SettingsScreen(navController: NavHostController) {
         mutableStateOf(VoiceSettings.isAutoCorrectTranscriptEnabled(context))
     }
 
+    // Kein farbiger Header hier - Statusleisten-Icons richten sich nach dem Theme-Hintergrund.
+    SystemBarIcons(useDarkIcons = needsDarkText(colorToHex(MaterialTheme.colorScheme.background)))
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Einstellungen") },
                 navigationIcon = {
-                    TextButton(onClick = { navController.popBackStack() }) { Text("Zurück") }
+                    TextButton(onClick = {
+                        if (navController.previousBackStackEntry != null) navController.popBackStack()
+                    }) { Text("Zurück") }
                 },
             )
         },
@@ -51,6 +65,21 @@ fun SettingsScreen(navController: NavHostController) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Dunkles Theme")
+                    Text(
+                        "Hell ist der Standard",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = isDarkTheme, onCheckedChange = onDarkThemeChange)
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,

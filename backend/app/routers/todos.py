@@ -86,12 +86,16 @@ def list_todos(
 
 
 @router.get("/urgent", response_model=list[schemas.TodoRead])
-def list_urgent(db: Session = Depends(get_db)):
-    """Dringend-Bereich: einmalig, Deadline, offen, wichtig, <= 2 Tage bis fällig."""
+def list_urgent(folder_id: int | None = None, db: Session = Depends(get_db)):
+    """Dringend-Bereich eines Ordners: einmalig, Deadline, offen, wichtig, <= 2 Tage bis
+    fällig. Ohne `folder_id` nicht angefragt - jeder Ordner zeigt nur seine eigenen
+    Dringenden (auch Allgemein nur seine, nicht die anderer Ordner)."""
     today, day_start = logical_now(db)
-    todos = db.scalars(
-        select(Todo).where(is_urgent(today)).order_by(Todo.due_date)  # am längsten Überfälliges oben
-    ).all()
+    stmt = select(Todo).where(is_urgent(today))
+    if folder_id is not None:
+        require_folder(db, folder_id)
+        stmt = stmt.where(Todo.folder_id == folder_id)
+    todos = db.scalars(stmt.order_by(Todo.due_date)).all()  # am längsten Überfälliges oben
     return [to_read(t, today, day_start) for t in todos]
 
 
