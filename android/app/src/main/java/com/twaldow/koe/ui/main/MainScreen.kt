@@ -13,13 +13,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -44,7 +48,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
@@ -58,6 +61,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -119,17 +123,17 @@ fun MainScreen(
         }
     }
 
+    // Kein Undo-Snackbar mehr: Rueckgaengig geht durch erneutes Antippen der Checkbox
+    // (spec-v1.md Abschnitt 4). Die Snackbar unten zeigt nur noch Fehler einer Aktion.
     fun onToggle(todo: Todo) {
-        if (todo.isDone) {
-            viewModel.uncompleteTodo(todo.id)
-        } else {
-            viewModel.completeTodo(todo.id)
-            scope.launch {
-                val result = snackbarHostState.showSnackbar("Erledigt", actionLabel = "Rückgängig")
-                if (result == SnackbarResult.ActionPerformed) {
-                    viewModel.uncompleteTodo(todo.id)
-                }
-            }
+        if (todo.isDone) viewModel.uncompleteTodo(todo) else viewModel.completeTodo(todo)
+    }
+
+    LaunchedEffect(uiState.actionError) {
+        val message = uiState.actionError
+        if (message != null) {
+            snackbarHostState.showSnackbar(message)
+            viewModel.clearActionError()
         }
     }
 
@@ -325,8 +329,15 @@ private fun FolderTodoList(
     ) {
         if (uiState.urgentTodos.isNotEmpty()) {
             item { SectionLabel("Dringend") }
-            items(uiState.urgentTodos, key = { "urgent-${it.id}" }) { todo ->
-                TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit)
+            items(uiState.urgentTodos, key = { it.id }) { todo ->
+                TodoRow(
+                    todo = todo,
+                    folderColorHex = folder.color,
+                    isUrgentSection = true,
+                    onToggle = onToggle,
+                    onEdit = onEdit,
+                    modifier = Modifier.animateItem(),
+                )
             }
         }
 
@@ -335,27 +346,27 @@ private fun FolderTodoList(
             item { SectionLabel("Wiederkehrend") }
             if (sections.daily.isNotEmpty()) {
                 item { SubSectionLabel("Täglich") }
-                items(sections.daily, key = { "daily-${it.id}" }) { todo ->
-                    TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit)
+                items(sections.daily, key = { it.id }) { todo ->
+                    TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
                 }
             }
             if (sections.weekly.isNotEmpty()) {
                 item { SubSectionLabel("Wöchentlich") }
-                items(sections.weekly, key = { "weekly-${it.id}" }) { todo ->
-                    TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit)
+                items(sections.weekly, key = { it.id }) { todo ->
+                    TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
                 }
             }
             if (sections.monthly.isNotEmpty()) {
                 item { SubSectionLabel("Monatlich") }
-                items(sections.monthly, key = { "monthly-${it.id}" }) { todo ->
-                    TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit)
+                items(sections.monthly, key = { it.id }) { todo ->
+                    TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
                 }
             }
         }
 
         item { SectionLabel("Einmalig") }
-        items(sections.oneTime, key = { "once-${it.id}" }) { todo ->
-            TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit)
+        items(sections.oneTime, key = { it.id }) { todo ->
+            TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
         }
     }
 }
@@ -381,31 +392,51 @@ private fun SubSectionLabel(text: String) {
 }
 
 /**
- * Wichtige Todos bekommen einen Zeilenhintergrund in Ordnerfarbe; Text-/Iconfarbe darauf
- * wird per Helligkeitsberechnung gewählt (needsDarkText), damit es z. B. auf Gelb lesbar bleibt.
- * Tippen irgendwo auf die Zeile hakt ab/entfernt den Haken, langes Drücken öffnet das
- * Bearbeiten-Formular.
+ * Im Dringend-Bereich bleibt ein wichtiges Todo wie bisher voll in Ordnerfarbe hinterlegt;
+ * überall sonst bekommt es stattdessen den normalen Zeilenhintergrund plus einen schmalen
+ * Balken in Ordnerfarbe links neben der Checkbox (spec-v1.md Abschnitt 4). Text-/Iconfarbe
+ * im Dringend-Bereich per Helligkeitsberechnung (needsDarkText), sonst immer die normale
+ * Textfarbe. Tippen irgendwo auf die Zeile hakt ab/entfernt den Haken, langes Drücken öffnet
+ * das Bearbeiten-Formular.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TodoRow(todo: Todo, folderColorHex: String, onToggle: (Todo) -> Unit, onEdit: (Todo) -> Unit) {
-    val rowBackgroundColor = if (todo.important) parseColor(folderColorHex) else MaterialTheme.colorScheme.surfaceVariant
-    val rowBackgroundHex = if (todo.important) folderColorHex else colorToHex(MaterialTheme.colorScheme.surfaceVariant)
-    val contentColor = if (todo.important) {
+private fun TodoRow(
+    todo: Todo,
+    folderColorHex: String,
+    onToggle: (Todo) -> Unit,
+    onEdit: (Todo) -> Unit,
+    isUrgentSection: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val showFullFolderColor = isUrgentSection && todo.important
+    val rowBackgroundColor = if (showFullFolderColor) parseColor(folderColorHex) else MaterialTheme.colorScheme.surfaceVariant
+    val rowBackgroundHex = if (showFullFolderColor) folderColorHex else colorToHex(MaterialTheme.colorScheme.surfaceVariant)
+    val contentColor = if (showFullFolderColor) {
         if (needsDarkText(folderColorHex)) Color.Black else Color.White
     } else {
         MaterialTheme.colorScheme.onSurface
     }
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Min)
             .background(rowBackgroundColor, RoundedCornerShape(14.dp))
             .combinedClickable(onClick = { onToggle(todo) }, onLongClick = { onEdit(todo) })
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (!isUrgentSection) {
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(if (todo.important) parseColor(folderColorHex) else Color.Transparent)
+            )
+        }
         if (todo.isDone) {
             Icon(
                 imageVector = Icons.Filled.CheckCircle,

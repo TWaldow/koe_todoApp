@@ -78,10 +78,21 @@ def list_todos(
             ~is_urgent(today),
         )
 
-    # Deadline zuerst (nächste Fälligkeit zuerst), Rest nach Erstellungsdatum (ältestes zuerst).
+    # Wichtig vor nicht wichtig, dann Deadline (nächste Fälligkeit zuerst, ohne Deadline ans
+    # Ende), dann Erstellungsdatum (ältestes zuerst). Erledigte werden danach ans Ende jedes
+    # Abschnitts verschoben (siehe unten) - is_done ist aus completed_at berechnet und bei
+    # Wiederkehrenden periodenabhängig, daher kein SQL-Kriterium.
     todos = db.scalars(
-        stmt.order_by(Todo.due_date.is_(None), Todo.due_date, Todo.created_at, Todo.id)
+        stmt.order_by(
+            Todo.important.desc(),
+            Todo.due_date.is_(None),
+            Todo.due_date,
+            Todo.created_at,
+            Todo.id,
+        )
     ).all()
+    # Stabil (behält obige Reihenfolge innerhalb von offen/erledigt bei).
+    todos.sort(key=lambda t: recurrence.is_done(t, today, day_start))
     return [to_read(t, today, day_start) for t in todos]
 
 
