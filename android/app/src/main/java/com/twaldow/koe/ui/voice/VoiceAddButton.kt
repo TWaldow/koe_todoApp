@@ -110,6 +110,8 @@ fun VoiceAddButton(
                     state = VoiceUiState.Result(result)
                     onCreated()
                 }
+            } catch (e: java.io.IOException) {
+                state = VoiceUiState.Error(text, "${e.message ?: e.toString()} – Ist Tailscale aktiv?")
             } catch (e: Exception) {
                 state = VoiceUiState.Error(text, e.message ?: e.toString())
             }
