@@ -254,31 +254,42 @@ private fun FolderHeader(
     val backgroundHex = colorToHex(backgroundColor)
     val contentColor = if (needsDarkText(backgroundHex)) Color.Black else Color.White
 
-    Box(
-        modifier = Modifier.fillMaxWidth().background(backgroundColor).padding(top = 24.dp, bottom = 28.dp),
-    ) {
-        IconButton(onClick = onMenuClick, modifier = Modifier.align(Alignment.TopStart)) {
-            Icon(Icons.Filled.Menu, contentDescription = "Menü öffnen", tint = contentColor)
-        }
-        Column(
-            modifier = Modifier.fillMaxWidth().clickable { onHeaderClick() },
-            horizontalAlignment = Alignment.CenterHorizontally,
+    // Icon und Titel-Spalte sind Row-Geschwister statt übereinandergelegter Box-Kinder: vorher
+    // lag eine fillMaxWidth().clickable-Spalte über dem Hamburger-Icon und fing dessen Taps ab
+    // (Bug: Hamburger öffnete die Ordnerliste statt der Sidebar). Der Spacer rechts balanciert
+    // die Icon-Breite, damit der Titel trotzdem zentriert wirkt.
+    Box(modifier = Modifier.fillMaxWidth().background(backgroundColor)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(top = 8.dp, bottom = 28.dp),
+            verticalAlignment = Alignment.Top,
         ) {
-            Text(text = currentFolder.name, style = MaterialTheme.typography.headlineMedium, color = contentColor)
-            if (folders.size > 1) {
-                Row(modifier = Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val fractionalPage = currentPage + pageOffset
-                    repeat(folders.size) { index ->
-                        val activeAmount = (1f - (fractionalPage - index).let { if (it < 0f) -it else it }).coerceIn(0f, 1f)
-                        val dotColor = lerp(contentColor.copy(alpha = 0.4f), contentColor, activeAmount)
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .background(dotColor, CircleShape)
-                        )
+            IconButton(onClick = onMenuClick, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Filled.Menu, contentDescription = "Menü öffnen", tint = contentColor)
+            }
+            Column(
+                modifier = Modifier.weight(1f).clickable { onHeaderClick() },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(text = currentFolder.name, style = MaterialTheme.typography.headlineMedium, color = contentColor)
+                if (folders.size > 1) {
+                    Row(modifier = Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val fractionalPage = currentPage + pageOffset
+                        repeat(folders.size) { index ->
+                            val activeAmount = (1f - (fractionalPage - index).let { if (it < 0f) -it else it }).coerceIn(0f, 1f)
+                            val dotColor = lerp(contentColor.copy(alpha = 0.4f), contentColor, activeAmount)
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .background(dotColor, CircleShape)
+                            )
+                        }
                     }
                 }
             }
+            Spacer(modifier = Modifier.size(48.dp))
         }
     }
 }
