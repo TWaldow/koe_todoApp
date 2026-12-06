@@ -26,7 +26,11 @@ import com.twaldow.koe.data.settings.VoiceSettings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(navController: NavHostController) {
+fun SettingsScreen(
+    navController: NavHostController,
+    isDarkTheme: Boolean,
+    onDarkThemeChange: (Boolean) -> Unit,
+) {
     val context = LocalContext.current
     var editAfterRecording by remember {
         mutableStateOf(VoiceSettings.isEditAfterRecordingEnabled(context))
@@ -53,6 +57,21 @@ fun SettingsScreen(navController: NavHostController) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Dunkles Theme")
+                    Text(
+                        "Hell ist der Standard",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = isDarkTheme, onCheckedChange = onDarkThemeChange)
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,

@@ -6,17 +6,24 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.twaldow.koe.data.settings.ThemeSettings
 import com.twaldow.koe.ui.edit.EditTodoScreen
 import com.twaldow.koe.ui.folders.FolderManagementScreen
 import com.twaldow.koe.ui.main.MainScreen
 import com.twaldow.koe.ui.settings.SettingsScreen
 import com.twaldow.koe.ui.theme.KoeTheme
 import com.twaldow.koe.viewmodel.MainViewModel
+import kotlinx.coroutines.launch
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
@@ -28,8 +35,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) localNetLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        // Synchron gelesen, bevor der erste Frame komponiert wird, damit das Theme nicht
+        // kurz hell aufblitzt, wenn Dunkel eingestellt ist (siehe ThemeSettings).
+        val initialDarkTheme = ThemeSettings.isDarkThemeBlocking(this)
         setContent {
-            KoeTheme {
+            var isDarkTheme by remember { mutableStateOf(initialDarkTheme) }
+            val context = LocalContext.current
+            val themeScope = rememberCoroutineScope()
+
+            KoeTheme(darkTheme = isDarkTheme) {
                 // Eine MainViewModel-Instanz fuer die ganze Activity, damit    Edit-/Ordner-Screen
                 // denselben Zustand sehen und per refresh() aktualisieren koennen.
                 val mainViewModel: MainViewModel = viewModel()
@@ -46,7 +60,14 @@ class MainActivity : ComponentActivity() {
                         FolderManagementScreen(navController = navController, mainViewModel = mainViewModel)
                     }
                     composable("settings") {
-                        SettingsScreen(navController = navController)
+                        SettingsScreen(
+                            navController = navController,
+                            isDarkTheme = isDarkTheme,
+                            onDarkThemeChange = { enabled ->
+                                isDarkTheme = enabled
+                                themeScope.launch { ThemeSettings.setDarkTheme(context, enabled) }
+                            },
+                        )
                     }
                 }
             }

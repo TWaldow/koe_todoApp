@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -58,11 +59,14 @@ import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.domain.model.Todo
 import com.twaldow.koe.ui.voice.VoiceAddButton
 import com.twaldow.koe.util.needsDarkText
+import com.twaldow.koe.util.overdueLabelColorHex
 import com.twaldow.koe.viewmodel.MainUiState
 import com.twaldow.koe.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 
 private fun parseColor(hex: String): Color = Color(android.graphics.Color.parseColor(hex))
+
+private fun colorToHex(color: Color): String = "#%06X".format(color.toArgb() and 0xFFFFFF)
 
 @Composable
 fun MainScreen(
@@ -342,7 +346,8 @@ private fun SubSectionLabel(text: String) {
  */
 @Composable
 private fun TodoRow(todo: Todo, folderColorHex: String, onToggle: (Todo) -> Unit, onEdit: (Todo) -> Unit) {
-    val background = if (todo.important) parseColor(folderColorHex) else Color.Transparent
+    val rowBackgroundColor = if (todo.important) parseColor(folderColorHex) else MaterialTheme.colorScheme.surfaceVariant
+    val rowBackgroundHex = if (todo.important) folderColorHex else colorToHex(MaterialTheme.colorScheme.surfaceVariant)
     val contentColor = if (todo.important) {
         if (needsDarkText(folderColorHex)) Color.Black else Color.White
     } else {
@@ -352,7 +357,7 @@ private fun TodoRow(todo: Todo, folderColorHex: String, onToggle: (Todo) -> Unit
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(background, RoundedCornerShape(14.dp))
+            .background(rowBackgroundColor, RoundedCornerShape(14.dp))
             .clickable { onEdit(todo) }
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -379,18 +384,20 @@ private fun TodoRow(todo: Todo, folderColorHex: String, onToggle: (Todo) -> Unit
                 color = contentColor,
                 textDecoration = if (todo.isDone) TextDecoration.LineThrough else null,
             )
-            deadlineLabel(todo)?.let { label ->
-                Text(text = label, style = MaterialTheme.typography.labelSmall, color = contentColor)
+            todo.daysUntilDue?.let { days ->
+                val labelColor = if (days < 0) {
+                    parseColor(overdueLabelColorHex(folderColorHex, rowBackgroundHex))
+                } else {
+                    contentColor
+                }
+                Text(text = deadlineLabelText(days), style = MaterialTheme.typography.labelSmall, color = labelColor)
             }
         }
     }
 }
 
-private fun deadlineLabel(todo: Todo): String? {
-    val days = todo.daysUntilDue ?: return null
-    return when {
-        days < 0 -> "seit ${-days} Tagen überfällig"
-        days == 0 -> "heute fällig"
-        else -> "noch $days Tage"
-    }
+private fun deadlineLabelText(days: Int): String = when {
+    days < 0 -> "seit ${-days} Tagen überfällig"
+    days == 0 -> "heute fällig"
+    else -> "noch $days Tage"
 }
