@@ -2,7 +2,9 @@ package com.twaldow.koe.ui.main
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -381,9 +383,10 @@ private fun SubSectionLabel(text: String) {
 /**
  * Wichtige Todos bekommen einen Zeilenhintergrund in Ordnerfarbe; Text-/Iconfarbe darauf
  * wird per Helligkeitsberechnung gewählt (needsDarkText), damit es z. B. auf Gelb lesbar bleibt.
- * Tippen auf die Checkbox hakt ab/entfernt den Haken, Tippen auf den Rest der Zeile öffnet
- * das Bearbeiten-Formular.
+ * Tippen irgendwo auf die Zeile hakt ab/entfernt den Haken, langes Drücken öffnet das
+ * Bearbeiten-Formular.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TodoRow(todo: Todo, folderColorHex: String, onToggle: (Todo) -> Unit, onEdit: (Todo) -> Unit) {
     val rowBackgroundColor = if (todo.important) parseColor(folderColorHex) else MaterialTheme.colorScheme.surfaceVariant
@@ -398,7 +401,7 @@ private fun TodoRow(todo: Todo, folderColorHex: String, onToggle: (Todo) -> Unit
         modifier = Modifier
             .fillMaxWidth()
             .background(rowBackgroundColor, RoundedCornerShape(14.dp))
-            .clickable { onEdit(todo) }
+            .combinedClickable(onClick = { onToggle(todo) }, onLongClick = { onEdit(todo) })
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -408,14 +411,12 @@ private fun TodoRow(todo: Todo, folderColorHex: String, onToggle: (Todo) -> Unit
                 imageVector = Icons.Filled.CheckCircle,
                 contentDescription = "Erledigt, antippen zum Entfernen",
                 tint = contentColor,
-                modifier = Modifier.clickable { onToggle(todo) },
             )
         } else {
             Box(
                 modifier = Modifier
                     .size(24.dp)
                     .border(width = 2.dp, color = contentColor, shape = CircleShape)
-                    .clickable { onToggle(todo) }
             )
         }
         Column(modifier = Modifier.weight(1f)) {

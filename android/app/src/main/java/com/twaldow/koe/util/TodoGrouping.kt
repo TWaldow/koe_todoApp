@@ -4,7 +4,7 @@ import com.twaldow.koe.domain.model.Recurrence
 import com.twaldow.koe.domain.model.Todo
 
 /** Abschnitte des Hauptscreens fuer einen Ordner (spec-v1.md Abschnitt 4), ohne Dringend -
- * das ist ordnerübergreifend und kommt aus einem eigenen Endpoint (/todos/urgent). */
+ * das kommt aus einem eigenen, nach Ordner gefilterten Endpoint (/todos/urgent?folder_id=). */
 data class TodoSections(
     val daily: List<Todo>,
     val weekly: List<Todo>,

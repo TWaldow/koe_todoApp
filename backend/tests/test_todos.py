@@ -391,6 +391,14 @@ def test_urgent_spans_all_folders(client):
     assert set(ids(client.get("/todos/urgent"))) == {a["id"], b["id"]}
 
 
+def test_urgent_filtered_by_folder_id(client):
+    folder = make_folder(client).json()
+    a = urgent_todo(client, days=1).json()
+    b = urgent_todo(client, days=1, folder_id=folder["id"]).json()
+    assert ids(client.get("/todos/urgent", params={"folder_id": folder["id"]})) == [b["id"]]
+    assert a["id"] not in ids(client.get("/todos/urgent", params={"folder_id": folder["id"]}))
+
+
 def test_urgent_sorted_by_due_date_most_overdue_first(client):
     soon = urgent_todo(client, days=2, text="bald").json()
     overdue = urgent_todo(client, days=-5, text="überfällig").json()
