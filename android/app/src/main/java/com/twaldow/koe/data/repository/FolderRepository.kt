@@ -21,5 +21,5 @@ class FolderRepository(private val api: KoeApi = NetworkModule.api) {
         position: Int? = null,
     ): Folder = api.updateFolder(id, FolderUpdateRequest(name = name, color = color, position = position)).toDomain()
 
-    suspend fun deleteFolder(id: Int) = api.deleteFolder(id)
+    suspend fun deleteFolder(id: Int, todos: String = "move") = api.deleteFolder(id, todos)
 }

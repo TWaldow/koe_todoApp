@@ -22,13 +22,20 @@ fun List<Todo>.toSections(): TodoSections = TodoSections(
 )
 
 /** Ob ein offenes Todo im Dringend-Bereich laeuft (spec-v1.md Abschnitt 2: einmalig, Deadline,
- * wichtig, <= 2 Tage bis faellig) - fuer das Optimistic Update beim Abhaken/Rueckgaengig, das
- * ein Todo zwischen Dringend und seinem normalen Abschnitt verschieben kann. */
-fun isUrgentCandidate(todo: Todo): Boolean =
+ * <= [urgentDays] Tage bis faellig; `important` spielt keine Rolle mehr) - fuer das Optimistic
+ * Update beim Abhaken/Rueckgaengig, das ein Todo zwischen Dringend und seinem normalen
+ * Abschnitt verschieben kann. */
+fun isUrgentCandidate(todo: Todo, urgentDays: Int): Boolean =
     todo.recurrence == Recurrence.NONE &&
         todo.dueType == DueType.DEADLINE &&
-        todo.important &&
-        (todo.daysUntilDue ?: Int.MAX_VALUE) <= 2
+        (todo.daysUntilDue ?: Int.MAX_VALUE) <= urgentDays
+
+/** Entspricht der Backend-Sortierung im Dringend-Bereich (`GET /todos/urgent`): `due_date`
+ * aufsteigend, dann wichtig vor nicht wichtig. */
+val urgentDisplayOrder: Comparator<Todo> = compareBy(
+    { it.dueDate ?: LocalDate.MAX },
+    { !it.important },
+)
 
 /** Entspricht der Backend-Sortierung in `GET /todos` (wichtig vor nicht wichtig, Deadline
  * aufsteigend mit Nulls zuletzt, erledigte ans Ende) fuer das lokale Neueinsortieren nach

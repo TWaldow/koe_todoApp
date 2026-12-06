@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -13,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +28,7 @@ import androidx.navigation.NavHostController
 import com.twaldow.koe.data.settings.VoiceSettings
 import com.twaldow.koe.ui.common.SystemBarIcons
 import com.twaldow.koe.util.needsDarkText
+import com.twaldow.koe.viewmodel.MainViewModel
 
 private fun colorToHex(color: androidx.compose.ui.graphics.Color): String = "#%06X".format(color.toArgb() and 0xFFFFFF)
 
@@ -33,10 +36,12 @@ private fun colorToHex(color: androidx.compose.ui.graphics.Color): String = "#%0
 @Composable
 fun SettingsScreen(
     navController: NavHostController,
+    mainViewModel: MainViewModel,
     isDarkTheme: Boolean,
     onDarkThemeChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
+    val uiState by mainViewModel.uiState.collectAsState()
     var editAfterRecording by remember {
         mutableStateOf(VoiceSettings.isEditAfterRecordingEnabled(context))
     }
@@ -78,6 +83,33 @@ fun SettingsScreen(
                     )
                 }
                 Switch(checked = isDarkTheme, onCheckedChange = onDarkThemeChange)
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Dringend ab X Tagen vor Deadline")
+                    Text(
+                        "Standard 2 Tage",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(
+                    onClick = { mainViewModel.setUrgentDays((uiState.urgentDays - 1).coerceIn(0, 14)) },
+                    enabled = uiState.urgentDays > 0,
+                ) {
+                    Text("–", style = MaterialTheme.typography.titleLarge)
+                }
+                Text(uiState.urgentDays.toString(), style = MaterialTheme.typography.titleMedium)
+                IconButton(
+                    onClick = { mainViewModel.setUrgentDays((uiState.urgentDays + 1).coerceIn(0, 14)) },
+                    enabled = uiState.urgentDays < 14,
+                ) {
+                    Text("+", style = MaterialTheme.typography.titleLarge)
+                }
             }
 
             Row(
