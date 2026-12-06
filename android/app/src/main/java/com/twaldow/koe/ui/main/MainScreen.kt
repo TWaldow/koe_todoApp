@@ -12,10 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -189,9 +190,8 @@ fun MainScreen(
 
             Column(modifier = Modifier.fillMaxSize().padding(padding)) {
                 FolderHeader(
-                    folder = folders[pagerState.currentPage],
-                    folderCount = folders.size,
-                    currentIndex = pagerState.currentPage,
+                    folders = folders,
+                    pagerState = pagerState,
                     onMenuClick = { openDrawer() },
                     onHeaderClick = { navController.navigate("folders") { launchSingleTop = true } },
                 )
@@ -216,16 +216,28 @@ fun MainScreen(
     }
 }
 
+/**
+ * Hintergrund blendet fließend zwischen den Ordnerfarben, proportional zum Swipe-Fortschritt
+ * (pagerState.currentPageOffsetFraction), statt erst nach dem Umblättern zu animieren - so
+ * folgt die Farbe exakt dem Finger, auch beim Zurückswipen ohne Seitenwechsel. Punkte-Indikator
+ * blendet aus demselben Fortschritt mit.
+ */
 @Composable
 private fun FolderHeader(
-    folder: Folder,
-    folderCount: Int,
-    currentIndex: Int,
+    folders: List<Folder>,
+    pagerState: PagerState,
     onMenuClick: () -> Unit,
     onHeaderClick: () -> Unit,
 ) {
-    val backgroundColor by animateColorAsState(targetValue = parseColor(folder.color), label = "folderHeaderColor")
-    val contentColor = if (needsDarkText(folder.color)) Color.Black else Color.White
+    val currentPage = pagerState.currentPage
+    val pageOffset = pagerState.currentPageOffsetFraction
+    val neighborPage = (currentPage + (if (pageOffset >= 0f) 1 else -1)).coerceIn(0, folders.lastIndex)
+    val blendFraction = pageOffset.coerceIn(-1f, 1f).let { if (it < 0f) -it else it }
+
+    val currentFolder = folders[currentPage]
+    val backgroundColor = lerp(parseColor(currentFolder.color), parseColor(folders[neighborPage].color), blendFraction)
+    val backgroundHex = colorToHex(backgroundColor)
+    val contentColor = if (needsDarkText(backgroundHex)) Color.Black else Color.White
 
     Box(
         modifier = Modifier.fillMaxWidth().background(backgroundColor).padding(top = 24.dp, bottom = 28.dp),
@@ -237,11 +249,13 @@ private fun FolderHeader(
             modifier = Modifier.fillMaxWidth().clickable { onHeaderClick() },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(text = folder.name, style = MaterialTheme.typography.headlineMedium, color = contentColor)
-            if (folderCount > 1) {
+            Text(text = currentFolder.name, style = MaterialTheme.typography.headlineMedium, color = contentColor)
+            if (folders.size > 1) {
                 Row(modifier = Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    repeat(folderCount) { index ->
-                        val dotColor = if (index == currentIndex) contentColor else contentColor.copy(alpha = 0.4f)
+                    val fractionalPage = currentPage + pageOffset
+                    repeat(folders.size) { index ->
+                        val activeAmount = (1f - (fractionalPage - index).let { if (it < 0f) -it else it }).coerceIn(0f, 1f)
+                        val dotColor = lerp(contentColor.copy(alpha = 0.4f), contentColor, activeAmount)
                         Box(
                             modifier = Modifier
                                 .size(6.dp)
