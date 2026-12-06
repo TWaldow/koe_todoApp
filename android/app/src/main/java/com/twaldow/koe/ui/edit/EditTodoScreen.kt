@@ -36,16 +36,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.twaldow.koe.data.repository.TodoRepository
 import com.twaldow.koe.domain.model.Recurrence
 import com.twaldow.koe.domain.model.Todo
+import com.twaldow.koe.ui.common.SystemBarIcons
+import com.twaldow.koe.util.needsDarkText
 import com.twaldow.koe.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+
+private fun colorToHex(color: Color): String = "#%06X".format(color.toArgb() and 0xFFFFFF)
 
 private val RECURRENCE_LABELS = mapOf(
     Recurrence.NONE to "Keine",
@@ -84,6 +90,9 @@ fun EditTodoScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+
+    // Kein farbiger Header hier - Statusleisten-Icons richten sich nach dem Theme-Hintergrund.
+    SystemBarIcons(useDarkIcons = needsDarkText(colorToHex(MaterialTheme.colorScheme.background)))
 
     fun save() {
         if (text.isBlank()) {

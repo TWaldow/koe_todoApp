@@ -8,10 +8,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -58,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.domain.model.Todo
+import com.twaldow.koe.ui.common.SystemBarIcons
 import com.twaldow.koe.ui.voice.VoiceAddButton
 import com.twaldow.koe.util.needsDarkText
 import com.twaldow.koe.util.overdueLabelColorHex
@@ -162,6 +169,11 @@ fun MainScreen(
     ) {
         Scaffold(
             modifier = modifier,
+            // Oben ohne Status-Bar-Inset: der Header soll selbst bis unter die Statusleiste
+            // reichen (statusBarsPadding() auf seinem Inhalt, siehe FolderHeader) statt dass
+            // Scaffold hier schon eine Lücke in Theme-Hintergrundfarbe freihält (Bug: weiße,
+            // unlesbare Statusleiste).
+            contentWindowInsets = WindowInsets.safeDrawing.exclude(WindowInsets.statusBars),
             snackbarHost = { SnackbarHost(snackbarHostState) },
             floatingActionButton = {
                 VoiceAddButton(
@@ -187,6 +199,9 @@ fun MainScreen(
             LaunchedEffect(pagerState.currentPage) {
                 viewModel.selectFolder(pagerState.currentPage)
             }
+            // Icon-Kontrast der Statusleiste richtet sich nach der aktuellen (nicht der beim
+            // Swipen geblendeten) Ordnerfarbe - aktualisiert sich damit beim Ordnerwechsel.
+            SystemBarIcons(useDarkIcons = needsDarkText(folders[pagerState.currentPage].color))
 
             Column(modifier = Modifier.fillMaxSize().padding(padding)) {
                 FolderHeader(

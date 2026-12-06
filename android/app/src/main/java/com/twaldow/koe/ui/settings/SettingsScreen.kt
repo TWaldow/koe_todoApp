@@ -19,10 +19,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.twaldow.koe.data.settings.VoiceSettings
+import com.twaldow.koe.ui.common.SystemBarIcons
+import com.twaldow.koe.util.needsDarkText
+
+private fun colorToHex(color: androidx.compose.ui.graphics.Color): String = "#%06X".format(color.toArgb() and 0xFFFFFF)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,6 +43,9 @@ fun SettingsScreen(
     var autoCorrectTranscript by remember {
         mutableStateOf(VoiceSettings.isAutoCorrectTranscriptEnabled(context))
     }
+
+    // Kein farbiger Header hier - Statusleisten-Icons richten sich nach dem Theme-Hintergrund.
+    SystemBarIcons(useDarkIcons = needsDarkText(colorToHex(MaterialTheme.colorScheme.background)))
 
     Scaffold(
         topBar = {

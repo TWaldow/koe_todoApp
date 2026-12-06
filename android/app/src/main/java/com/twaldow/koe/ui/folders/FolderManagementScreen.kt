@@ -36,15 +36,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.twaldow.koe.data.repository.FolderRepository
 import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.ui.common.FOLDER_COLOR_PALETTE
+import com.twaldow.koe.ui.common.SystemBarIcons
+import com.twaldow.koe.util.needsDarkText
 import com.twaldow.koe.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 
 private fun parseColor(hex: String): Color = Color(android.graphics.Color.parseColor(hex))
+
+private fun colorToHex(color: Color): String = "#%06X".format(color.toArgb() and 0xFFFFFF)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,6 +65,9 @@ fun FolderManagementScreen(
     var error by remember { mutableStateOf<String?>(null) }
 
     fun refresh() = mainViewModel.refresh()
+
+    // Kein farbiger Header hier - Statusleisten-Icons richten sich nach dem Theme-Hintergrund.
+    SystemBarIcons(useDarkIcons = needsDarkText(colorToHex(MaterialTheme.colorScheme.background)))
 
     Scaffold(
         topBar = {
