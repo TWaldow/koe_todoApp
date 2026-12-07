@@ -2,8 +2,10 @@ package com.twaldow.koe.data.repository
 
 import com.twaldow.koe.data.remote.KoeApi
 import com.twaldow.koe.data.remote.NetworkModule
+import com.twaldow.koe.data.remote.dto.CorrectRequest
 import com.twaldow.koe.data.remote.dto.VoiceRequest
 import com.twaldow.koe.domain.mapper.toDomain
+import com.twaldow.koe.domain.model.CorrectResult
 import com.twaldow.koe.domain.model.SkippedItem
 import com.twaldow.koe.domain.model.VoiceResult
 
@@ -17,5 +19,10 @@ class VoiceRepository(private val api: KoeApi = NetworkModule.api) {
             createdFolders = response.createdFolders.map { it.toDomain() },
             question = response.question,
         )
+    }
+
+    suspend fun correct(text: String, folderId: Int?): CorrectResult {
+        val response = api.correctVoiceText(CorrectRequest(text = text, folderId = folderId))
+        return CorrectResult(correctedText = response.correctedText, changed = response.changed)
     }
 }

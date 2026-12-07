@@ -1,5 +1,7 @@
 package com.twaldow.koe.data.remote
 
+import com.twaldow.koe.data.remote.dto.CorrectRequest
+import com.twaldow.koe.data.remote.dto.CorrectResponse
 import com.twaldow.koe.data.remote.dto.FolderCreateRequest
 import com.twaldow.koe.data.remote.dto.FolderDto
 import com.twaldow.koe.data.remote.dto.FolderUpdateRequest
@@ -56,4 +58,7 @@ interface KoeApi {
 
     @POST("voice-todos")
     suspend fun createVoiceTodos(@Body body: VoiceRequest): VoiceResponse
+
+    @POST("voice-todos/correct")
+    suspend fun correctVoiceText(@Body body: CorrectRequest): CorrectResponse
 }

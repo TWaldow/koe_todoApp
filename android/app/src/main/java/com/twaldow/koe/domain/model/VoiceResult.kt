@@ -11,3 +11,8 @@ data class VoiceResult(
     val createdFolders: List<Folder>,
     val question: String?,
 )
+
+data class CorrectResult(
+    val correctedText: String,
+    val changed: Boolean,
+)

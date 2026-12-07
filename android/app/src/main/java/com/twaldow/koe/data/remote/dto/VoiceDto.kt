@@ -23,3 +23,15 @@ data class VoiceResponse(
     @SerialName("created_folders") val createdFolders: List<FolderDto> = emptyList(),
     val question: String? = null,
 )
+
+@Serializable
+data class CorrectRequest(
+    val text: String,
+    @SerialName("folder_id") val folderId: Int? = null,
+)
+
+@Serializable
+data class CorrectResponse(
+    @SerialName("corrected_text") val correctedText: String,
+    val changed: Boolean,
+)

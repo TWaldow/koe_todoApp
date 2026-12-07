@@ -120,11 +120,28 @@ fun VoiceAddButton(
 
     // Nur wenn die Einstellung "Text nach Aufnahme bearbeiten" aktiv ist, wird der Text statt
     // sofort zu senden erst zur Bestätigung angezeigt (VoiceUiState.Confirming).
-    fun finishRecording(text: String) {
+    fun showConfirmationOrSend(text: String, originalText: String?) {
         if (VoiceSettings.isEditAfterRecordingEnabled(context)) {
-            state = VoiceUiState.Confirming(text)
+            state = VoiceUiState.Confirming(text, originalText)
         } else {
             sendTranscript(text)
+        }
+    }
+
+    // Vor der Bestätigung korrigiert Haiku Spracherkennungsfehler im Transkript (siehe
+    // spec-v1.md Abschnitt 3 "/voice-todos/correct"). Schlägt der Call fehl, bleibt das
+    // Originaltranskript erhalten (Error-Zustand wie bisher, nie verloren).
+    fun finishRecording(text: String) {
+        state = VoiceUiState.Correcting(text)
+        scope.launch {
+            try {
+                val result = voiceRepository.correct(text = text, folderId = folderId)
+                showConfirmationOrSend(result.correctedText, if (result.changed) text else null)
+            } catch (e: java.io.IOException) {
+                state = VoiceUiState.Error(text, "${e.message ?: e.toString()} – Ist Tailscale aktiv?")
+            } catch (e: Exception) {
+                state = VoiceUiState.Error(text, e.message ?: e.toString())
+            }
         }
     }
 
@@ -173,6 +190,7 @@ fun VoiceAddButton(
         when (val s = state) {
             is VoiceUiState.Recording -> TranscriptBubble(s.partialText.ifBlank { "Höre zu…" })
             is VoiceUiState.Pinned -> TranscriptBubble(s.text.ifBlank { "Höre zu…" })
+            is VoiceUiState.Correcting -> TranscriptBubble("Korrigiere …")
             is VoiceUiState.Error -> ErrorCard(
                 message = s.message,
                 transcript = s.transcript,
@@ -181,6 +199,7 @@ fun VoiceAddButton(
             )
             is VoiceUiState.Confirming -> ConfirmCard(
                 initialText = s.text,
+                originalText = s.originalText,
                 onSend = { editedText -> sendTranscript(editedText) },
                 onCancel = { state = VoiceUiState.Idle },
             )
@@ -260,7 +279,7 @@ private fun VoiceButtonCluster(
     var isPressed by remember { mutableStateOf(false) }
 
     val isPinned = state is VoiceUiState.Pinned
-    val isSending = state is VoiceUiState.Sending
+    val isSending = state is VoiceUiState.Sending || state is VoiceUiState.Correcting
     val isFilled = state is VoiceUiState.Recording || isPinned || isSending
     val springSpec = spring<Float>(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
 
@@ -391,7 +410,12 @@ private fun TranscriptBubble(text: String) {
 }
 
 @Composable
-private fun ConfirmCard(initialText: String, onSend: (String) -> Unit, onCancel: () -> Unit) {
+private fun ConfirmCard(
+    initialText: String,
+    originalText: String?,
+    onSend: (String) -> Unit,
+    onCancel: () -> Unit,
+) {
     var text by remember(initialText) { mutableStateOf(initialText) }
     Card(modifier = Modifier.padding(bottom = 8.dp).widthIn(max = 280.dp)) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -400,6 +424,17 @@ private fun ConfirmCard(initialText: String, onSend: (String) -> Unit, onCancel:
                 onValueChange = { text = it },
                 label = { Text("Erkannter Text") },
             )
+            if (originalText != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Erkannt: „$originalText“",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { text = originalText }) { Text("Übernehmen") }
+                }
+            }
             Row {
                 TextButton(onClick = onCancel) { Text("Abbrechen") }
                 TextButton(onClick = { onSend(text) }, enabled = text.isNotBlank()) { Text("Abschicken") }
