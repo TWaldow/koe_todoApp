@@ -5,6 +5,8 @@ import com.twaldow.koe.data.remote.dto.CorrectResponse
 import com.twaldow.koe.data.remote.dto.FolderCreateRequest
 import com.twaldow.koe.data.remote.dto.FolderDto
 import com.twaldow.koe.data.remote.dto.FolderUpdateRequest
+import com.twaldow.koe.data.remote.dto.SettingsDto
+import com.twaldow.koe.data.remote.dto.SettingsUpdateRequest
 import com.twaldow.koe.data.remote.dto.TodoCreateRequest
 import com.twaldow.koe.data.remote.dto.TodoDto
 import com.twaldow.koe.data.remote.dto.TodoUpdateRequest
@@ -30,7 +32,7 @@ interface KoeApi {
     suspend fun updateFolder(@Path("id") id: Int, @Body body: FolderUpdateRequest): FolderDto
 
     @DELETE("folders/{id}")
-    suspend fun deleteFolder(@Path("id") id: Int)
+    suspend fun deleteFolder(@Path("id") id: Int, @Query("todos") todos: String = "move")
 
     @GET("todos")
     suspend fun getTodosForFolder(@Query("folder_id") folderId: Int): List<TodoDto>
@@ -61,4 +63,10 @@ interface KoeApi {
 
     @POST("voice-todos/correct")
     suspend fun correctVoiceText(@Body body: CorrectRequest): CorrectResponse
+
+    @GET("settings")
+    suspend fun getSettings(): SettingsDto
+
+    @PATCH("settings")
+    suspend fun updateSettings(@Body body: SettingsUpdateRequest): SettingsDto
 }

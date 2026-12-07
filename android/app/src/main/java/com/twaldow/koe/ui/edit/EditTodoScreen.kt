@@ -190,9 +190,15 @@ fun EditTodoScreen(
                 )
                 // Durchsichtige Flaeche ueber dem (read-only) Textfeld, da es selbst keine
                 // Klicks durchlaesst - einfacher als ExposedDropdownMenuBox fuer diesen Fall.
+                // matchParentSize() statt fillMaxSize(): dieser Box-Elternteil steckt in einer
+                // verticalScroll()-Column, die ihren Kindern eine unbegrenzte Hoehe gibt - unter
+                // einem unbegrenzten Constraint faellt fillMaxSize()/fillMaxHeight() lautlos auf
+                // Groesse 0 zurueck (Bug: die Flaeche war 0x0 und hat nie einen Tap abgefangen,
+                // das Dropdown ging nie auf). matchParentSize() uebernimmt stattdessen die vom
+                // Textfeld-Geschwister bestimmte Box-Groesse, unabhaengig vom Eltern-Constraint.
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .matchParentSize()
                         .clickable { folderMenuExpanded = true }
                 )
                 DropdownMenu(

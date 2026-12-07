@@ -3,7 +3,7 @@ import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app import models
 from app.database import Base, SessionLocal, engine
@@ -18,6 +18,12 @@ access_log = logging.getLogger("koe.access")
 async def lifespan(app: FastAPI):
     """Erstellt die Tabellen, falls sie noch nicht existieren."""
     Base.metadata.create_all(bind=engine)
+
+    with engine.begin() as connection:
+        # create_all legt neue Spalten auf einer bereits existierenden Tabelle nicht an.
+        connection.execute(
+            text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS urgent_days INTEGER NOT NULL DEFAULT 2")
+        )
 
     with SessionLocal() as database:
         folder = database.scalar(select(models.Folder).where(models.Folder.is_system))
