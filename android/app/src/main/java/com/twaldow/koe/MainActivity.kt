@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
                     composable("settings") {
                         SettingsScreen(
                             navController = navController,
+                            mainViewModel = mainViewModel,
                             isDarkTheme = isDarkTheme,
                             onDarkThemeChange = { enabled ->
                                 isDarkTheme = enabled

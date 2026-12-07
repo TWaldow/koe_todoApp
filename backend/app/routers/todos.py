@@ -31,16 +31,16 @@ def require_folder(db: Session, folder_id: int) -> None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Folder not found")
 
 
-def is_urgent(today: date):
-    """Dringend-Bedingung (spec-v1.md Abschnitt 2): einmalig, Deadline, offen, wichtig,
-    <= 2 Tage bis fällig. Genutzt von `/todos/urgent` und zum Ausschluss aus `GET /todos`,
-    damit Dringende nicht zusätzlich unter „Einmalig“ erscheinen."""
+def is_urgent(today: date, urgent_days: int):
+    """Dringend-Bedingung (spec-v1.md Abschnitt 2): einmalig, Deadline, offen,
+    <= `urgent_days` Tage bis fällig. `important` spielt keine Rolle. Genutzt von
+    `/todos/urgent` und zum Ausschluss aus `GET /todos`, damit Dringende nicht
+    zusätzlich unter „Einmalig“ erscheinen."""
     return and_(
         Todo.recurrence == Recurrence.NONE,
         Todo.due_type == DueType.DEADLINE,
         Todo.completed_at.is_(None),
-        Todo.important.is_(True),
-        Todo.due_date <= today + timedelta(days=2),
+        Todo.due_date <= today + timedelta(days=urgent_days),
     )
 
 
@@ -60,6 +60,7 @@ def list_todos(
         )
 
     today, day_start = logical_now(db)
+    urgent_days = db.get(ServerSettings, 1).urgent_days
     stmt = select(Todo)
 
     if view == "routine":
@@ -75,7 +76,7 @@ def list_todos(
                 Todo.completed_at.is_(None),
                 Todo.completed_at >= day_start,
             ),
-            ~is_urgent(today),
+            ~is_urgent(today, urgent_days),
         )
 
     # Wichtig vor nicht wichtig, dann Deadline (nächste Fälligkeit zuerst, ohne Deadline ans
@@ -98,15 +99,17 @@ def list_todos(
 
 @router.get("/urgent", response_model=list[schemas.TodoRead])
 def list_urgent(folder_id: int | None = None, db: Session = Depends(get_db)):
-    """Dringend-Bereich eines Ordners: einmalig, Deadline, offen, wichtig, <= 2 Tage bis
-    fällig. Ohne `folder_id` nicht angefragt - jeder Ordner zeigt nur seine eigenen
-    Dringenden (auch Allgemein nur seine, nicht die anderer Ordner)."""
+    """Dringend-Bereich eines Ordners: einmalig, Deadline, offen, <= `urgent_days` Tage bis
+    fällig (Einstellungen). Ohne `folder_id` nicht angefragt - jeder Ordner zeigt nur seine
+    eigenen Dringenden (auch Allgemein nur seine, nicht die anderer Ordner). Sortierung:
+    `due_date` aufsteigend (am längsten Überfälliges oben), dann wichtig vor nicht wichtig."""
     today, day_start = logical_now(db)
-    stmt = select(Todo).where(is_urgent(today))
+    urgent_days = db.get(ServerSettings, 1).urgent_days
+    stmt = select(Todo).where(is_urgent(today, urgent_days))
     if folder_id is not None:
         require_folder(db, folder_id)
         stmt = stmt.where(Todo.folder_id == folder_id)
-    todos = db.scalars(stmt.order_by(Todo.due_date)).all()  # am längsten Überfälliges oben
+    todos = db.scalars(stmt.order_by(Todo.due_date, Todo.important.desc())).all()
     return [to_read(t, today, day_start) for t in todos]
 
 

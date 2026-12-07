@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.twaldow.koe.data.repository.FolderRepository
+import com.twaldow.koe.data.repository.TodoRepository
 import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.ui.common.FOLDER_COLOR_PALETTE
 import com.twaldow.koe.ui.common.SystemBarIcons
@@ -57,14 +58,43 @@ fun FolderManagementScreen(
     navController: NavHostController,
     mainViewModel: MainViewModel,
     folderRepository: FolderRepository = FolderRepository(),
+    todoRepository: TodoRepository = TodoRepository(),
 ) {
     val uiState by mainViewModel.uiState.collectAsState()
     val scope = rememberCoroutineScope()
     var editingFolder by remember { mutableStateOf<Folder?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    // null = kein Dialog offen. openTodoCount == 0 -> einfache Ja/Nein-Rückfrage,
+    // sonst der Verschieben/Löschen/Abbrechen-Dialog (spec-v1.md Abschnitt 5 Nr. 4).
+    var deleteCandidate by remember { mutableStateOf<Pair<Folder, Int>?>(null) }
 
     fun refresh() = mainViewModel.refresh()
+
+    fun performDelete(folder: Folder, todos: String) {
+        scope.launch {
+            try {
+                folderRepository.deleteFolder(folder.id, todos)
+                deleteCandidate = null
+                refresh()
+            } catch (e: Exception) {
+                deleteCandidate = null
+                error = e.message ?: e.toString()
+            }
+        }
+    }
+
+    fun requestDelete(folder: Folder) {
+        scope.launch {
+            try {
+                val openTodos = todoRepository.getTodosForFolder(folder.id).count { !it.isDone }
+                val openUrgent = todoRepository.getUrgentTodos(folder.id).count { !it.isDone }
+                deleteCandidate = folder to (openTodos + openUrgent)
+            } catch (e: Exception) {
+                error = e.message ?: e.toString()
+            }
+        }
+    }
 
     // Kein farbiger Header hier - Statusleisten-Icons richten sich nach dem Theme-Hintergrund.
     SystemBarIcons(useDarkIcons = needsDarkText(colorToHex(MaterialTheme.colorScheme.background)))
@@ -107,16 +137,7 @@ fun FolderManagementScreen(
                         )
                         Text(folder.name, modifier = Modifier.weight(1f))
                         if (!folder.isSystem) {
-                            IconButton(onClick = {
-                                scope.launch {
-                                    try {
-                                        folderRepository.deleteFolder(folder.id)
-                                        refresh()
-                                    } catch (e: Exception) {
-                                        error = e.message ?: e.toString()
-                                    }
-                                }
-                            }) {
+                            IconButton(onClick = { requestDelete(folder) }) {
                                 Icon(Icons.Filled.Delete, contentDescription = "Löschen")
                             }
                         }
@@ -164,6 +185,41 @@ fun FolderManagementScreen(
                 }
             },
         )
+    }
+
+    deleteCandidate?.let { (folder, openCount) ->
+        if (openCount > 0) {
+            AlertDialog(
+                onDismissRequest = { deleteCandidate = null },
+                title = { Text("Ordner löschen?") },
+                text = { Text("$openCount offene Todos in diesem Ordner. Was soll damit passieren?") },
+                confirmButton = {
+                    TextButton(onClick = { performDelete(folder, "delete") }) {
+                        Text("Löschen", color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = { deleteCandidate = null }) { Text("Abbrechen") }
+                        TextButton(onClick = { performDelete(folder, "move") }) { Text("Nach Allgemein verschieben") }
+                    }
+                },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { deleteCandidate = null },
+                title = { Text("Ordner löschen?") },
+                text = { Text("\"${folder.name}\" wird gelöscht.") },
+                confirmButton = {
+                    TextButton(onClick = { performDelete(folder, "move") }) {
+                        Text("Löschen", color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { deleteCandidate = null }) { Text("Abbrechen") }
+                },
+            )
+        }
     }
 }
 

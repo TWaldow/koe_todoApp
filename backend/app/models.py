@@ -78,8 +78,10 @@ class ServerSettings(Base):
     id: Mapped[int] = mapped_column(primary_key=True, default=1)
     timezone: Mapped[str] = mapped_column(String(64), default="Europe/Berlin")
     reset_hour: Mapped[int] = mapped_column(default=4)
+    urgent_days: Mapped[int] = mapped_column(default=2)
 
     __table_args__ = (
         CheckConstraint("id = 1", name="settings_single_row"),
         CheckConstraint("reset_hour BETWEEN 0 AND 23", name="settings_reset_hour_range"),
+        CheckConstraint("urgent_days BETWEEN 0 AND 14", name="settings_urgent_days_range"),
     )

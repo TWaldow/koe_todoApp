@@ -3,6 +3,7 @@ package com.twaldow.koe.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.twaldow.koe.data.repository.FolderRepository
+import com.twaldow.koe.data.repository.SettingsRepository
 import com.twaldow.koe.data.repository.TodoRepository
 import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.domain.model.Recurrence
@@ -11,6 +12,7 @@ import com.twaldow.koe.util.TodoSections
 import com.twaldow.koe.util.isUrgentCandidate
 import com.twaldow.koe.util.todoDisplayOrder
 import com.twaldow.koe.util.toSections
+import com.twaldow.koe.util.urgentDisplayOrder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +24,8 @@ data class MainUiState(
     val currentFolderIndex: Int = 0,
     val urgentTodos: List<Todo> = emptyList(),
     val sections: TodoSections = TodoSections(emptyList(), emptyList(), emptyList(), emptyList()),
+    /** Schwelle fuer den Dringend-Bereich (Einstellungen, Standard 2 bis zum ersten Laden). */
+    val urgentDays: Int = 2,
     val isLoading: Boolean = true,
     val error: String? = null,
     /** Kurzlebige Fehlermeldung einer einzelnen Aktion (z. B. fehlgeschlagenes Abhaken), nicht
@@ -40,6 +44,7 @@ data class MainUiState(
 class MainViewModel(
     private val folderRepository: FolderRepository = FolderRepository(),
     private val todoRepository: TodoRepository = TodoRepository(),
+    private val settingsRepository: SettingsRepository = SettingsRepository(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MainUiState())
@@ -50,6 +55,7 @@ class MainViewModel(
 
     init {
         loadFolders()
+        loadUrgentDays()
     }
 
     fun loadFolders() {
@@ -65,6 +71,17 @@ class MainViewModel(
                 loadTodosForCurrentFolder()
             } catch (e: Exception) {
                 _uiState.update { it.copy(isLoading = false, error = e.message ?: e.toString()) }
+            }
+        }
+    }
+
+    private fun loadUrgentDays() {
+        viewModelScope.launch {
+            try {
+                val days = settingsRepository.getUrgentDays()
+                _uiState.update { it.copy(urgentDays = days) }
+            } catch (_: Exception) {
+                // Standardwert in MainUiState.urgentDays bleibt stehen.
             }
         }
     }
@@ -91,6 +108,20 @@ class MainViewModel(
 
     fun clearActionError() {
         _uiState.update { it.copy(actionError = null) }
+    }
+
+    /** Aus den Einstellungen: Dringend-Schwelle speichern und Liste danach neu laden. */
+    fun setUrgentDays(days: Int) {
+        viewModelScope.launch {
+            try {
+                val saved = settingsRepository.setUrgentDays(days)
+                _uiState.update { it.copy(urgentDays = saved) }
+                loadUrgentTodos()
+                loadTodosForCurrentFolder()
+            } catch (e: Exception) {
+                _uiState.update { it.copy(actionError = e.message ?: e.toString()) }
+            }
+        }
     }
 
     private fun toggle(todo: Todo, isDone: Boolean, apiCall: suspend () -> Todo) {
@@ -122,8 +153,8 @@ class MainViewModel(
                 )
             },
         )
-        if (!updated.isDone && isUrgentCandidate(updated)) {
-            return withoutOld.copy(urgentTodos = (withoutOld.urgentTodos + updated).sortedBy { it.dueDate })
+        if (!updated.isDone && isUrgentCandidate(updated, state.urgentDays)) {
+            return withoutOld.copy(urgentTodos = (withoutOld.urgentTodos + updated).sortedWith(urgentDisplayOrder))
         }
         val sections = withoutOld.sections
         val newSections = when (updated.recurrence) {
