@@ -26,6 +26,15 @@ Format pro Todo:
 """
 
 
+CORRECT_SYSTEM_PROMPT = """\
+Das Transkript stammt von einer fehlerhaften Spracherkennung (Deutsch mit englischen
+Wörtern und Titeln). Korrigiere nur Wörter, die lautlich nach einem anderen Begriff
+klingen, vor allem Titel und Eigennamen, auch wenn sie nicht im Kontext stehen, falls du
+sie sicher kennst. Formuliere nichts um, füge nichts hinzu, lass Unsicheres unverändert.
+Antworte NUR mit JSON: {"text": "..."}
+"""
+
+
 def _get_client() -> Anthropic:
     global _client
     if _client is None:
@@ -56,3 +65,31 @@ def parse_transcript(text: str, today_iso: str, weekday: str, folder_names: list
     if raw.startswith("```"):  # falls Haiku doch Markdown-Fences schickt
         raw = raw.strip("`").removeprefix("json").strip()
     return json.loads(raw)
+
+
+def correct_transcript(
+    text: str, current_folder: str, folder_names: list[str], recent_todos: list[str]
+) -> str:
+    user_message = (
+        f"Aktueller Ordner: {current_folder}\n"
+        f"Ordner: {', '.join(folder_names)}\n"
+        f"Zuletzt angelegte Todos:\n"
+        + "\n".join(f"- {t}" for t in recent_todos)
+        + f"\n\nTranskript: {text}"
+    )
+
+    response = _get_client().with_options(timeout=8.0).messages.create(
+        model="claude-haiku-5-5",
+        max_tokens=1024,
+        system=CORRECT_SYSTEM_PROMPT,
+        messages=[{"role": "user", "content": user_message}],
+    )
+
+    text_blocks = [b.text for b in response.content if b.type == "text"]
+    if not text_blocks:
+        raise ValueError("No text block in Claude response")
+
+    raw = text_blocks[0].strip()
+    if raw.startswith("```"):
+        raw = raw.strip("`").removeprefix("json").strip()
+    return json.loads(raw)["text"]

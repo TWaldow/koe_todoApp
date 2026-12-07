@@ -113,6 +113,16 @@ class VoiceResponse(BaseModel):
     question: str | None = None  # gesetzt -> nichts wurde gespeichert
 
 
+class CorrectRequest(BaseModel):
+    text: str = Field(min_length=1)
+    folder_id: int | None = None
+
+
+class CorrectResponse(BaseModel):
+    corrected_text: str
+    changed: bool
+
+
 # ---------- Settings ----------
 
 

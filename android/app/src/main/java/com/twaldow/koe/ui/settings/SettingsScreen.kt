@@ -45,9 +45,6 @@ fun SettingsScreen(
     var editAfterRecording by remember {
         mutableStateOf(VoiceSettings.isEditAfterRecordingEnabled(context))
     }
-    var autoCorrectTranscript by remember {
-        mutableStateOf(VoiceSettings.isAutoCorrectTranscriptEnabled(context))
-    }
 
     // Kein farbiger Header hier - Statusleisten-Icons richten sich nach dem Theme-Hintergrund.
     SystemBarIcons(useDarkIcons = needsDarkText(colorToHex(MaterialTheme.colorScheme.background)))
@@ -129,27 +126,6 @@ fun SettingsScreen(
                     onCheckedChange = {
                         editAfterRecording = it
                         VoiceSettings.setEditAfterRecordingEnabled(context, it)
-                    },
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("STT-Text automatisch korrigieren")
-                    Text(
-                        "Noch ohne Funktion - die Korrektur selbst folgt später",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = autoCorrectTranscript,
-                    onCheckedChange = {
-                        autoCorrectTranscript = it
-                        VoiceSettings.setAutoCorrectTranscriptEnabled(context, it)
                     },
                 )
             }
