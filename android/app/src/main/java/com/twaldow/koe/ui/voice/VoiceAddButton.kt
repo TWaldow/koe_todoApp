@@ -35,8 +35,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,11 +53,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.twaldow.koe.data.repository.VoiceRepository
-import com.twaldow.koe.data.settings.VoiceSettings
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.twaldow.koe.util.needsDarkText
+import com.twaldow.koe.viewmodel.VoiceRecordingViewModel
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -77,12 +76,21 @@ fun VoiceAddButton(
     folderColorHex: String,
     onManualAdd: () -> Unit,
     onCreated: () -> Unit,
-    voiceRepository: VoiceRepository = VoiceRepository(),
+    viewModel: VoiceRecordingViewModel = viewModel(),
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val folderColor = parseColor(folderColorHex)
     val onColor = if (needsDarkText(folderColorHex)) Color.Black else Color.White
+    val state by viewModel.state.collectAsState()
+
+    LaunchedEffect(folderId) { viewModel.setFolderId(folderId) }
+    // Aufnahme-/Korrektur-/Sende-Logik lebt im gemeinsamen VoiceRecordingViewModel (siehe dort),
+    // damit der Hinzufügen-Button und der Aufnahme-Screen (Widget/App-Shortcut) denselben Ablauf
+    // durchlaufen. onCreated() wird hier ausgelöst, statt im ViewModel, damit dieses keine
+    // UI-Callback-Referenz halten muss.
+    LaunchedEffect(state) {
+        if (state is VoiceUiState.Result) onCreated()
+    }
 
     var hasAudioPermission by remember {
         mutableStateOf(
@@ -93,99 +101,6 @@ fun VoiceAddButton(
         hasAudioPermission = granted
     }
 
-    var state by remember { mutableStateOf<VoiceUiState>(VoiceUiState.Idle) }
-    // Letztes onPartialResults, unabhängig vom aktuellen State - Absicherung für stopAndSend().
-    var lastPartialText by remember { mutableStateOf("") }
-
-    fun sendTranscript(text: String) {
-        state = VoiceUiState.Sending(text)
-        scope.launch {
-            try {
-                val result = voiceRepository.send(text = text, folderId = folderId)
-                if (result.question != null) {
-                    // question-Rückfrage ist im Backend noch nicht implementiert (TODO in voice.py);
-                    // wir zeigen sie trotzdem an, statt sie zu verschlucken.
-                    state = VoiceUiState.Error(text, "Rückfrage: ${result.question}")
-                } else {
-                    state = VoiceUiState.Result(result)
-                    onCreated()
-                }
-            } catch (e: java.io.IOException) {
-                state = VoiceUiState.Error(text, "${e.message ?: e.toString()} – Ist Tailscale aktiv?")
-            } catch (e: Exception) {
-                state = VoiceUiState.Error(text, e.message ?: e.toString())
-            }
-        }
-    }
-
-    // Nur wenn die Einstellung "Text nach Aufnahme bearbeiten" aktiv ist, wird der Text statt
-    // sofort zu senden erst zur Bestätigung angezeigt (VoiceUiState.Confirming).
-    fun showConfirmationOrSend(text: String, originalText: String?) {
-        if (VoiceSettings.isEditAfterRecordingEnabled(context)) {
-            state = VoiceUiState.Confirming(text, originalText)
-        } else {
-            sendTranscript(text)
-        }
-    }
-
-    // Vor der Bestätigung korrigiert Haiku Spracherkennungsfehler im Transkript (siehe
-    // spec-v1.md Abschnitt 3 "/voice-todos/correct"). Schlägt der Call fehl, bleibt das
-    // Originaltranskript erhalten (Error-Zustand wie bisher, nie verloren).
-    fun finishRecording(text: String) {
-        state = VoiceUiState.Correcting(text)
-        scope.launch {
-            try {
-                val result = voiceRepository.correct(text = text, folderId = folderId)
-                showConfirmationOrSend(result.correctedText, if (result.changed) text else null)
-            } catch (e: java.io.IOException) {
-                state = VoiceUiState.Error(text, "${e.message ?: e.toString()} – Ist Tailscale aktiv?")
-            } catch (e: Exception) {
-                state = VoiceUiState.Error(text, e.message ?: e.toString())
-            }
-        }
-    }
-
-    val controller = remember {
-        SpeechRecognizerController(
-            context = context,
-            onPartialResult = { text ->
-                lastPartialText = text
-                state = when (val s = state) {
-                    is VoiceUiState.Recording -> VoiceUiState.Recording(text)
-                    is VoiceUiState.Pinned -> VoiceUiState.Pinned(text)
-                    else -> s
-                }
-            },
-            onFinalResult = { text ->
-                if (state is VoiceUiState.Recording || state is VoiceUiState.Pinned) {
-                    finishRecording(text)
-                }
-            },
-            onError = { message ->
-                val partial = when (val s = state) {
-                    is VoiceUiState.Recording -> s.partialText
-                    is VoiceUiState.Pinned -> s.text
-                    else -> null
-                }
-                state = if (!partial.isNullOrBlank()) VoiceUiState.Error(partial, message) else VoiceUiState.Idle
-            },
-        )
-    }
-    DisposableEffect(Unit) { onDispose { controller.destroy() } }
-
-    // Loslassen/Senden ruft stop() auf, aber manche Geräte liefern danach nie onResults. Als
-    // Absicherung fällt stopAndSend() nach kurzer Wartezeit auf lastPartialText zurück, damit
-    // das Gesagte nie verloren geht (siehe spec-v1.md Fehlerfall).
-    fun stopAndSend() {
-        controller.stop()
-        scope.launch {
-            delay(1500)
-            if (state is VoiceUiState.Recording || state is VoiceUiState.Pinned) {
-                finishRecording(lastPartialText)
-            }
-        }
-    }
-
     Column(horizontalAlignment = Alignment.End) {
         when (val s = state) {
             is VoiceUiState.Recording -> TranscriptBubble(s.partialText.ifBlank { "Höre zu…" })
@@ -194,14 +109,14 @@ fun VoiceAddButton(
             is VoiceUiState.Error -> ErrorCard(
                 message = s.message,
                 transcript = s.transcript,
-                onRetry = { sendTranscript(s.transcript) },
-                onDismiss = { state = VoiceUiState.Idle },
+                onRetry = { viewModel.retry(s.transcript) },
+                onDismiss = { viewModel.dismiss() },
             )
             is VoiceUiState.Confirming -> ConfirmCard(
                 initialText = s.text,
                 originalText = s.originalText,
-                onSend = { editedText -> sendTranscript(editedText) },
-                onCancel = { state = VoiceUiState.Idle },
+                onSend = { editedText -> viewModel.confirmSend(editedText) },
+                onCancel = { viewModel.dismiss() },
             )
             else -> {}
         }
@@ -220,28 +135,23 @@ fun VoiceAddButton(
                     if (!hasAudioPermission) {
                         permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         false
-                    } else if (!controller.isAvailable) {
-                        state = VoiceUiState.Error("", "Spracherkennung auf diesem Gerät nicht verfügbar")
+                    } else if (!viewModel.isAvailable) {
+                        viewModel.reportUnavailable()
                         false
                     } else {
-                        lastPartialText = ""
-                        state = VoiceUiState.Recording("")
-                        controller.start()
+                        viewModel.startRecording()
                         true
                     }
                 },
-                onPin = { state = VoiceUiState.Pinned((state as? VoiceUiState.Recording)?.partialText ?: "") },
-                onReleaseWithoutPin = { stopAndSend() },
-                onCancelPinned = {
-                    controller.cancel()
-                    state = VoiceUiState.Idle
-                },
-                onSendPinned = { stopAndSend() },
+                onPin = { viewModel.pin() },
+                onReleaseWithoutPin = { viewModel.stopAndSend() },
+                onCancelPinned = { viewModel.cancelRecording() },
+                onSendPinned = { viewModel.stopAndSend() },
             )
         }
 
         (state as? VoiceUiState.Result)?.let { result ->
-            VoiceResultDialog(result = result.result, onDismiss = { state = VoiceUiState.Idle })
+            VoiceResultDialog(result = result.result, onDismiss = { viewModel.dismiss() })
         }
     }
 }

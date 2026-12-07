@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Koe</string>
+    <string name="record_widget_description">Startet die Sprachaufnahme direkt vom Homescreen.</string>
 </resources>

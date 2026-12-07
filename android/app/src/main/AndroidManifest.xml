@@ -28,6 +28,29 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Aufnahme-Screen fuer Widget und App-Shortcut (spec-v1.md §4): eigener Task,
+             nicht in den Recents, nur eine Instanz. -->
+        <activity
+            android:name=".ui.voice.RecordActivity"
+            android:exported="true"
+            android:label="Aufnahme"
+            android:theme="@style/Theme.Koe.Record"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="singleInstance" />
+
+        <receiver
+            android:name=".widget.RecordWidgetReceiver"
+            android:exported="true"
+            android:label="Aufnahme">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/record_widget_info" />
+        </receiver>
     </application>
 
 </manifest>

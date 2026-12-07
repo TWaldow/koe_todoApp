@@ -2,4 +2,15 @@
 <resources>
 
     <style name="Theme.Koe" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- Transparenter Aufnahme-Screen (RecordActivity, spec-v1.md §4 "Aufnahme-Widget"):
+         eigenes Fenster ueber dem Homescreen/der App dahinter, kein eigener Hintergrund -
+         die Abdunkelung/Weichzeichnung setzt RecordActivity selbst am Window (Blur ab API 31). -->
+    <style name="Theme.Koe.Record" parent="Theme.Koe">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+    </style>
 </resources>

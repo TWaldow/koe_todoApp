@@ -25,8 +25,10 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
+import com.twaldow.koe.data.settings.ShortcutSettings
 import com.twaldow.koe.data.settings.VoiceSettings
 import com.twaldow.koe.ui.common.SystemBarIcons
+import com.twaldow.koe.util.RecordShortcut
 import com.twaldow.koe.util.needsDarkText
 import com.twaldow.koe.viewmodel.MainViewModel
 
@@ -44,6 +46,9 @@ fun SettingsScreen(
     val uiState by mainViewModel.uiState.collectAsState()
     var editAfterRecording by remember {
         mutableStateOf(VoiceSettings.isEditAfterRecordingEnabled(context))
+    }
+    var recordShortcutEnabled by remember {
+        mutableStateOf(ShortcutSettings.isRecordShortcutEnabled(context))
     }
 
     // Kein farbiger Header hier - Statusleisten-Icons richten sich nach dem Theme-Hintergrund.
@@ -126,6 +131,28 @@ fun SettingsScreen(
                     onCheckedChange = {
                         editAfterRecording = it
                         VoiceSettings.setEditAfterRecordingEnabled(context, it)
+                    },
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Aufnahme im App-Icon-Menü")
+                    Text(
+                        "Gedrückthalten des App-Icons zeigt den Schnellzugriff \"Aufnahme\"",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = recordShortcutEnabled,
+                    onCheckedChange = {
+                        recordShortcutEnabled = it
+                        ShortcutSettings.setRecordShortcutEnabled(context, it)
+                        RecordShortcut.sync(context, it)
                     },
                 )
             }

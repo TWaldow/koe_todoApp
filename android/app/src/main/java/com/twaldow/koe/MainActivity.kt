@@ -16,12 +16,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.twaldow.koe.data.settings.ShortcutSettings
 import com.twaldow.koe.data.settings.ThemeSettings
 import com.twaldow.koe.ui.edit.EditTodoScreen
 import com.twaldow.koe.ui.folders.FolderManagementScreen
 import com.twaldow.koe.ui.main.MainScreen
 import com.twaldow.koe.ui.settings.SettingsScreen
 import com.twaldow.koe.ui.theme.KoeTheme
+import com.twaldow.koe.util.RecordShortcut
 import com.twaldow.koe.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 import android.Manifest
@@ -35,6 +37,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) localNetLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        // Zustand des App-Shortcuts "Aufnahme" mit der Einstellung abgleichen (spec-v1.md §4).
+        RecordShortcut.sync(this, ShortcutSettings.isRecordShortcutEnabled(this))
         // Synchron gelesen, bevor der erste Frame komponiert wird, damit das Theme nicht
         // kurz hell aufblitzt, wenn Dunkel eingestellt ist (siehe ThemeSettings).
         val initialDarkTheme = ThemeSettings.isDarkThemeBlocking(this)
