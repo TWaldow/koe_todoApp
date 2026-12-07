@@ -135,3 +135,58 @@ def create_voice_todos(data: schemas.VoiceRequest, db: Session = Depends(get_db)
         created_folders=[schemas.FolderRead.model_validate(f) for f in created_folders],
         question=None,
     )
+
+
+# Zuletzt angelegte Todos als Kontext für die Korrektur: Gesamtlänge begrenzt, damit der
+# Haiku-Call klein und schnell bleibt.
+RECENT_TODOS_LIMIT = 50
+RECENT_TODOS_CHAR_BUDGET = 2000
+
+
+@router.post("/correct", response_model=schemas.CorrectResponse)
+def correct_voice_text(data: schemas.CorrectRequest, db: Session = Depends(get_db)):
+    """Korrigiert Spracherkennungsfehler im Transkript, bevor der Bestätigungsschritt es zeigt.
+
+    Speichert nichts. Schlägt der Haiku-Call fehl oder ist die Antwort nicht parsbar, kommt
+    der Originaltext mit `changed=false` zurück (Gesagtes darf nie verloren gehen).
+    """
+
+    if data.folder_id is not None and db.get(Folder, data.folder_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Folder not found")
+
+    folders = db.scalars(select(Folder)).all()
+    folder_names = [f.name for f in folders]
+    current_folder = db.get(Folder, data.folder_id) if data.folder_id else None
+    current_folder_name = current_folder.name if current_folder else "Allgemein"
+
+    recent_rows = db.scalars(
+        select(Todo.text).order_by(Todo.created_at.desc()).limit(RECENT_TODOS_LIMIT)
+    ).all()
+    recent_todos: list[str] = []
+    seen: set[str] = set()
+    budget = RECENT_TODOS_CHAR_BUDGET
+    for todo_text in recent_rows:
+        if todo_text in seen or len(todo_text) > budget:
+            continue
+        seen.add(todo_text)
+        recent_todos.append(todo_text)
+        budget -= len(todo_text)
+
+    start = time.perf_counter()
+    try:
+        corrected_text = claude_client.correct_transcript(
+            text=data.text,
+            current_folder=current_folder_name,
+            folder_names=folder_names,
+            recent_todos=recent_todos,
+        )
+    except Exception:
+        ms = (time.perf_counter() - start) * 1000
+        log.exception("Haiku-Korrektur fehlgeschlagen (%.0f ms)", ms)
+        return schemas.CorrectResponse(corrected_text=data.text, changed=False)
+
+    ms = (time.perf_counter() - start) * 1000
+    changed = corrected_text != data.text
+    log.info("Korrektur-Call %.0f ms, changed=%s", ms, changed)
+    log.debug("Original: %r Korrektur: %r", data.text, corrected_text)
+    return schemas.CorrectResponse(corrected_text=corrected_text, changed=changed)
