@@ -9,6 +9,7 @@ import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.domain.model.Recurrence
 import com.twaldow.koe.domain.model.Todo
 import com.twaldow.koe.util.TodoSections
+import com.twaldow.koe.util.describeError
 import com.twaldow.koe.util.isUrgentCandidate
 import com.twaldow.koe.util.todoDisplayOrder
 import com.twaldow.koe.util.toSections
@@ -41,6 +42,8 @@ data class MainUiState(
  * (eine Instanz, siehe MainActivity), damit Edit-/Ordner-/Voice-Screens denselben
  * Zustand sehen und nach Rückkehr per [refresh] aktualisieren können.
  */
+private const val TAG = "MainViewModel"
+
 class MainViewModel(
     private val folderRepository: FolderRepository = FolderRepository(),
     private val todoRepository: TodoRepository = TodoRepository(),
@@ -70,7 +73,7 @@ class MainViewModel(
                 loadUrgentTodos()
                 loadTodosForCurrentFolder()
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, error = e.message ?: e.toString()) }
+                _uiState.update { it.copy(isLoading = false, error = describeError(TAG, e)) }
             }
         }
     }
@@ -119,7 +122,7 @@ class MainViewModel(
                 loadUrgentTodos()
                 loadTodosForCurrentFolder()
             } catch (e: Exception) {
-                _uiState.update { it.copy(actionError = e.message ?: e.toString()) }
+                _uiState.update { it.copy(actionError = describeError(TAG, e)) }
             }
         }
     }
@@ -133,7 +136,7 @@ class MainViewModel(
             } catch (e: Exception) {
                 // Zurück auf den unveraenderten Stand von `todo` - nur dieses Todo wird
                 // zurueckgesetzt, der Rest des inzwischen evtl. veraenderten Zustands bleibt.
-                _uiState.update { relocate(it, todo).copy(actionError = e.message ?: e.toString()) }
+                _uiState.update { relocate(it, todo).copy(actionError = describeError(TAG, e)) }
             }
         }
     }
@@ -174,7 +177,7 @@ class MainViewModel(
                 val todos = todoRepository.getTodosForFolder(folder.id)
                 _uiState.update { it.copy(sections = todos.toSections(), isLoading = false) }
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, error = e.message ?: e.toString()) }
+                _uiState.update { it.copy(isLoading = false, error = describeError(TAG, e)) }
             }
         }
     }
@@ -186,7 +189,7 @@ class MainViewModel(
                 val urgent = todoRepository.getUrgentTodos(folder.id)
                 _uiState.update { it.copy(urgentTodos = urgent) }
             } catch (e: Exception) {
-                _uiState.update { it.copy(error = e.message ?: e.toString()) }
+                _uiState.update { it.copy(error = describeError(TAG, e)) }
             }
         }
     }

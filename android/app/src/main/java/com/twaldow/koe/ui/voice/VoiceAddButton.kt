@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.twaldow.koe.data.repository.VoiceRepository
 import com.twaldow.koe.data.settings.VoiceSettings
+import com.twaldow.koe.util.describeError
 import com.twaldow.koe.util.needsDarkText
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -62,6 +63,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 private fun parseColor(hex: String): Color = Color(android.graphics.Color.parseColor(hex))
+
+private const val TAG = "VoiceAddButton"
 
 /**
  * Hinzufügen-Button: Tippen -> manuelles Formular, gedrückt halten -> Aufnahme, Loslassen ->
@@ -110,10 +113,8 @@ fun VoiceAddButton(
                     state = VoiceUiState.Result(result)
                     onCreated()
                 }
-            } catch (e: java.io.IOException) {
-                state = VoiceUiState.Error(text, "${e.message ?: e.toString()} – Ist Tailscale aktiv?")
             } catch (e: Exception) {
-                state = VoiceUiState.Error(text, e.message ?: e.toString())
+                state = VoiceUiState.Error(text, describeError(TAG, e))
             }
         }
     }
@@ -137,10 +138,8 @@ fun VoiceAddButton(
             try {
                 val result = voiceRepository.correct(text = text, folderId = folderId)
                 showConfirmationOrSend(result.correctedText, if (result.changed) text else null)
-            } catch (e: java.io.IOException) {
-                state = VoiceUiState.Error(text, "${e.message ?: e.toString()} – Ist Tailscale aktiv?")
             } catch (e: Exception) {
-                state = VoiceUiState.Error(text, e.message ?: e.toString())
+                state = VoiceUiState.Error(text, describeError(TAG, e))
             }
         }
     }

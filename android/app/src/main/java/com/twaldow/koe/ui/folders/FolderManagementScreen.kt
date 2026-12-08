@@ -44,6 +44,7 @@ import com.twaldow.koe.data.repository.TodoRepository
 import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.ui.common.FOLDER_COLOR_PALETTE
 import com.twaldow.koe.ui.common.SystemBarIcons
+import com.twaldow.koe.util.describeError
 import com.twaldow.koe.util.needsDarkText
 import com.twaldow.koe.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
@@ -51,6 +52,8 @@ import kotlinx.coroutines.launch
 private fun parseColor(hex: String): Color = Color(android.graphics.Color.parseColor(hex))
 
 private fun colorToHex(color: Color): String = "#%06X".format(color.toArgb() and 0xFFFFFF)
+
+private const val TAG = "FolderManagementScreen"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,7 +82,7 @@ fun FolderManagementScreen(
                 refresh()
             } catch (e: Exception) {
                 deleteCandidate = null
-                error = e.message ?: e.toString()
+                error = describeError(TAG, e)
             }
         }
     }
@@ -91,7 +94,7 @@ fun FolderManagementScreen(
                 val openUrgent = todoRepository.getUrgentTodos(folder.id).count { !it.isDone }
                 deleteCandidate = folder to (openTodos + openUrgent)
             } catch (e: Exception) {
-                error = e.message ?: e.toString()
+                error = describeError(TAG, e)
             }
         }
     }
@@ -160,7 +163,7 @@ fun FolderManagementScreen(
                         editingFolder = null
                         refresh()
                     } catch (e: Exception) {
-                        error = e.message ?: e.toString()
+                        error = describeError(TAG, e)
                     }
                 }
             },
@@ -180,7 +183,7 @@ fun FolderManagementScreen(
                         showCreateDialog = false
                         refresh()
                     } catch (e: Exception) {
-                        error = e.message ?: e.toString()
+                        error = describeError(TAG, e)
                     }
                 }
             },

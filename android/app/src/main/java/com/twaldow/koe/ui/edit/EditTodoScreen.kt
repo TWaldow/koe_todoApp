@@ -44,6 +44,7 @@ import com.twaldow.koe.data.repository.TodoRepository
 import com.twaldow.koe.domain.model.Recurrence
 import com.twaldow.koe.domain.model.Todo
 import com.twaldow.koe.ui.common.SystemBarIcons
+import com.twaldow.koe.util.describeError
 import com.twaldow.koe.util.needsDarkText
 import com.twaldow.koe.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
@@ -52,6 +53,8 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 private fun colorToHex(color: Color): String = "#%06X".format(color.toArgb() and 0xFFFFFF)
+
+private const val TAG = "EditTodoScreen"
 
 private val RECURRENCE_LABELS = mapOf(
     Recurrence.NONE to "Keine",
@@ -129,7 +132,7 @@ fun EditTodoScreen(
                 mainViewModel.refresh()
                 navController.popBackStack()
             } catch (e: Exception) {
-                error = e.message ?: e.toString()
+                error = describeError(TAG, e)
             } finally {
                 isSaving = false
             }
@@ -146,7 +149,7 @@ fun EditTodoScreen(
                 mainViewModel.refresh()
                 navController.popBackStack()
             } catch (e: Exception) {
-                error = e.message ?: e.toString()
+                error = describeError(TAG, e)
                 isSaving = false
             }
         }
