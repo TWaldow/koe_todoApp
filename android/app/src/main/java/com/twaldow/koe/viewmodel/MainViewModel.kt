@@ -1,5 +1,6 @@
 package com.twaldow.koe.viewmodel
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.twaldow.koe.data.repository.FolderRepository
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@Immutable
 data class MainUiState(
     val folders: List<Folder> = emptyList(),
     val currentFolderIndex: Int = 0,
@@ -27,7 +29,11 @@ data class MainUiState(
     val sections: TodoSections = TodoSections(emptyList(), emptyList(), emptyList(), emptyList()),
     /** Schwelle fuer den Dringend-Bereich (Einstellungen, Standard 2 bis zum ersten Laden). */
     val urgentDays: Int = 2,
+    /** Nur fuer den allerersten Ladevorgang (noch keine Ordnerdaten da) - zeigt den
+     * Vollbild-Spinner. Ein [refresh] (Pull-to-Refresh, Auto-Reload nach Fehler) läuft über
+     * [isRefreshing] und lässt die Liste dabei sichtbar, siehe spec-v1.md "Polish" Punkt 4. */
     val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
     val error: String? = null,
     /** Kurzlebige Fehlermeldung einer einzelnen Aktion (z. B. fehlgeschlagenes Abhaken), nicht
      * der Lade-Fehler oben. Wird nach Anzeige per [MainViewModel.clearActionError] geleert. */
@@ -96,9 +102,42 @@ class MainViewModel(
         loadTodosForCurrentFolder()
     }
 
-    /** Nach Rückkehr von Edit-/Ordner-/Voice-Screens: alles neu laden (kein lokaler Cache). */
+    /** Nach Rückkehr von Edit-/Ordner-/Voice-Screens, Pull-to-Refresh und dem Auto-Reload nach
+     * einem Fehler: alles neu laden (kein lokaler Cache) - aber ruhig, ueber [isRefreshing]
+     * statt [isLoading], damit die bisherige Liste sichtbar bleibt statt zu leeren
+     * (spec-v1.md "Polish" Punkt 4). Nur beim allerersten Laden (noch keine Ordner da) nutzt
+     * [loadFolders] stattdessen den Vollbild-Spinner. */
     fun refresh() {
-        loadFolders()
+        if (_uiState.value.folders.isEmpty()) {
+            loadFolders()
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRefreshing = true) }
+            try {
+                val folders = folderRepository.getFolders()
+                val index = _uiState.value.currentFolder?.let { current ->
+                    folders.indexOfFirst { it.id == current.id }.takeIf { it >= 0 }
+                } ?: 0
+                _uiState.update { it.copy(folders = folders, currentFolderIndex = index, error = null) }
+                refreshTodosForCurrentFolder()
+            } catch (e: Exception) {
+                _uiState.update { it.copy(error = describeError(TAG, e)) }
+            } finally {
+                _uiState.update { it.copy(isRefreshing = false) }
+            }
+        }
+    }
+
+    private suspend fun refreshTodosForCurrentFolder() {
+        val folder = _uiState.value.currentFolder ?: return
+        try {
+            val urgent = todoRepository.getUrgentTodos(folder.id)
+            val todos = todoRepository.getTodosForFolder(folder.id)
+            _uiState.update { it.copy(urgentTodos = urgent, sections = todos.toSections(), error = null) }
+        } catch (e: Exception) {
+            _uiState.update { it.copy(error = describeError(TAG, e)) }
+        }
     }
 
     /** Abhaken/Rueckgaengig per Optimistic Update (kein Snackbar-Undo mehr, siehe

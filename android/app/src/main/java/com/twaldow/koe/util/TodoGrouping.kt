@@ -1,5 +1,6 @@
 package com.twaldow.koe.util
 
+import androidx.compose.runtime.Immutable
 import com.twaldow.koe.domain.model.DueType
 import com.twaldow.koe.domain.model.Recurrence
 import com.twaldow.koe.domain.model.Todo
@@ -7,6 +8,7 @@ import java.time.LocalDate
 
 /** Abschnitte des Hauptscreens fuer einen Ordner (spec-v1.md Abschnitt 4), ohne Dringend -
  * das kommt aus einem eigenen, nach Ordner gefilterten Endpoint (/todos/urgent?folder_id=). */
+@Immutable
 data class TodoSections(
     val daily: List<Todo>,
     val weekly: List<Todo>,

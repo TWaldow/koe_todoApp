@@ -1,7 +1,12 @@
 package com.twaldow.koe.domain.model
 
+import androidx.compose.runtime.Immutable
 import java.time.LocalDate
 
+/** @Immutable, weil der Compose-Compiler java.time.LocalDate nicht selbst als stabil erkennt -
+ * ohne die Annotation würde jede Todo-Instanz die Liste neu rendern/animieren lassen, auch bei
+ * gleichen Daten (spec-v1.md "Polish", Punkt 4: keine Recomposition ohne echte Änderung). */
+@Immutable
 data class Todo(
     val id: Int,
     val text: String,
