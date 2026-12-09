@@ -1,0 +1,369 @@
+package com.twaldow.koe.ui.voice
+
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.twaldow.koe.data.settings.ThemeSettings
+import com.twaldow.koe.domain.model.VoiceResult
+import com.twaldow.koe.ui.theme.KoeTheme
+import com.twaldow.koe.viewmodel.VoiceRecordingViewModel
+import kotlinx.coroutines.delay
+
+/** Ordnerfarbe von "Allgemein" (spec-v1.md §1 Folder, Standardfarbe) - der Aufnahme-Screen
+ * legt immer dort an, siehe Klassenkommentar unten. */
+private const val DEFAULT_FOLDER_COLOR = "#4169E1"
+
+/**
+ * Transparenter Aufnahme-Screen für Widget und App-Shortcut (spec-v1.md Abschnitt 4
+ * "Aufnahme-Widget"): startet beim Öffnen sofort die Aufnahme, immer im Ordner "Allgemein"
+ * (folderId = null - das Backend ordnet dann wie gewohnt dorthin zu). Eigener Task, nicht in
+ * den Recents (siehe AndroidManifest.xml: excludeFromRecents, taskAffinity, singleInstance).
+ * Die Aufnahme-/Korrektur-/Sende-Logik selbst kommt unverändert aus [VoiceRecordingViewModel]
+ * - derselbe Ablauf wie beim Hinzufügen-Button in der App, keine Duplikation.
+ */
+class RecordActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // Hintergrund (Homescreen/App dahinter) abdunkeln, ab Android 12 zusätzlich
+        // weichgezeichnet (spec: Design "Glass"). Fällt das Gerät durch, bleibt nur die
+        // Abdunkelung - kein Fehler, nur weniger Effekt.
+        window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        window.setDimAmount(0.5f)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            window.attributes = window.attributes.apply { blurBehindRadius = 48 }
+        }
+
+        val initialDarkTheme = ThemeSettings.isDarkThemeBlocking(this)
+        setContent {
+            KoeTheme(darkTheme = initialDarkTheme) {
+                RecordScreen(onClose = { finish() })
+            }
+        }
+    }
+}
+
+private enum class MicPermissionState { Unknown, Granted, Denied, PermanentlyDenied }
+
+private fun checkMicPermission(context: Context): MicPermissionState =
+    if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+        MicPermissionState.Granted
+    } else {
+        MicPermissionState.Unknown
+    }
+
+@Composable
+private fun RecordScreen(
+    viewModel: VoiceRecordingViewModel = viewModel(),
+    onClose: () -> Unit,
+) {
+    val context = LocalContext.current
+    val activity = context as Activity
+    val state by viewModel.state.collectAsState()
+    val rmsLevel by viewModel.rmsLevel.collectAsState()
+    var permissionState by remember { mutableStateOf(checkMicPermission(context)) }
+    var showCancelConfirm by remember { mutableStateOf(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        permissionState = when {
+            granted -> MicPermissionState.Granted
+            ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.RECORD_AUDIO) ->
+                MicPermissionState.Denied
+            else -> MicPermissionState.PermanentlyDenied
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.setFolderId(null) // "Allgemein"
+        if (permissionState == MicPermissionState.Granted) {
+            if (viewModel.isAvailable) viewModel.startRecording() else viewModel.reportUnavailable()
+        } else {
+            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    // Kurzes Ergebnis anzeigen, dann automatisch schließen (spec: "schließt sich nach ca. 2 s").
+    LaunchedEffect(state) {
+        if (state is VoiceUiState.Result) {
+            delay(2000)
+            onClose()
+        }
+    }
+
+    fun hasUnsentText(): Boolean = when (val s = state) {
+        is VoiceUiState.Recording -> s.partialText.isNotBlank()
+        is VoiceUiState.Pinned -> s.text.isNotBlank()
+        is VoiceUiState.Confirming -> true
+        is VoiceUiState.Error -> s.transcript.isNotBlank()
+        else -> false
+    }
+
+    fun requestClose() {
+        if (hasUnsentText()) {
+            showCancelConfirm = true
+        } else {
+            viewModel.cancelRecording()
+            onClose()
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { requestClose() },
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        GlassCard(
+            modifier = Modifier
+                .padding(bottom = 48.dp)
+                .navigationBarsPadding()
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    // Tippen auf die Karte selbst soll nicht den Screen schließen.
+                },
+        ) {
+            when (permissionState) {
+                MicPermissionState.Denied -> PermissionBody(
+                    message = "Ohne Mikrofon-Berechtigung keine Aufnahme möglich.",
+                    buttonLabel = "Erlauben",
+                    onClick = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                )
+                MicPermissionState.PermanentlyDenied -> PermissionBody(
+                    message = "Die Mikrofon-Berechtigung wurde dauerhaft abgelehnt.",
+                    buttonLabel = "Einstellungen öffnen",
+                    onClick = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                        )
+                    },
+                )
+                else -> RecordingBody(
+                    state = state,
+                    rmsLevel = rmsLevel,
+                    onSend = { viewModel.stopAndSend() },
+                    onCancel = { viewModel.cancelRecording(); onClose() },
+                    onRetry = { s -> viewModel.retry(s) },
+                    onDismiss = { onClose() },
+                    onConfirmSend = { text -> viewModel.confirmSend(text) },
+                    onConfirmCancel = { onClose() },
+                )
+            }
+        }
+    }
+
+    if (showCancelConfirm) {
+        AlertDialog(
+            onDismissRequest = { showCancelConfirm = false },
+            title = { Text("Aufnahme abbrechen?") },
+            text = { Text("Das Gesagte geht dabei verloren.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.cancelRecording()
+                    onClose()
+                }) { Text("Abbrechen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCancelConfirm = false }) { Text("Weiter") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun GlassCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val glassColor = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.55f)
+    val borderColor = if (isDark) Color.White.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.7f)
+    Box(
+        modifier = modifier
+            .widthIn(max = 320.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(glassColor)
+            .border(1.dp, borderColor, RoundedCornerShape(28.dp))
+            .padding(20.dp),
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun RecordingBody(
+    state: VoiceUiState,
+    rmsLevel: Float,
+    onSend: () -> Unit,
+    onCancel: () -> Unit,
+    onRetry: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirmSend: (String) -> Unit,
+    onConfirmCancel: () -> Unit,
+) {
+    when (state) {
+        is VoiceUiState.Recording -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                state.partialText.ifBlank { "Höre zu…" },
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(bottom = 16.dp),
+            )
+            LevelMeter(rmsLevel)
+            Row(modifier = Modifier.padding(top = 20.dp).fillMaxWidth()) {
+                OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("Abbrechen") }
+                Button(
+                    onClick = onSend,
+                    modifier = Modifier.weight(1f).padding(start = 12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = parseColorForGlass()),
+                ) { Text("Senden") }
+            }
+        }
+        is VoiceUiState.Pinned -> RecordingBody(
+            VoiceUiState.Recording(state.text), rmsLevel, onSend, onCancel, onRetry, onDismiss, onConfirmSend, onConfirmCancel,
+        )
+        is VoiceUiState.Correcting -> LoadingBody("Korrigiere …")
+        is VoiceUiState.Sending -> LoadingBody("Sende …")
+        is VoiceUiState.Confirming -> Column {
+            var text by remember(state.text) { mutableStateOf(state.text) }
+            OutlinedTextField(value = text, onValueChange = { text = it }, label = { Text("Erkannter Text") })
+            if (state.originalText != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Erkannt: „${state.originalText}“",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { text = state.originalText }) { Text("Übernehmen") }
+                }
+            }
+            Row(modifier = Modifier.padding(top = 8.dp)) {
+                TextButton(onClick = onConfirmCancel) { Text("Abbrechen") }
+                TextButton(onClick = { onConfirmSend(text) }, enabled = text.isNotBlank()) { Text("Abschicken") }
+            }
+        }
+        is VoiceUiState.Error -> Column {
+            if (state.transcript.isNotBlank()) {
+                Text("„${state.transcript}“", style = MaterialTheme.typography.bodyMedium)
+            }
+            Text(
+                state.message,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            Row(modifier = Modifier.padding(top = 8.dp)) {
+                TextButton(onClick = onDismiss) { Text("Verwerfen") }
+                if (state.transcript.isNotBlank()) {
+                    TextButton(onClick = { onRetry(state.transcript) }) { Text("Erneut senden") }
+                }
+            }
+        }
+        is VoiceUiState.Result -> ResultBody(state.result)
+        VoiceUiState.Idle -> LoadingBody("Starte …")
+    }
+}
+
+@Composable
+private fun LoadingBody(label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        CircularProgressIndicator(modifier = Modifier.height(20.dp).padding(end = 12.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun ResultBody(result: VoiceResult) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        val count = result.created.size
+        Text(
+            when {
+                count == 0 && result.skipped.isEmpty() -> "Nichts erkannt"
+                count == 1 -> "1 Todo angelegt"
+                else -> "$count Todos angelegt"
+            },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        result.createdFolders.forEach { Text("📁 Ordner „${it.name}“ angelegt", style = MaterialTheme.typography.bodySmall) }
+        result.skipped.forEach {
+            Text("– ${it.text} (${it.reason})", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun PermissionBody(message: String, buttonLabel: String, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 12.dp))
+        Button(onClick = onClick) { Text(buttonLabel) }
+    }
+}
+
+@Composable
+private fun LevelMeter(rmsLevel: Float) {
+    // SpeechRecognizer liefert rmsdB etwa im Bereich -2..10 - grob normiert, reicht für eine
+    // einfache Pegel-Anzeige (kein Anspruch auf echte dB-Genauigkeit).
+    val normalized = ((rmsLevel + 2f) / 12f).coerceIn(0f, 1f)
+    val animated by animateFloatAsState(targetValue = 0.15f + normalized * 0.85f, label = "levelMeter")
+    Box(
+        modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(animated)
+                .height(10.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(parseColorForGlass()),
+        )
+    }
+}
+
+private fun parseColorForGlass(): Color = Color(android.graphics.Color.parseColor(DEFAULT_FOLDER_COLOR))
