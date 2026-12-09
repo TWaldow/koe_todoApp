@@ -19,11 +19,12 @@ import kotlinx.coroutines.launch
 private const val DEBOUNCE_MS = 800L
 
 /**
- * Lädt neu, sobald wieder eine Internet-fähige Verbindung da ist - ohne Transport-Filter
+ * Meldet, sobald wieder eine Internet-fähige Verbindung da ist - ohne Transport-Filter
  * (WLAN/Mobil/VPN), damit es auch greift, wenn Tailscale nach dem App-Start hochkommt (siehe
  * spec-v1.md Abschnitt 3 "Fehlerfall"). Nur im Vordergrund aktiv: registriert in ON_START,
- * abgemeldet in ON_STOP. Mehrere Änderungen kurz hintereinander werden debounct, damit kein
- * Reload-Sturm entsteht.
+ * abgemeldet in ON_STOP. Reagiert bewusst nur auf onAvailable, nicht auf
+ * onCapabilitiesChanged - letzteres feuert bei aktivem VPN wiederholt und würde die Liste
+ * dauerhaft neu laden lassen.
  */
 @Composable
 fun ObserveNetworkAvailability(onAvailable: () -> Unit) {
@@ -48,7 +49,6 @@ fun ObserveNetworkAvailability(onAvailable: () -> Unit) {
             .build()
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) = scheduleReload()
-            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) = scheduleReload()
         }
 
         val observer = LifecycleEventObserver { _, event ->

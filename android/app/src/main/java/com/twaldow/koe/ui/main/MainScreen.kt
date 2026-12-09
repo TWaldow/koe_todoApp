@@ -104,9 +104,12 @@ fun MainScreen(
         runCatching { context.packageManager.getPackageInfo("com.tailscale.ipn", 0) }.isSuccess
     }
 
-    // Laedt automatisch neu, sobald wieder eine Verbindung da ist (z. B. Tailscale kommt nach
-    // dem App-Start hoch) - siehe spec-v1.md Abschnitt 3 "Fehlerfall".
-    ObserveNetworkAvailability(onAvailable = { viewModel.refresh() })
+    // Laedt nur dann automatisch neu, wenn die Liste im Fehlerzustand ist und die Verbindung
+    // wiederkommt (z. B. Tailscale kommt nach dem App-Start hoch) - siehe spec-v1.md
+    // Abschnitt 3 "Fehlerfall". Kein Auto-Reload ausserhalb des Fehlerzustands.
+    ObserveNetworkAvailability(
+        onAvailable = { if (uiState.error != null) viewModel.refresh() },
+    )
     // Schuetzt gegen schnelles Doppel-Tippen: ohne diese Sperre starten zwei ueberlappende
     // Coroutines auf demselben drawerState, bzw. navigate() wird zweimal aufgerufen, bevor
     // der Screen-Wechsel greift (siehe Bugfix-Notiz in docs/CONTEXT.md).
