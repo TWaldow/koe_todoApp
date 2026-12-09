@@ -25,13 +25,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
 import kotlin.math.abs
 
 private const val PRESS_SCALE = 1.02f
@@ -39,18 +38,24 @@ private const val IDLE_SHADOW_DP = 2f
 private const val PRESS_SHADOW_DP = 10f
 private const val RUBBER_BAND_FACTOR = 0.5f
 private const val MAX_DRAG_DP = 24f
-private const val DRAG_SLOP_DP = 8f
 private const val FLOAT_AMPLITUDE_DP = 1.5f
 
 /**
  * Tipp-/Halte-Feedback fuer Listenzeilen. Kurzer Tap: kurzer "Schweben"-Akzent (Hochskalieren
  * + Schatten), dann [onTap]. Langes Halten: Zeile hebt sich an und floatet leicht; zieht man
  * dabei, folgt sie gedaempft dem Finger (Gummiband) und federt beim Loslassen zurueck. Nur ein
- * Halten OHNE nennenswerte Bewegung ruft beim Loslassen [onHeld] - gezogen wird also nie ins
- * Bearbeiten-Formular gesprungen. Die Geste wird erst nach Erreichen der Long-Press-Schwelle
- * uebernommen (ueber [waitForUpOrCancellation], das bei Konsum durch einen Scroll-Vorfahren
- * selbst abbricht), damit normales Scrollen der Liste unangetastet bleibt. Respektiert die
- * System-Einstellung "Animationen entfernen" (dann nur Skalierung/Schatten, keine Bewegung).
+ * Halten OHNE nennenswerte Bewegung (unter viewConfiguration.touchSlop) ruft beim Loslassen
+ * [onHeld] - gezogen wird also nie ins Bearbeiten-Formular gesprungen. Die Geste wird erst nach
+ * Erreichen der Long-Press-Schwelle uebernommen (ueber [waitForUpOrCancellation], das bei
+ * Konsum durch einen Scroll-Vorfahren selbst abbricht), damit normales Scrollen/Pull-to-Refresh
+ * der Liste unangetastet bleibt. Respektiert die System-Einstellung "Animationen entfernen"
+ * (dann nur Skalierung/Schatten, keine Bewegung).
+ *
+ * Wichtig: Der [AwaitPointerEventScope] (Empfaenger von [awaitEachGesture]) hat eine eigene
+ * `withTimeout`-Memberfunktion, die bei Ablauf eine [PointerEventTimeoutCancellationException]
+ * wirft - NICHT die kotlinx.coroutines-Variante mit TimeoutCancellationException. Falsch
+ * gefangen, laeuft die Exception ungefangen durch und bricht die ganze Geste ab (Bug: langes
+ * Halten tat nichts mehr).
  */
 @Composable
 fun Modifier.floatingPress(onTap: () -> Unit, onHeld: () -> Unit): Modifier {
@@ -90,7 +95,7 @@ fun Modifier.floatingPress(onTap: () -> Unit, onHeld: () -> Unit): Modifier {
         }
         .pointerInput(onTap, onHeld) {
             val maxDragPx = MAX_DRAG_DP.dp.toPx()
-            val slopPx = DRAG_SLOP_DP.dp.toPx()
+            val touchSlop = viewConfiguration.touchSlop
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 isPressed = true
@@ -100,17 +105,21 @@ fun Modifier.floatingPress(onTap: () -> Unit, onHeld: () -> Unit): Modifier {
                         if (up != null) onTap()
                         false
                     }
-                } catch (e: TimeoutCancellationException) {
+                } catch (e: PointerEventTimeoutCancellationException) {
                     true
                 }
 
                 if (longPressed) {
                     if (!reduceMotion) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     isHeld = true
-                    var totalDrag = 0f
+                    // Netto-Verschiebung seit dem Long-Press (nicht Summe der Beträge - sonst
+                    // würde Zittern während eines ruhigen Haltens fälschlich als Ziehen zählen).
+                    var rawDragPx = 0f
+                    var exceededTouchSlop = false
                     drag(down.id) { change ->
                         val dy = change.positionChange().y
-                        totalDrag += abs(dy)
+                        rawDragPx += dy
+                        if (abs(rawDragPx) > touchSlop) exceededTouchSlop = true
                         change.consume()
                         liveDragPx = (liveDragPx + dy * RUBBER_BAND_FACTOR).coerceIn(-maxDragPx, maxDragPx)
                     }
@@ -124,7 +133,7 @@ fun Modifier.floatingPress(onTap: () -> Unit, onHeld: () -> Unit): Modifier {
                             spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
                         )
                     }
-                    if (totalDrag < slopPx) onHeld()
+                    if (!exceededTouchSlop) onHeld()
                 }
                 isPressed = false
             }
