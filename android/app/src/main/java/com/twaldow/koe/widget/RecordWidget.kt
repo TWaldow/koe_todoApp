@@ -13,8 +13,8 @@ import com.twaldow.koe.R
 import com.twaldow.koe.data.settings.WidgetSettings
 import com.twaldow.koe.ui.voice.RecordActivity
 
-/** Mikrofon-Größe, ca. 38 % der (üblicherweise 1x1-)Zellenkante - leicht anpassbar. */
-private val RECORD_WIDGET_ICON_SIZE = 24.dp
+/** Mikrofon-Größe - leicht anpassbar. */
+private val RECORD_WIDGET_ICON_SIZE = 48.dp
 
 /**
  * Aufnahme-Widget (spec-v1.md §4 "Aufnahme-Widget"): abgerundetes Rechteck, das die ganze
