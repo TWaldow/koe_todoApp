@@ -3,22 +3,15 @@ package com.twaldow.koe.widget
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
-import androidx.glance.background
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
-import androidx.glance.layout.Column
-import androidx.glance.layout.Spacer
-import androidx.glance.layout.height
+import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.size
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.twaldow.koe.R
 import com.twaldow.koe.data.settings.WidgetGlassStyle
@@ -36,48 +29,31 @@ private fun WidgetGlassStyle.iconTint(): Color = when (this) {
 }
 
 /**
- * Gemeinsame Glas-Basis für Home-Widgets (spec-v1.md §4 "Widgets"): ein Icon in festem,
- * quadratischem Kreis (nicht `fillMaxSize`, damit er bei hohen Zellen rund bleibt - siehe
- * [RecordWidget]) mit optionalem Label darunter, in Launcher-Schriftgröße. Wird vom
- * Aufnahme-Widget genutzt, später auch vom Listen- und Dringend-Widget.
- *
- * Größe/Aussehen leicht anpassbar: [circleSize] (App-Icon-Größe, Standard 56dp) und
- * [iconSize] (Standard 46 % von [circleSize]) sind die einzigen Stellschrauben hier; die
- * Glas-Transparenz/-Farben stehen in widget_glass_white.xml / widget_glass_black.xml.
+ * Gemeinsame Glas-Basis für Home-Widgets (spec-v1.md §4 "Widgets"): füllt die ganze Zelle
+ * (`fillMaxSize`) als abgerundetes Rechteck wie ein System-Widget, kein Kreis/App-Icon-Look.
+ * Icon mittig, Größe über [iconFraction] der kürzeren Seite gesteuert (Standard 38 %, siehe
+ * spec "ca. 35-40 %"). Wird vom Aufnahme-Widget genutzt, später auch vom Listen- und
+ * Dringend-Widget.
  */
 @Composable
-fun WidgetGlassButton(
+fun WidgetGlassBox(
     style: WidgetGlassStyle,
     iconRes: Int,
     iconContentDescription: String,
     modifier: GlanceModifier = GlanceModifier,
-    circleSize: Dp = 56.dp,
-    iconSize: Dp = 26.dp,
-    label: String? = null,
+    iconSize: Dp,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
-        Box(
-            modifier = GlanceModifier.size(circleSize).background(ImageProvider(style.backgroundRes())),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                provider = ImageProvider(iconRes),
-                contentDescription = iconContentDescription,
-                modifier = GlanceModifier.size(iconSize),
-                colorFilter = ColorFilter.tint(ColorProvider(style.iconTint())),
-            )
-        }
-        if (label != null) {
-            Spacer(modifier = GlanceModifier.height(2.dp))
-            Text(
-                text = label,
-                style = TextStyle(
-                    color = ColorProvider(Color.White),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                maxLines = 1,
-            )
-        }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(ImageProvider(style.backgroundRes())),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            provider = ImageProvider(iconRes),
+            contentDescription = iconContentDescription,
+            modifier = GlanceModifier.size(iconSize),
+            colorFilter = ColorFilter.tint(ColorProvider(style.iconTint())),
+        )
     }
 }

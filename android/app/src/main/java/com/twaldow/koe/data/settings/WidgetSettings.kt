@@ -17,7 +17,6 @@ enum class WidgetGlassStyle {
 object WidgetSettings {
     private const val PREFS_NAME = "widget_settings"
     private const val KEY_GLASS_STYLE = "glass_style"
-    private const val KEY_LABEL_ENABLED = "widget_label_enabled"
     private const val KEY_BACKGROUND_BLUR_ENABLED = "background_blur_enabled"
 
     private fun prefs(context: Context) =
@@ -32,13 +31,6 @@ object WidgetSettings {
 
     fun setGlassStyle(context: Context, style: WidgetGlassStyle) {
         prefs(context).edit().putString(KEY_GLASS_STYLE, style.name.lowercase()).apply()
-    }
-
-    fun isLabelEnabled(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_LABEL_ENABLED, true)
-
-    fun setLabelEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_LABEL_ENABLED, enabled).apply()
     }
 
     /** Test-Toggle: Window-Blur hinter [com.twaldow.koe.ui.voice.RecordActivity] (nur ab

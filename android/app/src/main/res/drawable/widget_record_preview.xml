@@ -1,18 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Vorschau in der Widget-Auswahl: dieselben Drawables wie das echte Widget
-     (widget_glass_white.xml + ic_mic, Standard-Design "Weißes Glas"), Größe passend zu
-     RECORD_WIDGET_CIRCLE_SIZE/RECORD_WIDGET_ICON_SIZE in RecordWidget.kt. Ein per
-     Einstellung gewähltes "Schwarzes Glas" oder ein ausgeblendetes Label kann die
-     Vorschau nicht live nachbilden - sie ist statisch. -->
+     (widget_glass_white.xml + Mikrofon-Linien-Icon, Standard-Design "Weißes Glas"),
+     RECORD_WIDGET_ICON_SIZE in RecordWidget.kt. Ein per Einstellung gewähltes "Schwarzes
+     Glas" kann die Vorschau nicht live nachbilden - sie ist statisch. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:drawable="@drawable/widget_glass_white"
-        android:gravity="center"
-        android:width="56dp"
-        android:height="56dp" />
+    <item android:drawable="@drawable/widget_glass_white" />
     <item
         android:drawable="@drawable/ic_mic_dark"
         android:gravity="center"
-        android:width="26dp"
-        android:height="26dp" />
+        android:width="24dp"
+        android:height="24dp" />
 </layer-list>

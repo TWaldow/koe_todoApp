@@ -225,11 +225,12 @@ private fun RecordScreen(
 @Composable
 private fun GlassCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     // Dieselbe Glas-Variante wie die Widgets (spec-v1.md §4 "Aufnahme-Screen"), unabhängig
-    // vom App-Theme - siehe WidgetSettings.glassStyle.
+    // vom App-Theme - siehe WidgetSettings.glassStyle. Einfarbig, kein Verlauf; dieselben
+    // Alpha-Werte wie widget_glass_white.xml / widget_glass_black.xml.
     val context = LocalContext.current
     val isBlackGlass = remember { WidgetSettings.glassStyle(context) == WidgetGlassStyle.BLACK }
-    val glassColor = if (isBlackGlass) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.55f)
-    val borderColor = if (isBlackGlass) Color.White.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.7f)
+    val glassColor = if (isBlackGlass) Color.Black.copy(alpha = 0.80f) else Color.White.copy(alpha = 0.90f)
+    val borderColor = if (isBlackGlass) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.12f)
     Box(
         modifier = modifier
             .widthIn(max = 320.dp)

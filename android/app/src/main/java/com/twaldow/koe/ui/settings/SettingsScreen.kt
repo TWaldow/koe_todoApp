@@ -60,7 +60,6 @@ fun SettingsScreen(
         mutableStateOf(ShortcutSettings.isRecordShortcutEnabled(context))
     }
     var widgetGlassStyle by remember { mutableStateOf(WidgetSettings.glassStyle(context)) }
-    var widgetLabelEnabled by remember { mutableStateOf(WidgetSettings.isLabelEnabled(context)) }
     var backgroundBlurEnabled by remember {
         mutableStateOf(WidgetSettings.isBackgroundBlurEnabled(context))
     }
@@ -208,28 +207,6 @@ fun SettingsScreen(
                         label = { Text("Schwarzes Glas") },
                     )
                 }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Label unter dem Aufnahme-Widget")
-                    Text(
-                        "Zeigt \"Aufnahme\" unter dem Mikrofon-Symbol",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = widgetLabelEnabled,
-                    onCheckedChange = {
-                        widgetLabelEnabled = it
-                        WidgetSettings.setLabelEnabled(context, it)
-                        updateWidgets()
-                    },
-                )
             }
 
             Row(
