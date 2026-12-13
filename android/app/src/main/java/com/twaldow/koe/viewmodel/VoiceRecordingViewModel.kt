@@ -7,12 +7,14 @@ import com.twaldow.koe.data.repository.VoiceRepository
 import com.twaldow.koe.data.settings.VoiceSettings
 import com.twaldow.koe.ui.voice.SpeechRecognizerController
 import com.twaldow.koe.ui.voice.VoiceUiState
-import java.io.IOException
+import com.twaldow.koe.util.describeError
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+private const val TAG = "VoiceRecordingViewModel"
 
 /**
  * Gemeinsame Aufnahme-/Korrektur-/Sende-Logik für den Hinzufügen-Button
@@ -118,10 +120,8 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
                 } else {
                     _state.value = VoiceUiState.Result(result)
                 }
-            } catch (e: IOException) {
-                _state.value = VoiceUiState.Error(text, "${e.message ?: e.toString()} – Ist Tailscale aktiv?")
             } catch (e: Exception) {
-                _state.value = VoiceUiState.Error(text, e.message ?: e.toString())
+                _state.value = VoiceUiState.Error(text, describeError(TAG, e))
             }
         }
     }
@@ -145,10 +145,8 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
             try {
                 val result = voiceRepository.correct(text = text, folderId = folderId)
                 showConfirmationOrSend(result.correctedText, if (result.changed) text else null)
-            } catch (e: IOException) {
-                _state.value = VoiceUiState.Error(text, "${e.message ?: e.toString()} – Ist Tailscale aktiv?")
             } catch (e: Exception) {
-                _state.value = VoiceUiState.Error(text, e.message ?: e.toString())
+                _state.value = VoiceUiState.Error(text, describeError(TAG, e))
             }
         }
     }

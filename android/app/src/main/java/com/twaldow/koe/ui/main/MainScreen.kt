@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
@@ -44,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
@@ -65,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -72,6 +75,7 @@ import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.domain.model.Todo
 import com.twaldow.koe.ui.common.SystemBarIcons
 import com.twaldow.koe.ui.voice.VoiceAddButton
+import com.twaldow.koe.util.ObserveNetworkAvailability
 import com.twaldow.koe.util.needsDarkText
 import com.twaldow.koe.util.overdueLabelColorHex
 import com.twaldow.koe.viewmodel.MainUiState
@@ -90,9 +94,22 @@ fun MainScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val folders = uiState.folders
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    // Fuer den "Tailscale oeffnen"-Button im Fehlerzustand (siehe unten) - braucht den
+    // <queries>-Eintrag in AndroidManifest.xml, sonst liefert PackageManager ab API 30 nichts.
+    val tailscaleInstalled = remember {
+        runCatching { context.packageManager.getPackageInfo("com.tailscale.ipn", 0) }.isSuccess
+    }
+
+    // Laedt nur dann automatisch neu, wenn die Liste im Fehlerzustand ist und die Verbindung
+    // wiederkommt (z. B. Tailscale kommt nach dem App-Start hoch) - siehe spec-v1.md
+    // Abschnitt 3 "Fehlerfall". Kein Auto-Reload ausserhalb des Fehlerzustands.
+    ObserveNetworkAvailability(
+        onAvailable = { if (uiState.error != null) viewModel.refresh() },
+    )
     // Schuetzt gegen schnelles Doppel-Tippen: ohne diese Sperre starten zwei ueberlappende
     // Coroutines auf demselben drawerState, bzw. navigate() wird zweimal aufgerufen, bevor
     // der Screen-Wechsel greift (siehe Bugfix-Notiz in docs/CONTEXT.md).
@@ -191,11 +208,26 @@ fun MainScreen(
             },
         ) { padding ->
             if (folders.isEmpty()) {
-                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                    if (uiState.error != null) {
-                        Text("Fehler: ${uiState.error}")
-                    } else {
-                        CircularProgressIndicator()
+                // Noch kein einziger Ordner geladen (meist der allererste Request nach dem
+                // App-Start) - ohne Ordnerdaten kann der farbige FolderHeader nicht gezeigt
+                // werden, der Zugriff auf die Sidebar (Hamburger-Icon) bleibt aber erhalten.
+                Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+                    MinimalHeader(onMenuClick = { openDrawer() })
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        val error = uiState.error
+                        if (error != null) {
+                            LoadErrorState(
+                                message = error,
+                                showOpenTailscale = tailscaleInstalled,
+                                onRetry = { viewModel.refresh() },
+                                onOpenTailscale = {
+                                    context.packageManager.getLaunchIntentForPackage("com.tailscale.ipn")
+                                        ?.let { context.startActivity(it) }
+                                },
+                            )
+                        } else {
+                            CircularProgressIndicator()
+                        }
                     }
                 }
                 return@Scaffold
@@ -296,6 +328,49 @@ private fun FolderHeader(
                 }
             }
             Spacer(modifier = Modifier.size(48.dp))
+        }
+    }
+}
+
+/** Kopfzeile fuer den Fehler-/Lade-Zustand ohne Ordnerdaten: nur Hamburger-Icon (Sidebar
+ * bleibt erreichbar) und Titel, ohne Ordnerfarbe (die gibt es ja noch nicht). */
+@Composable
+private fun MinimalHeader(onMenuClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(top = 8.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onMenuClick, modifier = Modifier.size(48.dp)) {
+            Icon(Icons.Filled.Menu, contentDescription = "Menü öffnen")
+        }
+        Text(text = "Koe", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.size(48.dp))
+    }
+}
+
+/** Ruhiger Leerzustand statt rohem Fehlertext (spec-v1.md Abschnitt 3 "Fehlerfall"): [message]
+ * kommt bereits aus [com.twaldow.koe.util.describeError], nie Hostname/URL/Exception-Text. */
+@Composable
+private fun LoadErrorState(
+    message: String,
+    showOpenTailscale: Boolean,
+    onRetry: () -> Unit,
+    onOpenTailscale: () -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(onClick = onRetry) { Text("Erneut versuchen") }
+        if (showOpenTailscale) {
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(onClick = onOpenTailscale) { Text("Tailscale öffnen") }
         }
     }
 }
