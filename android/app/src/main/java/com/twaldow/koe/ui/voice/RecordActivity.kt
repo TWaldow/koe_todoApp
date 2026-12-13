@@ -49,13 +49,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.twaldow.koe.data.settings.ThemeSettings
+import com.twaldow.koe.data.settings.WidgetGlassStyle
+import com.twaldow.koe.data.settings.WidgetSettings
 import com.twaldow.koe.domain.model.VoiceResult
 import com.twaldow.koe.ui.theme.KoeTheme
 import com.twaldow.koe.viewmodel.VoiceRecordingViewModel
@@ -82,7 +83,7 @@ class RecordActivity : ComponentActivity() {
         // Abdunkelung - kein Fehler, nur weniger Effekt.
         window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         window.setDimAmount(0.5f)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && WidgetSettings.isBackgroundBlurEnabled(this)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             window.attributes = window.attributes.apply { blurBehindRadius = 48 }
         }
@@ -223,9 +224,12 @@ private fun RecordScreen(
 
 @Composable
 private fun GlassCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val glassColor = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.55f)
-    val borderColor = if (isDark) Color.White.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.7f)
+    // Dieselbe Glas-Variante wie die Widgets (spec-v1.md §4 "Aufnahme-Screen"), unabhängig
+    // vom App-Theme - siehe WidgetSettings.glassStyle.
+    val context = LocalContext.current
+    val isBlackGlass = remember { WidgetSettings.glassStyle(context) == WidgetGlassStyle.BLACK }
+    val glassColor = if (isBlackGlass) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.55f)
+    val borderColor = if (isBlackGlass) Color.White.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.7f)
     Box(
         modifier = modifier
             .widthIn(max = 320.dp)

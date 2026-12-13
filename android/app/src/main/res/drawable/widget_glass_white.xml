@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Weißes Glas" (spec-v1.md §4 "Widgets"): halbtransparentes Weiß, Glanz oben links,
+     dunklere Kante unten rechts (Licht von oben links) statt echter Elevation/Blur -
+     Widgets können beides nicht. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="#5CFFFFFF" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="oval">
+            <gradient
+                android:type="radial"
+                android:gradientRadius="65%"
+                android:centerX="0.78"
+                android:centerY="0.78"
+                android:startColor="#38000000"
+                android:endColor="#00000000" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="oval">
+            <gradient
+                android:type="radial"
+                android:gradientRadius="60%"
+                android:centerX="0.28"
+                android:centerY="0.24"
+                android:startColor="#B3FFFFFF"
+                android:endColor="#00FFFFFF" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="oval">
+            <stroke android:width="1dp" android:color="#8AFFFFFF" />
+            <solid android:color="@android:color/transparent" />
+        </shape>
+    </item>
+</layer-list>

@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -18,6 +20,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,10 +30,15 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.twaldow.koe.data.settings.ShortcutSettings
 import com.twaldow.koe.data.settings.VoiceSettings
+import com.twaldow.koe.data.settings.WidgetGlassStyle
+import com.twaldow.koe.data.settings.WidgetSettings
 import com.twaldow.koe.ui.common.SystemBarIcons
 import com.twaldow.koe.util.RecordShortcut
 import com.twaldow.koe.util.needsDarkText
 import com.twaldow.koe.viewmodel.MainViewModel
+import androidx.glance.appwidget.updateAll
+import com.twaldow.koe.widget.RecordWidget
+import kotlinx.coroutines.launch
 
 private fun colorToHex(color: androidx.compose.ui.graphics.Color): String = "#%06X".format(color.toArgb() and 0xFFFFFF)
 
@@ -43,12 +51,22 @@ fun SettingsScreen(
     onDarkThemeChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val uiState by mainViewModel.uiState.collectAsState()
     var editAfterRecording by remember {
         mutableStateOf(VoiceSettings.isEditAfterRecordingEnabled(context))
     }
     var recordShortcutEnabled by remember {
         mutableStateOf(ShortcutSettings.isRecordShortcutEnabled(context))
+    }
+    var widgetGlassStyle by remember { mutableStateOf(WidgetSettings.glassStyle(context)) }
+    var widgetLabelEnabled by remember { mutableStateOf(WidgetSettings.isLabelEnabled(context)) }
+    var backgroundBlurEnabled by remember {
+        mutableStateOf(WidgetSettings.isBackgroundBlurEnabled(context))
+    }
+
+    fun updateWidgets() {
+        coroutineScope.launch { RecordWidget().updateAll(context) }
     }
 
     // Kein farbiger Header hier - Statusleisten-Icons richten sich nach dem Theme-Hintergrund.
@@ -153,6 +171,84 @@ fun SettingsScreen(
                         recordShortcutEnabled = it
                         ShortcutSettings.setRecordShortcutEnabled(context, it)
                         RecordShortcut.sync(context, it)
+                    },
+                )
+            }
+
+            HorizontalDivider()
+            Text("Widgets", style = MaterialTheme.typography.titleMedium)
+
+            Column {
+                Text("Widget-Design")
+                Text(
+                    "Glas-Look für Aufnahme-, Listen- und Dringend-Widget, unabhängig vom App-Theme",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = widgetGlassStyle == WidgetGlassStyle.WHITE,
+                        onClick = {
+                            widgetGlassStyle = WidgetGlassStyle.WHITE
+                            WidgetSettings.setGlassStyle(context, WidgetGlassStyle.WHITE)
+                            updateWidgets()
+                        },
+                        label = { Text("Weißes Glas") },
+                    )
+                    FilterChip(
+                        selected = widgetGlassStyle == WidgetGlassStyle.BLACK,
+                        onClick = {
+                            widgetGlassStyle = WidgetGlassStyle.BLACK
+                            WidgetSettings.setGlassStyle(context, WidgetGlassStyle.BLACK)
+                            updateWidgets()
+                        },
+                        label = { Text("Schwarzes Glas") },
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Label unter dem Aufnahme-Widget")
+                    Text(
+                        "Zeigt \"Aufnahme\" unter dem Mikrofon-Symbol",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = widgetLabelEnabled,
+                    onCheckedChange = {
+                        widgetLabelEnabled = it
+                        WidgetSettings.setLabelEnabled(context, it)
+                        updateWidgets()
+                    },
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Hintergrund weichzeichnen (Test)")
+                    Text(
+                        "Window-Blur hinter dem Aufnahme-Screen, ab Android 12; sonst nur Abdunkeln",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = backgroundBlurEnabled,
+                    onCheckedChange = {
+                        backgroundBlurEnabled = it
+                        WidgetSettings.setBackgroundBlurEnabled(context, it)
                     },
                 )
             }
