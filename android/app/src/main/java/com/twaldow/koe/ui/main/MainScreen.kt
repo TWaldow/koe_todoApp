@@ -2,9 +2,7 @@ package com.twaldow.koe.ui.main
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +23,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -52,6 +51,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -74,6 +74,7 @@ import androidx.navigation.NavHostController
 import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.domain.model.Todo
 import com.twaldow.koe.ui.common.SystemBarIcons
+import com.twaldow.koe.ui.common.floatingPress
 import com.twaldow.koe.ui.voice.VoiceAddButton
 import com.twaldow.koe.util.ObserveNetworkAvailability
 import com.twaldow.koe.util.needsDarkText
@@ -213,20 +214,33 @@ fun MainScreen(
                 // werden, der Zugriff auf die Sidebar (Hamburger-Icon) bleibt aber erhalten.
                 Column(modifier = Modifier.fillMaxSize().padding(padding)) {
                     MinimalHeader(onMenuClick = { openDrawer() })
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        val error = uiState.error
-                        if (error != null) {
-                            LoadErrorState(
-                                message = error,
-                                showOpenTailscale = tailscaleInstalled,
-                                onRetry = { viewModel.refresh() },
-                                onOpenTailscale = {
-                                    context.packageManager.getLaunchIntentForPackage("com.tailscale.ipn")
-                                        ?.let { context.startActivity(it) }
-                                },
-                            )
-                        } else {
-                            CircularProgressIndicator()
+                    // PullToRefreshBox braucht scrollbaren Inhalt, um die Zieh-Geste ueberhaupt
+                    // zu bekommen - darum eine LazyColumn mit einem Filler-Item statt einer
+                    // schlichten Box (siehe ScrollableCenterItem).
+                    PullToRefreshBox(
+                        isRefreshing = uiState.isRefreshing,
+                        onRefresh = { viewModel.refresh() },
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                            item {
+                                ScrollableCenterItem {
+                                    val error = uiState.error
+                                    if (error != null) {
+                                        LoadErrorState(
+                                            message = error,
+                                            showOpenTailscale = tailscaleInstalled,
+                                            onRetry = { viewModel.refresh() },
+                                            onOpenTailscale = {
+                                                context.packageManager.getLaunchIntentForPackage("com.tailscale.ipn")
+                                                    ?.let { context.startActivity(it) }
+                                            },
+                                        )
+                                    } else {
+                                        CircularProgressIndicator()
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -256,7 +270,13 @@ fun MainScreen(
                 ) {
                     HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
                         if (page == uiState.currentFolderIndex && !uiState.isLoading) {
-                            FolderTodoList(folder = folders[page], uiState = uiState, onToggle = ::onToggle, onEdit = ::onEdit)
+                            FolderTodoList(
+                                folder = folders[page],
+                                uiState = uiState,
+                                onToggle = ::onToggle,
+                                onEdit = ::onEdit,
+                                onRefresh = { viewModel.refresh() },
+                            )
                         } else {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 CircularProgressIndicator()
@@ -351,6 +371,17 @@ private fun MinimalHeader(onMenuClick: () -> Unit) {
     }
 }
 
+/** Fuellt ein LazyColumn-Item auf Viewport-Groesse (+1dp), damit die Liste scrollbar ist (siehe
+ * [FolderTodoList]) und zentriert den Inhalt darin - fuer den Vollbild-Lade-/Fehlerzustand, der
+ * genauso wie die Todo-Liste Stretch-Overscroll und Pull-to-Refresh unterstuetzen soll. */
+@Composable
+private fun LazyItemScope.ScrollableCenterItem(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier.fillParentMaxSize().padding(bottom = 1.dp),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
 /** Ruhiger Leerzustand statt rohem Fehlertext (spec-v1.md Abschnitt 3 "Fehlerfall"): [message]
  * kommt bereits aus [com.twaldow.koe.util.describeError], nie Hostname/URL/Exception-Text. */
 @Composable
@@ -375,73 +406,95 @@ private fun LoadErrorState(
     }
 }
 
+/** Minimale Zahl an Zeilen, ab der eine Liste zuverlaessig den Viewport fuellt (grob
+ * geschaetzt) - darunter haengen wir ein unsichtbares Filler-Item an, das die Liste
+ * garantiert scrollbar macht (siehe [FolderTodoList]). */
+private const val LIKELY_FILLS_VIEWPORT_ITEM_COUNT = 10
+
 @Composable
 private fun FolderTodoList(
     folder: Folder,
     uiState: MainUiState,
     onToggle: (Todo) -> Unit,
     onEdit: (Todo) -> Unit,
+    onRefresh: () -> Unit,
 ) {
     val sections = uiState.sections
     val isEmpty = uiState.urgentTodos.isEmpty() &&
         sections.daily.isEmpty() && sections.weekly.isEmpty() && sections.monthly.isEmpty() && sections.oneTime.isEmpty()
+    val totalItemCount = uiState.urgentTodos.size + sections.daily.size + sections.weekly.size +
+        sections.monthly.size + sections.oneTime.size
 
-    if (isEmpty) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                "Keine Todos in \"${folder.name}\"",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        return
-    }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        if (uiState.urgentTodos.isNotEmpty()) {
-            item { SectionLabel("Dringend") }
-            items(uiState.urgentTodos, key = { it.id }) { todo ->
-                TodoRow(
-                    todo = todo,
-                    folderColorHex = folder.color,
-                    isUrgentSection = true,
-                    onToggle = onToggle,
-                    onEdit = onEdit,
-                    modifier = Modifier.animateItem(),
-                )
+    PullToRefreshBox(isRefreshing = uiState.isRefreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (isEmpty) {
+                item {
+                    Text(
+                        "Keine Todos in \"${folder.name}\"",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillParentMaxWidth().padding(top = 48.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
             }
-        }
 
-        val hasRecurring = sections.daily.isNotEmpty() || sections.weekly.isNotEmpty() || sections.monthly.isNotEmpty()
-        if (hasRecurring) {
-            item { SectionLabel("Wiederkehrend") }
-            if (sections.daily.isNotEmpty()) {
-                item { SubSectionLabel("Täglich") }
-                items(sections.daily, key = { it.id }) { todo ->
+            if (uiState.urgentTodos.isNotEmpty()) {
+                item { SectionLabel("Dringend") }
+                items(uiState.urgentTodos, key = { it.id }) { todo ->
+                    TodoRow(
+                        todo = todo,
+                        folderColorHex = folder.color,
+                        isUrgentSection = true,
+                        onToggle = onToggle,
+                        onEdit = onEdit,
+                        modifier = Modifier.animateItem(),
+                    )
+                }
+            }
+
+            val hasRecurring = sections.daily.isNotEmpty() || sections.weekly.isNotEmpty() || sections.monthly.isNotEmpty()
+            if (hasRecurring) {
+                item { SectionLabel("Wiederkehrend") }
+                if (sections.daily.isNotEmpty()) {
+                    item { SubSectionLabel("Täglich") }
+                    items(sections.daily, key = { it.id }) { todo ->
+                        TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
+                    }
+                }
+                if (sections.weekly.isNotEmpty()) {
+                    item { SubSectionLabel("Wöchentlich") }
+                    items(sections.weekly, key = { it.id }) { todo ->
+                        TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
+                    }
+                }
+                if (sections.monthly.isNotEmpty()) {
+                    item { SubSectionLabel("Monatlich") }
+                    items(sections.monthly, key = { it.id }) { todo ->
+                        TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
+                    }
+                }
+            }
+
+            if (sections.oneTime.isNotEmpty()) {
+                item { SectionLabel("Einmalig") }
+                items(sections.oneTime, key = { it.id }) { todo ->
                     TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
                 }
             }
-            if (sections.weekly.isNotEmpty()) {
-                item { SubSectionLabel("Wöchentlich") }
-                items(sections.weekly, key = { it.id }) { todo ->
-                    TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
-                }
-            }
-            if (sections.monthly.isNotEmpty()) {
-                item { SubSectionLabel("Monatlich") }
-                items(sections.monthly, key = { it.id }) { todo ->
-                    TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
-                }
-            }
-        }
 
-        item { SectionLabel("Einmalig") }
-        items(sections.oneTime, key = { it.id }) { todo ->
-            TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
+            // Ohne das hier waere eine kurze Liste gar nicht "scrollbar" (LazyListState.
+            // canScrollForward/Backward bliebe false) - der Stretch-Overscroll (Android 12+)
+            // und das Ziehen fuer Pull-to-Refresh setzen das aber voraus (siehe
+            // Foundation Scrollable.kt: shouldDispatchOverscroll). Ein Item in Groesse des
+            // Viewports garantiert das unabhaengig von der echten Item-Zahl.
+            if (totalItemCount < LIKELY_FILLS_VIEWPORT_ITEM_COUNT) {
+                item { Box(Modifier.fillParentMaxSize().padding(bottom = 1.dp)) }
+            }
         }
     }
 }
@@ -471,10 +524,9 @@ private fun SubSectionLabel(text: String) {
  * überall sonst bekommt es stattdessen den normalen Zeilenhintergrund plus einen schmalen
  * Balken in Ordnerfarbe links neben der Checkbox (spec-v1.md Abschnitt 4). Text-/Iconfarbe
  * im Dringend-Bereich per Helligkeitsberechnung (needsDarkText), sonst immer die normale
- * Textfarbe. Tippen irgendwo auf die Zeile hakt ab/entfernt den Haken, langes Drücken öffnet
- * das Bearbeiten-Formular.
+ * Textfarbe. Tippen irgendwo auf die Zeile hakt ab/entfernt den Haken, langes Halten (ohne
+ * nennenswertes Ziehen danach) öffnet das Bearbeiten-Formular - siehe [floatingPress].
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TodoRow(
     todo: Todo,
@@ -498,7 +550,7 @@ private fun TodoRow(
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
             .background(rowBackgroundColor, RoundedCornerShape(14.dp))
-            .combinedClickable(onClick = { onToggle(todo) }, onLongClick = { onEdit(todo) })
+            .floatingPress(onTap = { onToggle(todo) }, onHeld = { onEdit(todo) })
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
