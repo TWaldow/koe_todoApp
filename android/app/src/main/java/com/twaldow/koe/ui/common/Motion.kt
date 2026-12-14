@@ -74,3 +74,15 @@ fun hubExit(): ExitTransition =
     } else {
         fadeOut(tween(REDUCED_MS))
     }
+
+/** Wellen-Rand des Aufnahme-Buttons einblenden: ruhig, ohne Überschwingen. */
+@Composable
+fun <T> waveInSpec(): FiniteAnimationSpec<T> = tween(450, easing = FastOutSlowInEasing)
+
+/** Wellen beruhigen sich zum Kreis (Fixieren, Senden, Abbrechen, Verwerfen). */
+@Composable
+fun <T> waveOutSpec(): FiniteAnimationSpec<T> = tween(300, easing = FastOutSlowInEasing)
+
+/** Wellen-Rand nur ohne "Animationen entfernen" (sonst bleibt der Button ein statischer Kreis). */
+@Composable
+fun wavesEnabled(): Boolean = animationsEnabled()
