@@ -4,6 +4,11 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.3.6
+
+### Neu
+- **Wellen-Button:** Während der Aufnahme hat der Hinzufügen-Button einen welligen, im Uhrzeigersinn fließenden Rand; die Wellen reagieren auf den Pegel, laufen beim Wischen zum Mülleimer mit (am Ziel stärker), beruhigen sich vor dem Fixieren und kehren am Senden-Kreis zurück. Bei „Animationen entfernen“ bleibt der Button ein Kreis.
+
 ## v0.3.5
 
 ### Neu
