@@ -4,6 +4,14 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.3.4
+
+### Neu
+- **App-Icon (vorläufig):** 声 (Koe = „Stimme“) in Weiß auf dem abgedunkelten Arctic-Mountains-Foto; adaptives Icon inkl. Monochrome-Ebene (Android 13+). Benachrichtigungen nutzen ein einfarbiges 声-Symbol. Schrift: Noto Sans JP (OFL).
+
+### Tests
+- Backend-Tests: Ordner-Farbmodell, Notifications-API, überholter Urgent-Test entfernt.
+
 ## v0.3.3
 
 ### Neu
