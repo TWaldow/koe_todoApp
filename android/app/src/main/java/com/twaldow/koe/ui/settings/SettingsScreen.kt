@@ -99,6 +99,10 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.TextStyle
 import java.util.Locale
+import com.twaldow.koe.data.settings.NotificationType
+import com.twaldow.koe.notifications.NotificationRunner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 private fun colorToHex(color: Color): String = "#%06X".format(color.toArgb() and 0xFFFFFF)
@@ -247,6 +251,8 @@ fun SettingsScreen(
                 )
             }
 
+            NotificationSettingsSection(folders = mainViewModel.uiState.collectAsState().value.folders)
+
             SettingsSection("Widgets") {
                 ValueRow(
                     icon = Icons.Filled.Add,
@@ -311,6 +317,20 @@ fun SettingsScreen(
                             backgroundBlurEnabled = it
                             WidgetSettings.setBackgroundBlurEnabled(context, it)
                         },
+                    )
+                    ValueRow(
+                        icon = BELL_ICON,
+                        title = "Benachrichtigungen jetzt testen",
+                        subtitle = "Sendet alle vier sofort (wenn es etwas zu sagen gibt)",
+                        onClick = {
+                            scope.launch {
+                                val sent = withContext(Dispatchers.IO) {
+                                    NotificationType.entries.count { NotificationRunner.run(context, it) }
+                                }
+                                Toast.makeText(context, "$sent von 4 gesendet", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        showChevron = false,
                     )
                     if (BuildConfig.DEBUG) {
                         ValueRow(icon = Icons.Filled.Info, title = "Debug-Build")

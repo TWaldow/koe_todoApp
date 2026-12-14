@@ -2,7 +2,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
@@ -100,13 +100,20 @@ def list_todos(
 
 
 @router.get("/urgent", response_model=list[schemas.TodoRead])
-def list_urgent(folder_id: int | None = None, db: Session = Depends(get_db)):
+def list_urgent(
+    folder_id: int | None = None,
+    within_days: int | None = Query(default=None, ge=0, le=14),
+    db: Session = Depends(get_db),
+):
     """Dringend-Bereich eines Ordners: einmalig, Deadline, offen, <= `urgent_days` Tage bis
     fällig (Einstellungen). Ohne `folder_id` nicht angefragt - jeder Ordner zeigt nur seine
     eigenen Dringenden (auch Allgemein nur seine, nicht die anderer Ordner). Sortierung:
-    `due_date` aufsteigend (am längsten Überfälliges oben), dann wichtig vor nicht wichtig."""
+    `due_date` aufsteigend (am längsten Überfälliges oben), dann wichtig vor nicht wichtig.
+    Optional `within_days` (0-14) ersetzt `urgent_days` für diese Anfrage."""
     today, day_start = logical_now(db)
     urgent_days = db.get(ServerSettings, 1).urgent_days
+    if within_days is not None:
+        urgent_days = within_days
     stmt = select(Todo).where(is_urgent(today, urgent_days))
     if folder_id is not None:
         require_folder(db, folder_id)

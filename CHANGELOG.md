@@ -4,6 +4,12 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.3.3
+
+### Neu
+- **Lokale Benachrichtigungen:** Dringend morgens (09:00) und mittags (13:00) mit Button „Erledigt“, Planen (20:00) mit „Aufnehmen“, Morgen steht an (21:30). Je Typ Schalter und Uhrzeit in den Einstellungen, gemeinsamer Planungsordner, Planung per WorkManager, Sprüche-Pools. Labor: „Benachrichtigungen jetzt testen“.
+- **Backend:** `GET /todos/urgent` mit optionalem `within_days` (0-14). Deploy auf dem Pi nötig.
+
 ## v0.3.2
 
 ### Behoben

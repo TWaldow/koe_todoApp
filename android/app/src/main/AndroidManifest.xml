@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Damit die App prüfen kann, ob Tailscale installiert ist (Fehlerzustand "Tailscale
          öffnen"-Button), siehe MainScreen.kt. Ohne diesen Eintrag liefert Android ab API 30
@@ -122,6 +123,10 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/list_widget_info" />
         </receiver>
+        <!-- Button "Erledigt" der Dringend-Benachrichtigungen (spec-v1.md §4 "Benachrichtigungen"). -->
+        <receiver
+            android:name=".notifications.NotificationActionReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>
