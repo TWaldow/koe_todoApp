@@ -6,6 +6,22 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import com.twaldow.koe.ui.common.WAVE_COUNT
+import com.twaldow.koe.ui.common.WAVE_ROTATION_SECONDS
+import com.twaldow.koe.ui.common.WavyShape
+import com.twaldow.koe.ui.common.waveInSpec
+import com.twaldow.koe.ui.common.waveOutSpec
+import com.twaldow.koe.ui.common.wavesEnabled
+import com.twaldow.koe.ui.common.wavyPath
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.filled.Delete
@@ -155,6 +171,7 @@ fun VoiceAddButton(
                 folderColor = folderColor,
                 onColor = onColor,
                 dragOffsetY = dragOffsetY,
+                rmsLevel = viewModel.rmsLevel,
                 onTap = onManualAdd,
                 onHoldStart = {
                     if (!hasAudioPermission) {
@@ -197,6 +214,7 @@ private fun VoiceButtonCluster(
     folderColor: Color,
     onColor: Color,
     dragOffsetY: Animatable<Float, AnimationVector1D>,
+    rmsLevel: StateFlow<Float>,
     onTap: () -> Unit,
     onHoldStart: () -> Boolean,
     onPin: () -> Unit,
@@ -237,10 +255,63 @@ private fun VoiceButtonCluster(
     // aus dem sich Senden/Abbrechen teilen. Reine Darstellung, die Gestenlogik bleibt unberührt.
     val buttonWidth by animateDpAsState(if (isRecordingShape) 84.dp else 56.dp, spatialSpec(), label = "voiceButtonWidth")
     val buttonCorner by animateDpAsState(if (isRecordingShape) 22.dp else 28.dp, spatialSpec(), label = "voiceButtonCorner")
-    val buttonShape = RoundedCornerShape(buttonCorner.coerceAtLeast(0.dp))
+    val cornerPx = with(density) { buttonCorner.coerceAtLeast(0.dp).toPx() }
+    val isRecording = state is VoiceUiState.Recording
+    val wavesOn = wavesEnabled()
+    val waveIn = waveInSpec<Float>()
+    val waveOut = waveOutSpec<Float>()
 
-    LaunchedEffect(isPinned) {
-        pinProgress.animateTo(if (isPinned) 1f else 0f, bubbly)
+    // Wellen-Rand (spec-v1.md §4 "Wellen-Rand"): waveGate blendet die Wellen ein/aus (0..1),
+    // waveLevel ist der weich geglättete Pegel, wavePhase läuft nur, solange Wellen sichtbar sind.
+    // Alles wird erst in Layer-/Draw-Blöcken gelesen - keine Recomposition pro Frame.
+    val waveGate = remember { Animatable(0f) }
+    val waveLevel = remember { Animatable(0f) }
+    val wavePhase = remember { mutableFloatStateOf(0f) }
+    val armedBoost = animateFloatAsState(if (armed) 1f else 0f, effectsSpec(), label = "waveArmedBoost")
+    val minAmpPx = with(density) { 1.5.dp.toPx() }
+    val maxAmpPx = with(density) { 4.5.dp.toPx() }
+
+    LaunchedEffect(rmsLevel) {
+        rmsLevel.collectLatest { rms ->
+            // SpeechRecognizer liefert rmsdB etwa im Bereich -2..10 (siehe RecordActivity.LevelMeter).
+            waveLevel.animateTo(((rms + 2f) / 12f).coerceIn(0f, 1f), spring(dampingRatio = 1f, stiffness = Spring.StiffnessLow))
+        }
+    }
+    LaunchedEffect(Unit) {
+        snapshotFlow { waveGate.value > 0.001f }.collectLatest { visible ->
+            if (!visible) return@collectLatest
+            var last = 0L
+            while (true) {
+                withFrameNanos { now ->
+                    if (last != 0L) {
+                        val dt = (now - last) / 1_000_000_000f
+                        val speed = 2f * PI.toFloat() * WAVE_COUNT / WAVE_ROTATION_SECONDS * (1f + armedBoost.value)
+                        wavePhase.floatValue += dt * speed
+                    }
+                    last = now
+                }
+            }
+        }
+    }
+    fun waveAmplitudePx(): Float =
+        waveGate.value * (minAmpPx + (maxAmpPx - minAmpPx) * waveLevel.value) * (1f + 0.6f * armedBoost.value)
+
+    // Übergänge: Aufnahme -> Wellen ein; Fixieren: erst beruhigen, DANN bubbly teilen, danach
+    // bekommt der Senden-Kreis die Wellen wieder; alles andere (Loslassen/Senden/Abbrechen/
+    // Verwerfen): Wellen glätten sich zurück zum Kreis.
+    LaunchedEffect(isPinned, isRecording, wavesOn) {
+        if (isPinned) {
+            waveGate.animateTo(0f, waveOut)
+            launch { pinProgress.animateTo(1f, bubbly) }
+            if (wavesOn) {
+                delay(350)
+                waveGate.animateTo(1f, waveIn)
+            }
+        } else {
+            launch { pinProgress.animateTo(0f, bubbly) }
+            val on = isRecording && wavesOn
+            waveGate.animateTo(if (on) 1f else 0f, if (on) waveIn else waveOut)
+        }
     }
 
     val showTrash = (isPressed && state is VoiceUiState.Recording) || sucking
@@ -261,6 +332,13 @@ private fun VoiceButtonCluster(
         animationSpec = spatialSpec(),
         label = "voiceButtonPressScale",
     )
+
+    val darkThemeNow = LocalKoeDarkTheme.current
+    val fillColor = when {
+        armed -> MaterialTheme.colorScheme.error
+        isFilled -> folderColor
+        else -> MaterialTheme.colorScheme.primaryContainer
+    }
 
     Box(contentAlignment = Alignment.Center) {
         // Mülleimer-Ziel (nur beim Halten sichtbar, links).
@@ -322,15 +400,19 @@ private fun VoiceButtonCluster(
                     scaleX = base * (1f + 0.18f * pulse)
                     scaleY = base * (1f - 0.12f * pulse)
                 }
-                .floatingShadow(shape = buttonShape, elevation = 8.dp, darkTheme = LocalKoeDarkTheme.current)
-                .background(
-                    when {
-                        armed -> MaterialTheme.colorScheme.error
-                        isFilled -> folderColor
-                        else -> MaterialTheme.colorScheme.primaryContainer
-                    },
-                    buttonShape,
-                )
+                // Schatten wie floatingShadow, aber mit der aktuellen Wellenform (neue Shape pro
+                // Layer-Update, damit sich der Schatten mitbewegt) - nur Layer-Phase, keine Recomposition.
+                .graphicsLayer {
+                    shadowElevation = 8.dp.toPx()
+                    val shadowColor = if (darkThemeNow) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.18f)
+                    ambientShadowColor = shadowColor
+                    spotShadowColor = shadowColor
+                    shape = WavyShape(cornerPx, waveAmplitudePx(), wavePhase.floatValue)
+                    clip = false
+                }
+                .drawBehind {
+                    drawPath(wavyPath(size, cornerPx, waveAmplitudePx(), wavePhase.floatValue), fillColor)
+                }
                 .then(
                     if (isPinned) {
                         Modifier.clickable {
