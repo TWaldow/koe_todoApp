@@ -28,7 +28,10 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
+import com.twaldow.koe.ui.common.KoeLoadingIndicator
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.twaldow.koe.ui.common.spatialSpec
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -193,7 +196,14 @@ private fun VoiceButtonCluster(
     val isPinned = state is VoiceUiState.Pinned
     val isSending = state is VoiceUiState.Sending || state is VoiceUiState.Correcting
     val isFilled = state is VoiceUiState.Recording || isPinned || isSending
-    val springSpec = spring<Float>(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
+    // Expressive Spatial-Spring des Themes, bei "Animationen entfernen" ein kurzer Tween (ui/common/Motion.kt).
+    val springSpec = spatialSpec<Float>()
+    val isRecordingShape = state is VoiceUiState.Recording
+    // FAB-Morph: rund (56x56) -> leicht gestreckte Aufnahme-Form; beim Fixieren zurück zum Kreis,
+    // aus dem sich Senden/Abbrechen teilen. Reine Darstellung, die Gestenlogik bleibt unberührt.
+    val buttonWidth by animateDpAsState(if (isRecordingShape) 84.dp else 56.dp, spatialSpec(), label = "voiceButtonWidth")
+    val buttonCorner by animateDpAsState(if (isRecordingShape) 22.dp else 28.dp, spatialSpec(), label = "voiceButtonCorner")
+    val buttonShape = RoundedCornerShape(buttonCorner.coerceAtLeast(0.dp))
 
     LaunchedEffect(isPinned) {
         pinProgress.animateTo(if (isPinned) 1f else 0f, springSpec)
@@ -201,7 +211,7 @@ private fun VoiceButtonCluster(
 
     val pressScale by animateFloatAsState(
         targetValue = if (isPressed) 0.92f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        animationSpec = spatialSpec(),
         label = "voiceButtonPressScale",
     )
 
@@ -234,11 +244,11 @@ private fun VoiceButtonCluster(
         // statt flach auf der Fläche zu liegen (spec-v1.md §4 "Schwebender Look").
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .size(width = buttonWidth, height = 56.dp)
                 .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
                 .offset { IntOffset(0, dragOffsetY.value.roundToInt()) }
-                .floatingShadow(shape = CircleShape, elevation = 8.dp, darkTheme = LocalKoeDarkTheme.current)
-                .background(if (isFilled) folderColor else MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                .floatingShadow(shape = buttonShape, elevation = 8.dp, darkTheme = LocalKoeDarkTheme.current)
+                .background(if (isFilled) folderColor else MaterialTheme.colorScheme.primaryContainer, buttonShape)
                 .then(
                     if (isPinned) {
                         Modifier.clickable {
@@ -297,7 +307,8 @@ private fun VoiceButtonCluster(
             contentAlignment = Alignment.Center,
         ) {
             if (isSending) {
-                CircularProgressIndicator(color = onColor, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                // Expressive Ladeanzeige (morphende Form) statt Standard-Spinner, spec-v1.md §4 "Motion".
+                KoeLoadingIndicator(color = onColor, size = 32.dp)
             } else {
                 Icon(
                     imageVector = Icons.Filled.Add,

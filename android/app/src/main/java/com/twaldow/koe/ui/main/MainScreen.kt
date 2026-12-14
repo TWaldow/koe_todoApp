@@ -2,6 +2,17 @@ package com.twaldow.koe.ui.main
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.twaldow.koe.ui.common.hubEnter
+import com.twaldow.koe.ui.common.hubExit
+import com.twaldow.koe.ui.common.listPlacementSpec
+import com.twaldow.koe.ui.common.quickSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -268,8 +279,8 @@ fun MainScreen(
                 }
                 AnimatedVisibility(
                     visible = hubOpen,
-                    enter = HUB_FADE_ENTER + HUB_EXPAND_ENTER,
-                    exit = HUB_FADE_EXIT + HUB_SHRINK_EXIT,
+                    enter = hubEnter(),
+                    exit = hubExit(),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     NavigationHub(
@@ -349,8 +360,8 @@ fun MainScreen(
             // bei "Animationen entfernen" (siehe reduceMotion in NavigationHub.kt) nur ein Fade.
             AnimatedVisibility(
                 visible = hubOpen,
-                enter = HUB_FADE_ENTER + HUB_EXPAND_ENTER,
-                exit = HUB_FADE_EXIT + HUB_SHRINK_EXIT,
+                enter = hubEnter(),
+                exit = hubExit(),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 NavigationHub(
@@ -401,11 +412,6 @@ private const val HUB_PULL_OPEN_THRESHOLD_DP = 28f
 /** Mindeststrecke, ab der ein vertikales Wischen auf dem Hub ihn schliesst. */
 private const val HUB_SWIPE_CLOSE_THRESHOLD_DP = 48f
 
-private val HUB_SPRING = spring<androidx.compose.ui.unit.IntSize>(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow)
-private val HUB_FADE_ENTER = fadeIn(tween(220))
-private val HUB_FADE_EXIT = fadeOut(tween(180))
-private val HUB_EXPAND_ENTER = expandVertically(animationSpec = HUB_SPRING, expandFrom = Alignment.Top)
-private val HUB_SHRINK_EXIT = shrinkVertically(animationSpec = HUB_SPRING, shrinkTowards = Alignment.Top)
 
 /**
  * Hintergrund blendet fließend zwischen den Ordnerfarben, proportional zum Swipe-Fortschritt
@@ -772,6 +778,7 @@ private fun FolderTodoList(
     onRefresh: () -> Unit,
 ) {
     val sections = uiState.sections
+    val placementSpec = listPlacementSpec()
     val isEmpty = uiState.urgentTodos.isEmpty() &&
         sections.daily.isEmpty() && sections.weekly.isEmpty() && sections.monthly.isEmpty() && sections.oneTime.isEmpty()
     val totalItemCount = uiState.urgentTodos.size + sections.daily.size + sections.weekly.size +
@@ -804,7 +811,7 @@ private fun FolderTodoList(
                         isUrgentSection = true,
                         onToggle = onToggle,
                         onEdit = onEdit,
-                        modifier = Modifier.animateItem(),
+                        modifier = Modifier.animateItem(placementSpec = placementSpec),
                     )
                 }
             }
@@ -815,19 +822,19 @@ private fun FolderTodoList(
                 if (sections.daily.isNotEmpty()) {
                     item { SubSectionLabel("Täglich") }
                     items(sections.daily, key = { it.id }) { todo ->
-                        TodoRow(todo = todo, folderColorHex = folder.colorHex, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
+                        TodoRow(todo = todo, folderColorHex = folder.colorHex, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem(placementSpec = placementSpec))
                     }
                 }
                 if (sections.weekly.isNotEmpty()) {
                     item { SubSectionLabel("Wöchentlich") }
                     items(sections.weekly, key = { it.id }) { todo ->
-                        TodoRow(todo = todo, folderColorHex = folder.colorHex, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
+                        TodoRow(todo = todo, folderColorHex = folder.colorHex, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem(placementSpec = placementSpec))
                     }
                 }
                 if (sections.monthly.isNotEmpty()) {
                     item { SubSectionLabel("Monatlich") }
                     items(sections.monthly, key = { it.id }) { todo ->
-                        TodoRow(todo = todo, folderColorHex = folder.colorHex, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
+                        TodoRow(todo = todo, folderColorHex = folder.colorHex, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem(placementSpec = placementSpec))
                     }
                 }
             }
@@ -835,7 +842,7 @@ private fun FolderTodoList(
             if (sections.oneTime.isNotEmpty()) {
                 item { SectionLabel("Einmalig") }
                 items(sections.oneTime, key = { it.id }) { todo ->
-                    TodoRow(todo = todo, folderColorHex = folder.colorHex, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
+                    TodoRow(todo = todo, folderColorHex = folder.colorHex, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem(placementSpec = placementSpec))
                 }
             }
 
@@ -897,6 +904,7 @@ private fun TodoRow(
         MaterialTheme.colorScheme.onSurface
     }
     val rowShape = RoundedCornerShape(14.dp)
+    val haptics = LocalHapticFeedback.current
 
     Row(
         modifier = modifier
@@ -904,7 +912,14 @@ private fun TodoRow(
             .height(IntrinsicSize.Min)
             .floatingShadow(shape = rowShape, elevation = 3.dp, darkTheme = LocalKoeDarkTheme.current)
             .background(rowBackgroundColor, rowShape)
-            .floatingPress(onTap = { onToggle(todo) }, onHeld = { onEdit(todo) })
+            .floatingPress(
+                onTap = {
+                    // Leichte Haptik beim Abhaken/Zurücknehmen (spec-v1.md §4 "Motion").
+                    haptics.performHapticFeedback(if (todo.isDone) HapticFeedbackType.SegmentTick else HapticFeedbackType.Confirm)
+                    onToggle(todo)
+                },
+                onHeld = { onEdit(todo) },
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -918,19 +933,12 @@ private fun TodoRow(
                     .background(if (todo.important) parseColor(folderColorHex) else Color.Transparent)
             )
         }
-        if (todo.isDone) {
-            Icon(
-                imageVector = Icons.Filled.CheckCircle,
-                contentDescription = "Erledigt, antippen zum Entfernen",
-                tint = contentColor,
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .border(width = 2.dp, color = contentColor, shape = CircleShape)
-            )
-        }
+        val checkProgress by animateFloatAsState(
+            targetValue = if (todo.isDone) 1f else 0f,
+            animationSpec = quickSpec(),
+            label = "todoCheck",
+        )
+        TodoCheckbox(progress = checkProgress, color = contentColor, checkColor = rowBackgroundColor)
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = todo.text,
@@ -953,4 +961,33 @@ private fun deadlineLabelText(days: Int): String = when {
     days < 0 -> "seit ${-days} Tagen überfällig"
     days == 0 -> "heute fällig"
     else -> "noch $days Tage"
+}
+
+/**
+ * Checkbox, die beim Abhaken vom Kreis-Umriss zum gefüllten Kreis mit Haken morpht
+ * ([progress] 0..1): Füllung blendet ein, der Haken wird entlang seines Pfads gezeichnet.
+ * Kurz (< 300 ms, siehe `quickSpec`), kein Bounce.
+ */
+@Composable
+private fun TodoCheckbox(progress: Float, color: Color, checkColor: Color) {
+    val p = progress.coerceIn(0f, 1f)
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val stroke = 2.dp.toPx()
+        val radius = size.minDimension / 2
+        drawCircle(color = color.copy(alpha = p), radius = radius)
+        drawCircle(color = color, radius = radius - stroke / 2, style = Stroke(width = stroke))
+        if (p > 0f) {
+            val w = size.width
+            val h = size.height
+            val check = Path().apply {
+                moveTo(w * 0.27f, h * 0.52f)
+                lineTo(w * 0.44f, h * 0.68f)
+                lineTo(w * 0.74f, h * 0.34f)
+            }
+            val visible = Path()
+            val measure = PathMeasure().apply { setPath(check, false) }
+            measure.getSegment(0f, measure.length * p, visible, true)
+            drawPath(visible, color = checkColor, style = Stroke(width = stroke * 1.2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+    }
 }

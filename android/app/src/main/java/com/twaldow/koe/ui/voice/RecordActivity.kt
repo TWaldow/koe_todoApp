@@ -31,7 +31,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import com.twaldow.koe.ui.common.KoeLoadingIndicator
+
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -331,7 +332,7 @@ private fun RecordingBody(
 @Composable
 private fun LoadingBody(label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        CircularProgressIndicator(modifier = Modifier.height(20.dp).padding(end = 12.dp))
+        KoeLoadingIndicator(modifier = Modifier.padding(end = 12.dp), size = 32.dp)
         Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
