@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import schemas
 from app.auth import require_token
+from app.color_palette import DEFAULT_COLOR_FAMILY, DEFAULT_COLOR_SHADE
 from app.database import get_db
 from app.enums import DueType, Recurrence
 from app.models import Folder, ServerSettings, Todo
@@ -87,7 +88,12 @@ def create_voice_todos(data: schemas.VoiceRequest, db: Session = Depends(get_db)
         if folder_name in folder_by_name:
             folder_id = folder_by_name[folder_name]
         elif item.get("new_folder") and folder_name:
-            new_folder = Folder(name=folder_name, color="#4169E1", position=next_folder_position)
+            new_folder = Folder(
+                name=folder_name,
+                color_family=DEFAULT_COLOR_FAMILY,
+                color_shade=DEFAULT_COLOR_SHADE,
+                position=next_folder_position,
+            )
             db.add(new_folder)
             try:
                 db.flush()

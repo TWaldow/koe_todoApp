@@ -7,7 +7,8 @@ import kotlinx.serialization.Serializable
 data class FolderDto(
     val id: Int,
     val name: String,
-    val color: String,
+    @SerialName("color_family") val colorFamily: String,
+    @SerialName("color_shade") val colorShade: Int,
     @SerialName("is_system") val isSystem: Boolean,
     val position: Int,
 )
@@ -15,12 +16,14 @@ data class FolderDto(
 @Serializable
 data class FolderCreateRequest(
     val name: String,
-    val color: String,
+    @SerialName("color_family") val colorFamily: String,
+    @SerialName("color_shade") val colorShade: Int,
 )
 
 @Serializable
 data class FolderUpdateRequest(
     val name: String? = null,
-    val color: String? = null,
+    @SerialName("color_family") val colorFamily: String? = null,
+    @SerialName("color_shade") val colorShade: Int? = null,
     val position: Int? = null,
 )

@@ -78,6 +78,7 @@ import com.twaldow.koe.ui.common.floatingPress
 import com.twaldow.koe.ui.voice.VoiceAddButton
 import com.twaldow.koe.util.ObserveNetworkAvailability
 import com.twaldow.koe.util.needsDarkText
+import com.twaldow.koe.ui.theme.ColorFamily
 import com.twaldow.koe.util.overdueLabelColorHex
 import com.twaldow.koe.viewmodel.MainUiState
 import com.twaldow.koe.viewmodel.MainViewModel
@@ -202,7 +203,7 @@ fun MainScreen(
             floatingActionButton = {
                 VoiceAddButton(
                     folderId = uiState.currentFolder?.id,
-                    folderColorHex = uiState.currentFolder?.color ?: "#4169E1",
+                    folderColorHex = uiState.currentFolder?.colorHex ?: ColorFamily.STEEL.hex(3),
                     onManualAdd = { onAdd() },
                     onCreated = { viewModel.refresh() },
                 )
@@ -253,7 +254,7 @@ fun MainScreen(
             }
             // Icon-Kontrast der Statusleiste richtet sich nach der aktuellen (nicht der beim
             // Swipen geblendeten) Ordnerfarbe - aktualisiert sich damit beim Ordnerwechsel.
-            SystemBarIcons(useDarkIcons = needsDarkText(folders[pagerState.currentPage].color))
+            SystemBarIcons(useDarkIcons = needsDarkText(folders[pagerState.currentPage].colorHex))
 
             Column(modifier = Modifier.fillMaxSize().padding(padding)) {
                 FolderHeader(
@@ -308,7 +309,7 @@ private fun FolderHeader(
     val blendFraction = pageOffset.coerceIn(-1f, 1f).let { if (it < 0f) -it else it }
 
     val currentFolder = folders[currentPage]
-    val backgroundColor = lerp(parseColor(currentFolder.color), parseColor(folders[neighborPage].color), blendFraction)
+    val backgroundColor = lerp(parseColor(currentFolder.colorHex), parseColor(folders[neighborPage].colorHex), blendFraction)
     val backgroundHex = colorToHex(backgroundColor)
     val contentColor = if (needsDarkText(backgroundHex)) Color.Black else Color.White
 
@@ -448,7 +449,7 @@ private fun FolderTodoList(
                 items(uiState.urgentTodos, key = { it.id }) { todo ->
                     TodoRow(
                         todo = todo,
-                        folderColorHex = folder.color,
+                        folderColorHex = folder.colorHex,
                         isUrgentSection = true,
                         onToggle = onToggle,
                         onEdit = onEdit,
@@ -463,19 +464,19 @@ private fun FolderTodoList(
                 if (sections.daily.isNotEmpty()) {
                     item { SubSectionLabel("Täglich") }
                     items(sections.daily, key = { it.id }) { todo ->
-                        TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
+                        TodoRow(todo = todo, folderColorHex = folder.colorHex, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
                     }
                 }
                 if (sections.weekly.isNotEmpty()) {
                     item { SubSectionLabel("Wöchentlich") }
                     items(sections.weekly, key = { it.id }) { todo ->
-                        TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
+                        TodoRow(todo = todo, folderColorHex = folder.colorHex, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
                     }
                 }
                 if (sections.monthly.isNotEmpty()) {
                     item { SubSectionLabel("Monatlich") }
                     items(sections.monthly, key = { it.id }) { todo ->
-                        TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
+                        TodoRow(todo = todo, folderColorHex = folder.colorHex, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
                     }
                 }
             }
@@ -483,7 +484,7 @@ private fun FolderTodoList(
             if (sections.oneTime.isNotEmpty()) {
                 item { SectionLabel("Einmalig") }
                 items(sections.oneTime, key = { it.id }) { todo ->
-                    TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
+                    TodoRow(todo = todo, folderColorHex = folder.colorHex, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
                 }
             }
 

@@ -6,7 +6,8 @@ import com.twaldow.koe.domain.model.Folder
 fun FolderDto.toDomain(): Folder = Folder(
     id = id,
     name = name,
-    color = color,
+    colorFamily = colorFamily,
+    colorShade = colorShade,
     isSystem = isSystem,
     position = position,
 )

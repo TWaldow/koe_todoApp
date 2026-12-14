@@ -58,13 +58,15 @@ import com.twaldow.koe.data.settings.ThemeSettings
 import com.twaldow.koe.data.settings.WidgetGlassStyle
 import com.twaldow.koe.data.settings.WidgetSettings
 import com.twaldow.koe.domain.model.VoiceResult
+import com.twaldow.koe.ui.theme.ColorFamily
 import com.twaldow.koe.ui.theme.KoeTheme
 import com.twaldow.koe.viewmodel.VoiceRecordingViewModel
 import kotlinx.coroutines.delay
 
 /** Ordnerfarbe von "Allgemein" (spec-v1.md §1 Folder, Standardfarbe) - der Aufnahme-Screen
  * legt immer dort an, siehe Klassenkommentar unten. */
-private const val DEFAULT_FOLDER_COLOR = "#4169E1"
+// "Allgemein" bekommt beim Anlegen steel/3 (siehe backend/app/color_palette.py DEFAULT_COLOR_*).
+private val DEFAULT_FOLDER_COLOR = ColorFamily.STEEL.hex(3)
 
 /**
  * Transparenter Aufnahme-Screen für Widget und App-Shortcut (spec-v1.md Abschnitt 4
