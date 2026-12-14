@@ -4,6 +4,24 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.3.1
+
+### Neu
+- **Aufnahme-Widget skalierbar:** per Ziehen von 1x1 bis 2x2, nur das Mikro-Icon (wächst
+  moderat mit), Glasfläche füllt immer die Zelle.
+- **Dringend-Widget:** dringende Todos auf dem Homescreen (4x1: das dringendste Todo + "+N",
+  2x2: scrollbare Liste), "Alle Ordner" oder ein bestimmter Ordner, Glas-Stil pro Widget,
+  Tippen öffnet die App im passenden Ordner.
+- **Listen-Widget:** offene Todos eines Ordners (3x2 bis 4x4), Ordner per ‹ › wechseln, Seiten
+  "Einmalig"/"Wiederkehrend", Abhaken direkt im Widget.
+- Widget-Konfiguration (Glas-Stil, Ordner) für alle Daten-Widgets über denselben Rahmen;
+  Eintrag "Dringend" und "Liste" im "Widget hinzufügen"-Sheet.
+
+### Geändert
+- Alle Daten-Widgets aktualisieren sich nach jeder Änderung in der App (Abhaken, Bearbeiten,
+  Sprach-Todos, Ordner) und zusätzlich alle 30 Minuten.
+- `MainActivity` läuft als `singleTop` (Widget-Tipp öffnet die App im richtigen Ordner).
+
 ## v0.3.0
 
 Erste versionierte Veröffentlichung.
