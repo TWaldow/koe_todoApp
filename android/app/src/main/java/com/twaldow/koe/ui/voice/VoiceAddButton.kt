@@ -385,6 +385,7 @@ private fun VoiceResultDialog(result: com.twaldow.koe.domain.model.VoiceResult, 
                 if (result.created.isEmpty() && result.skipped.isEmpty()) {
                     Text("Nichts erkannt.")
                 }
+                result.createdSummary?.let { Text(it) }
                 result.createdFolders.forEach { folder -> Text("📁 Ordner „${folder.name}“ angelegt") }
                 result.created.forEach { todo -> Text("✓ ${todo.text}") }
                 result.skipped.forEach { skipped ->

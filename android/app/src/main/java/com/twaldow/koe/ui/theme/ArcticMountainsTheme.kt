@@ -4,7 +4,7 @@ import com.twaldow.koe.R
 
 /**
  * Erstes Theme (siehe docs/refs/colors/, docs/refs/inspo/mockup-inspo-2.jpg). Dark-Hintergrund
- * #021024 wie vorgegeben statt neutralem Grau - Nutzerentscheidung. `accent` ist bewusst keine
+ * ein blaugrau getöntes Fast-Schwarz (#12161C, Flächen/Karten #1A2029) - Nutzerentscheidung. `accent` ist bewusst keine
  * der 5 Grundfarben 1:1, sondern eine mittlere Abstufung von steel/mist, damit Buttons sich von
  * austauschbaren Ordnerfarben abheben. Feste Hex-Werte statt `ColorFamily.X.hex(n)`: die Rollen
  * hier sollen sich nicht mitverschieben, wenn sich die Ordner-Farbpalette (Abstufungen je
@@ -30,15 +30,15 @@ val ArcticMountainsTheme = KoeThemeDefinition(
         onError = "#FFFFFF",
     ),
     dark = ThemeRoles(
-        background = "#021024",
+        background = "#12161C",
         onBackground = "#E2EAF3",
-        surface = "#0A1626",
+        surface = "#1A2029",
         onSurface = "#E2EAF3",
-        surfaceVariant = "#15263D",
+        surfaceVariant = "#1A2029",
         onSurfaceVariant = "#B3C7E0",
         accent = "#7DA0CA",
-        onAccent = "#021024",
-        accentContainer = "#101A24",
+        onAccent = "#12161C",
+        accentContainer = "#1F2A38",
         onAccentContainer = "#D6F0FF",
         warning = "#F0A04B",
         warningStrong = "#F0A04B",

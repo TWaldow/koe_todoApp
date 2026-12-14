@@ -331,8 +331,7 @@ private fun ResultBody(result: VoiceResult) {
         Text(
             when {
                 count == 0 && result.skipped.isEmpty() -> "Nichts erkannt"
-                count == 1 -> "1 Todo angelegt"
-                else -> "$count Todos angelegt"
+                else -> result.createdSummary ?: "$count Todos angelegt"
             },
             style = MaterialTheme.typography.titleMedium,
         )

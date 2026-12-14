@@ -76,7 +76,9 @@ def list_todos(
                 Todo.completed_at.is_(None),
                 Todo.completed_at >= day_start,
             ),
-            ~is_urgent(today, urgent_days),
+            # NULL-sicher: Ohne Deadline ist die Dringend-Bedingung NULL (nicht FALSE), und
+            # NOT NULL wuerde das Todo faelschlich ausfiltern - daher "IS NOT true".
+            is_urgent(today, urgent_days).is_not(True),
         )
 
     # Wichtig vor nicht wichtig, dann Deadline (nächste Fälligkeit zuerst, ohne Deadline ans

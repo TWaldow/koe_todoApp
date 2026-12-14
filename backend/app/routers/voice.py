@@ -45,7 +45,13 @@ def create_voice_todos(data: schemas.VoiceRequest, db: Session = Depends(get_db)
     folders = db.scalars(select(Folder)).all()
     folder_by_name = {f.name: f.id for f in folders}
     current_folder = db.get(Folder, data.folder_id) if data.folder_id else None
-    current_folder_name = current_folder.name if current_folder else "Allgemein"
+    system_folder_id = db.scalar(select(Folder.id).where(Folder.is_system))
+    current_folder_name = current_folder.name if current_folder else (
+        db.get(Folder, system_folder_id).name if system_folder_id else "Allgemein"
+    )
+    # Ohne erkennbaren Ordner: aktueller Ordner, sonst "Allgemein" (per is_system gesucht,
+    # da "Allgemein" umbenannt werden darf) - ein angelegtes Todo muss immer einen Ordner haben.
+    default_folder_id = data.folder_id if current_folder else system_folder_id
 
     log.debug("Transkript-Länge: %d", len(data.text))
     start = time.perf_counter()
@@ -101,14 +107,14 @@ def create_voice_todos(data: schemas.VoiceRequest, db: Session = Depends(get_db)
                 # Name existiert doch schon (Race oder Groß-/Kleinschreibung) -> nachschlagen
                 db.rollback()
                 existing = db.scalar(select(Folder).where(Folder.name == folder_name))
-                folder_id = existing.id if existing else folder_by_name.get("Allgemein")
+                folder_id = existing.id if existing else default_folder_id
             else:
                 next_folder_position += 1
                 folder_by_name[folder_name] = new_folder.id
                 created_folders.append(new_folder)
                 folder_id = new_folder.id
         else:
-            folder_id = folder_by_name.get("Allgemein")
+            folder_id = default_folder_id
 
         recurrence = Recurrence(item.get("recurrence", "none"))
 
