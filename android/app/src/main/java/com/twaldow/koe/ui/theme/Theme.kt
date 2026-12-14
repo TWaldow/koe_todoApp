@@ -1,5 +1,8 @@
 package com.twaldow.koe.ui.theme
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -44,6 +47,21 @@ private fun ThemeRoles.toColorScheme(dark: Boolean) = if (dark) {
     )
 }
 
+/** Blendet die vom Theme genutzten Farben weich über, wenn sich Theme oder Hell/Dunkel ändert. */
+@Composable
+private fun ColorScheme.animated(): ColorScheme {
+    @Composable
+    fun a(c: Color) = animateColorAsState(c, tween(350), label = "themeColor").value
+    return copy(
+        background = a(background), onBackground = a(onBackground),
+        surface = a(surface), onSurface = a(onSurface),
+        surfaceVariant = a(surfaceVariant), onSurfaceVariant = a(onSurfaceVariant),
+        primary = a(primary), onPrimary = a(onPrimary),
+        primaryContainer = a(primaryContainer), onPrimaryContainer = a(onPrimaryContainer),
+        error = a(error), onError = a(onError),
+    )
+}
+
 /**
  * Baut das Material3 `ColorScheme` aus einem [KoeThemeDefinition] + Hell/Dunkel-Wahl. Nur
  * [ArcticMountainsTheme] existiert bisher (siehe [KoeThemes]); die Theme-Wahl selbst (Settings,
@@ -59,7 +77,7 @@ fun KoeTheme(
     val roles = if (darkTheme) theme.dark else theme.light
     CompositionLocalProvider(LocalKoeDarkTheme provides darkTheme) {
         MaterialTheme(
-            colorScheme = roles.toColorScheme(darkTheme),
+            colorScheme = roles.toColorScheme(darkTheme).animated(),
             typography = Typography,
             content = content
         )

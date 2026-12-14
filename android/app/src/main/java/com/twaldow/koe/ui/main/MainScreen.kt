@@ -85,7 +85,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
-import com.twaldow.koe.BuildConfig
 import com.twaldow.koe.data.repository.FolderRepository
 import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.domain.model.Todo
@@ -132,6 +131,10 @@ fun MainScreen(
     // <queries>-Eintrag in AndroidManifest.xml, sonst liefert PackageManager ab API 30 nichts.
     val tailscaleInstalled = remember {
         runCatching { context.packageManager.getPackageInfo("com.tailscale.ipn", 0) }.isSuccess
+    }
+
+    val openTailscale: () -> Unit = {
+        context.packageManager.getLaunchIntentForPackage("com.tailscale.ipn")?.let { context.startActivity(it) }
     }
 
     // Sidebar ist weg (spec-v1.md §4 "Kapsel"/"Hub") - die Kapsel ist jetzt der einzige
@@ -229,39 +232,60 @@ fun MainScreen(
         },
     ) { padding ->
         if (folders.isEmpty()) {
-            // Noch kein einziger Ordner geladen (meist der allererste Request nach dem
-            // App-Start) - ohne Ordnerdaten kann die Kapsel nicht gezeigt werden (keine
-            // Ordnerfarbe), also ist in diesem Zustand kein Hub erreichbar.
-            Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-                MinimalHeader()
-                // PullToRefreshBox braucht scrollbaren Inhalt, um die Zieh-Geste ueberhaupt
-                // zu bekommen - darum eine LazyColumn mit einem Filler-Item statt einer
-                // schlichten Box (siehe ScrollableCenterItem).
-                PullToRefreshBox(
-                    isRefreshing = uiState.isRefreshing,
-                    onRefresh = { viewModel.refresh() },
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    LazyColumn(modifier = Modifier.fillMaxSize()) {
-                        item {
-                            ScrollableCenterItem {
-                                val error = uiState.error
-                                if (error != null) {
-                                    LoadErrorState(
-                                        message = error,
-                                        showOpenTailscale = tailscaleInstalled,
-                                        onRetry = { viewModel.refresh() },
-                                        onOpenTailscale = {
-                                            context.packageManager.getLaunchIntentForPackage("com.tailscale.ipn")
-                                                ?.let { context.startActivity(it) }
-                                        },
-                                    )
-                                } else {
-                                    CircularProgressIndicator()
+            // Noch kein Ordner geladen (Erstladen, Fehler, offline): die Kapsel ist trotzdem da
+            // (neutrale Farbe), der Hub enthaelt dann nur Fehlerhinweis und "Einstellungen".
+            val neutralColor = MaterialTheme.colorScheme.surfaceVariant
+            SystemBarIcons(useDarkIcons = needsDarkText(colorToHex(neutralColor)))
+            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    NeutralCapsule(backgroundColor = neutralColor, onOpenHub = { hubOpen = true })
+                    // PullToRefreshBox braucht scrollbaren Inhalt, um die Zieh-Geste ueberhaupt
+                    // zu bekommen - darum eine LazyColumn mit einem Filler-Item statt einer
+                    // schlichten Box (siehe ScrollableCenterItem).
+                    PullToRefreshBox(
+                        isRefreshing = uiState.isRefreshing,
+                        onRefresh = { viewModel.refresh() },
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                            item {
+                                ScrollableCenterItem {
+                                    val error = uiState.error
+                                    if (error != null) {
+                                        LoadErrorState(
+                                            message = error,
+                                            showOpenTailscale = tailscaleInstalled,
+                                            onRetry = { viewModel.refresh() },
+                                            onOpenTailscale = openTailscale,
+                                        )
+                                    } else {
+                                        CircularProgressIndicator()
+                                    }
                                 }
                             }
                         }
                     }
+                }
+                AnimatedVisibility(
+                    visible = hubOpen,
+                    enter = HUB_FADE_ENTER + HUB_EXPAND_ENTER,
+                    exit = HUB_FADE_EXIT + HUB_SHRINK_EXIT,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    NavigationHub(
+                        folders = emptyList(),
+                        currentFolderId = null,
+                        errorMessage = uiState.error,
+                        showOpenTailscale = tailscaleInstalled,
+                        onClose = { hubOpen = false },
+                        onSelectFolder = {},
+                        onLongPressFolder = {},
+                        onCreateFolder = {},
+                        onOpenFolderManagement = {},
+                        onOpenSettings = { navigateOnce("settings") },
+                        onRetry = { hubOpen = false; viewModel.refresh() },
+                        onOpenTailscale = openTailscale,
+                    )
                 }
             }
             return@Scaffold
@@ -338,6 +362,10 @@ fun MainScreen(
                     onCreateFolder = { showCreateFolderDialog = true },
                     onOpenFolderManagement = { navigateOnce("folders") },
                     onOpenSettings = { navigateOnce("settings") },
+                    onRetry = {},
+                    onOpenTailscale = openTailscale,
+                    errorMessage = null,
+                    showOpenTailscale = false,
                 )
             }
         }
@@ -412,6 +440,51 @@ private fun FolderHeader(
     val contentColor = if (needsDarkText(backgroundHex)) Color.Black else Color.White
     // Kapselartiger, schwebender Header statt flacher Farbfläche (spec-v1.md §4): abgerundeter
     // Unterrand + weicher Schatten statt der früheren Liste mit eigenen runden Oberkanten.
+    CapsuleContainer(backgroundColor = backgroundColor, onOpenHub = onOpenHub, onEditFolder = onEditFolder) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(top = 8.dp, bottom = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(text = currentFolder.name, style = MaterialTheme.typography.headlineMedium, color = contentColor)
+            if (folders.size > 1) {
+                Row(modifier = Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val fractionalPage = currentPage + pageOffset
+                    repeat(folders.size) { index ->
+                        val activeAmount = (1f - (fractionalPage - index).let { if (it < 0f) -it else it }).coerceIn(0f, 1f)
+                        val dotColor = lerp(contentColor.copy(alpha = 0.4f), contentColor, activeAmount)
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .background(dotColor, CircleShape)
+                        )
+                    }
+                }
+            }
+            // Dezenter Hinweis, dass sich die Kapsel oeffnen laesst (spec-v1.md §4 "Kapsel").
+            Text(
+                text = "⌄",
+                style = MaterialTheme.typography.bodySmall,
+                color = contentColor.copy(alpha = 0.55f),
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Kapsel-Rahmen mit Gesten-Kontrakt (siehe [FolderHeader]) - gemeinsam für die Ordner-Kapsel und
+ * die neutrale Kapsel ohne Ordner. [onEditFolder] = null: Gedrückthalten tut dann nichts.
+ */
+@Composable
+private fun CapsuleContainer(
+    backgroundColor: Color,
+    onOpenHub: () -> Unit,
+    onEditFolder: (() -> Unit)?,
+    content: @Composable () -> Unit,
+) {
     val headerShape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
     val darkTheme = LocalKoeDarkTheme.current
     val haptics = LocalHapticFeedback.current
@@ -453,12 +526,22 @@ private fun FolderHeader(
                     }
                     when {
                         pullFired -> onOpenHub()
-                        longPressFired -> onEditFolder()
+                        longPressFired -> onEditFolder?.invoke()
                         !exceededSlop -> onOpenHub()
                     }
                 }
             },
     ) {
+        content()
+    }
+}
+
+/** Kapsel ohne Ordnerdaten (Erstladen, Fehler, offline): "Koe" in neutraler Theme-Farbe, damit
+ * der Hub - und darüber die Einstellungen mit dem Server-Status - immer erreichbar bleibt. */
+@Composable
+private fun NeutralCapsule(backgroundColor: Color, onOpenHub: () -> Unit) {
+    val contentColor = if (needsDarkText(colorToHex(backgroundColor))) Color.Black else Color.White
+    CapsuleContainer(backgroundColor = backgroundColor, onOpenHub = onOpenHub, onEditFolder = null) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -466,22 +549,7 @@ private fun FolderHeader(
                 .padding(top = 8.dp, bottom = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(text = currentFolder.name, style = MaterialTheme.typography.headlineMedium, color = contentColor)
-            if (folders.size > 1) {
-                Row(modifier = Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val fractionalPage = currentPage + pageOffset
-                    repeat(folders.size) { index ->
-                        val activeAmount = (1f - (fractionalPage - index).let { if (it < 0f) -it else it }).coerceIn(0f, 1f)
-                        val dotColor = lerp(contentColor.copy(alpha = 0.4f), contentColor, activeAmount)
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .background(dotColor, CircleShape)
-                        )
-                    }
-                }
-            }
-            // Dezenter Hinweis, dass sich die Kapsel oeffnen laesst (spec-v1.md §4 "Kapsel").
+            Text(text = "Koe", style = MaterialTheme.typography.headlineMedium, color = contentColor)
             Text(
                 text = "⌄",
                 style = MaterialTheme.typography.bodySmall,
@@ -509,6 +577,10 @@ private fun NavigationHub(
     onCreateFolder: () -> Unit,
     onOpenFolderManagement: () -> Unit,
     onOpenSettings: () -> Unit,
+    onRetry: () -> Unit,
+    onOpenTailscale: () -> Unit,
+    errorMessage: String?,
+    showOpenTailscale: Boolean,
 ) {
     val panelShape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
     val darkTheme = LocalKoeDarkTheme.current
@@ -546,31 +618,46 @@ private fun NavigationHub(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Ordner",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = onOpenFolderManagement) { Text("Bearbeiten ›") }
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                folders.forEach { folder ->
-                    FolderChip(
-                        folder = folder,
-                        selected = folder.id == currentFolderId,
-                        onClick = { onSelectFolder(folder) },
-                        onLongClick = { onLongPressFolder(folder) },
+            if (folders.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Ordner",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
                     )
+                    TextButton(onClick = onOpenFolderManagement) { Text("Bearbeiten ›") }
                 }
-                AddFolderChip(onClick = onCreateFolder)
-            }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    folders.forEach { folder ->
+                        FolderChip(
+                            folder = folder,
+                            selected = folder.id == currentFolderId,
+                            onClick = { onSelectFolder(folder) },
+                            onLongClick = { onLongPressFolder(folder) },
+                        )
+                    }
+                    AddFolderChip(onClick = onCreateFolder)
+                }
 
-            HorizontalDivider()
+                HorizontalDivider()
+            } else if (errorMessage != null) {
+                Text(
+                    text = errorMessage,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onRetry) { Text("Erneut versuchen") }
+                    if (showOpenTailscale) {
+                        OutlinedButton(onClick = onOpenTailscale) { Text("Tailscale öffnen") }
+                    }
+                }
+                HorizontalDivider()
+            }
 
             Row(
                 modifier = Modifier
@@ -587,14 +674,6 @@ private fun NavigationHub(
                 Spacer(Modifier.width(12.dp))
                 Text("Einstellungen", color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
                 Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-
-            if (BuildConfig.DEBUG) {
-                Text(
-                    text = "Debug-Build",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                )
             }
         }
     }
@@ -641,22 +720,6 @@ private fun AddFolderChip(onClick: () -> Unit) {
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(18.dp),
         )
-    }
-}
-
-/** Kopfzeile fuer den Fehler-/Lade-Zustand ohne Ordnerdaten: nur der Titel, ohne Ordnerfarbe
- * (die gibt es ja noch nicht) und ohne Hub-Zugang (die Kapsel existiert hier noch nicht - siehe
- * spec-v1.md §4 "Kapsel"). */
-@Composable
-private fun MinimalHeader() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(top = 8.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text = "Koe", style = MaterialTheme.typography.headlineMedium)
     }
 }
 

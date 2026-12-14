@@ -10,7 +10,17 @@ data class SettingsDto(
     @SerialName("urgent_days") val urgentDays: Int,
 )
 
+/** Teil-Update: nicht gesetzte Felder (null) werden nicht gesendet (`encodeDefaults` ist aus). */
 @Serializable
 data class SettingsUpdateRequest(
-    @SerialName("urgent_days") val urgentDays: Int,
+    val timezone: String? = null,
+    @SerialName("reset_hour") val resetHour: Int? = null,
+    @SerialName("urgent_days") val urgentDays: Int? = null,
+)
+
+/** `version` fehlt bei älteren Backends (vor v0.3.0). */
+@Serializable
+data class HealthDto(
+    val status: String = "",
+    val version: String? = null,
 )

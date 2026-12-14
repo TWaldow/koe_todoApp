@@ -84,11 +84,14 @@ class MainViewModel(
         }
     }
 
+    /** Beim App-Start: Dringend-Schwelle laden und die Server-Zeitzone mit der des Geräts
+     * abgleichen (spec-v1.md §1 "Settings"). Fehler bleiben still - die Einstellungsseite
+     * versucht es beim Öffnen erneut und meldet dort. */
     private fun loadUrgentDays() {
         viewModelScope.launch {
             try {
-                val days = settingsRepository.getUrgentDays()
-                _uiState.update { it.copy(urgentDays = days) }
+                val settings = settingsRepository.getSettingsSyncingTimezone(java.time.ZoneId.systemDefault().id)
+                _uiState.update { it.copy(urgentDays = settings.urgentDays) }
             } catch (_: Exception) {
                 // Standardwert in MainUiState.urgentDays bleibt stehen.
             }
@@ -152,18 +155,12 @@ class MainViewModel(
         _uiState.update { it.copy(actionError = null) }
     }
 
-    /** Aus den Einstellungen: Dringend-Schwelle speichern und Liste danach neu laden. */
-    fun setUrgentDays(days: Int) {
-        viewModelScope.launch {
-            try {
-                val saved = settingsRepository.setUrgentDays(days)
-                _uiState.update { it.copy(urgentDays = saved) }
-                loadUrgentTodos()
-                loadTodosForCurrentFolder()
-            } catch (e: Exception) {
-                _uiState.update { it.copy(actionError = describeError(TAG, e)) }
-            }
-        }
+    /** Aus den Einstellungen: Die Schwelle wurde dort auf dem Server gespeichert - hier nur
+     * übernehmen und die Listen neu laden. */
+    fun onUrgentDaysChanged(days: Int) {
+        _uiState.update { it.copy(urgentDays = days) }
+        loadUrgentTodos()
+        loadTodosForCurrentFolder()
     }
 
     private fun toggle(todo: Todo, isDone: Boolean, apiCall: suspend () -> Todo) {

@@ -5,6 +5,7 @@ import com.twaldow.koe.data.remote.dto.CorrectResponse
 import com.twaldow.koe.data.remote.dto.FolderCreateRequest
 import com.twaldow.koe.data.remote.dto.FolderDto
 import com.twaldow.koe.data.remote.dto.FolderUpdateRequest
+import com.twaldow.koe.data.remote.dto.HealthDto
 import com.twaldow.koe.data.remote.dto.SettingsDto
 import com.twaldow.koe.data.remote.dto.SettingsUpdateRequest
 import com.twaldow.koe.data.remote.dto.TodoCreateRequest
@@ -69,4 +70,7 @@ interface KoeApi {
 
     @PATCH("settings")
     suspend fun updateSettings(@Body body: SettingsUpdateRequest): SettingsDto
+
+    @GET("health")
+    suspend fun getHealth(): HealthDto
 }
