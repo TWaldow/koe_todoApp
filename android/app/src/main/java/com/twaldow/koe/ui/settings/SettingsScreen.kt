@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
@@ -91,6 +92,7 @@ import com.twaldow.koe.viewmodel.MainViewModel
 import com.twaldow.koe.viewmodel.ServerStatus
 import com.twaldow.koe.viewmodel.SettingsViewModel
 import com.twaldow.koe.widget.RecordWidgetReceiver
+import com.twaldow.koe.widget.ListWidgetReceiver
 import com.twaldow.koe.widget.UrgentWidgetReceiver
 import java.time.LocalDate
 import java.time.ZoneId
@@ -432,6 +434,12 @@ private fun WidgetSheet(onDismiss: () -> Unit, onPick: (Class<*>) -> Unit) {
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 leadingContent = { Icon(Icons.Filled.Warning, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                 headlineContent = { Text("Dringend", style = MaterialTheme.typography.titleMedium) },
+            )
+            ListItem(
+                modifier = Modifier.clickable { onPick(ListWidgetReceiver::class.java) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                leadingContent = { Icon(Icons.AutoMirrored.Filled.List, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                headlineContent = { Text("Liste", style = MaterialTheme.typography.titleMedium) },
             )
         }
     }

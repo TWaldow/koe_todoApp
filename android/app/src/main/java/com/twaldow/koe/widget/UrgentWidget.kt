@@ -73,43 +73,6 @@ class UrgentWidget : GlanceAppWidget() {
     }
 }
 
-/** Farben je Glas-Variante, unabhängig vom App-Hell/Dunkel; Warnfarbe aus dem Theme. */
-private class UrgentPalette(
-    val primary: Color,
-    val muted: Color,
-    val warning: Color,
-    /** Grundfarbe des Glases (Hex), für die Kontrastprüfung der Ordnerfarbe. */
-    val glassBaseHex: String,
-)
-
-private fun palette(style: WidgetGlassStyle, theme: KoeThemeDefinition): UrgentPalette = when (style) {
-    WidgetGlassStyle.WHITE -> UrgentPalette(
-        primary = Color(0xFF1B1F24),
-        muted = Color(0xFF6A7078),
-        warning = hex(theme.light.warningStrong),
-        glassBaseHex = "#FFFFFF",
-    )
-    WidgetGlassStyle.BLACK -> UrgentPalette(
-        primary = Color(0xFFF2F4F7),
-        muted = Color(0xFFA3AAB3),
-        warning = hex(theme.dark.warning),
-        glassBaseHex = "#000000",
-    )
-}
-
-private fun hex(value: String) = Color(android.graphics.Color.parseColor(value))
-
-/** Öffnet die App, wenn möglich im passenden Ordner (siehe MainActivity.EXTRA_FOLDER_ID). Die
- * data-Uri macht jeden Intent eindeutig (Extras zählen für PendingIntents nicht). */
-private fun openApp(context: Context, folderId: Int?): Action {
-    val intent = Intent(context, MainActivity::class.java)
-    if (folderId != null) {
-        intent.putExtra(MainActivity.EXTRA_FOLDER_ID, folderId)
-        intent.data = Uri.parse("koe://folder/$folderId")
-    }
-    return actionStartActivity(intent)
-}
-
 private fun deadlineText(days: Int): String = when {
     days < -1 -> "${-days} Tage überfällig"
     days == -1 -> "1 Tag überfällig"
@@ -126,7 +89,7 @@ private fun UrgentContent(
     data: UrgentData,
     folderFilter: Int?,
 ) {
-    val p = palette(style, theme)
+    val p = widgetPalette(style, theme)
     val size = LocalSize.current
     val base = GlanceModifier.fillMaxSize().background(ImageProvider(style.backgroundRes()))
 
@@ -140,18 +103,6 @@ private fun UrgentContent(
     }
 }
 
-/** Leerzustand und Fehler: ein ruhiger, zentrierter, gedämpfter Einzeiler; Tippen öffnet die App. */
-@Composable
-private fun CenteredLine(base: GlanceModifier, message: String, p: UrgentPalette, onClick: Action) {
-    Box(modifier = base.clickable(onClick).padding(16.dp), contentAlignment = Alignment.Center) {
-        Text(
-            text = message,
-            style = TextStyle(color = ColorProvider(p.muted), fontSize = 13.sp, textAlign = TextAlign.Center),
-            maxLines = 3,
-        )
-    }
-}
-
 /**
  * 4x1: das dringendste Todo. Lockere Verteilung statt einer Kante: Ordnername links oben, der
  * Todo-Text größer und eingerückt darunter, rechts Deadline (rechtsbündig) und dezent "+N".
@@ -161,7 +112,7 @@ private fun CompactContent(
     context: Context,
     base: GlanceModifier,
     data: UrgentData.Loaded,
-    p: UrgentPalette,
+    p: WidgetPalette,
     twoLines: Boolean,
 ) {
     val first = data.items.first()
@@ -196,7 +147,7 @@ private fun CompactContent(
  * Name einmal oben als Titel und die Zeilen zeigen Text links, Deadline rechts.
  */
 @Composable
-private fun ListContent(context: Context, base: GlanceModifier, data: UrgentData.Loaded, p: UrgentPalette) {
+private fun ListContent(context: Context, base: GlanceModifier, data: UrgentData.Loaded, p: WidgetPalette) {
     Column(modifier = base.padding(horizontal = 14.dp, vertical = 12.dp)) {
         data.folder?.let {
             FolderLabel(it, p, 13.sp)
@@ -239,43 +190,9 @@ private fun ListContent(context: Context, base: GlanceModifier, data: UrgentData
     }
 }
 
-/**
- * Ordnername: fett, kleiner als der Todo-Text, in Ordnerfarbe. Reicht der Kontrast der
- * Ordnerfarbe zum Glas nicht (z. B. gelb auf Weiß), sitzt der Name stattdessen auf einer
- * Fläche in Ordnerfarbe mit schwarzer/weißer Schrift (Helligkeitsberechnung, needsDarkText).
- */
-@Composable
-private fun FolderLabel(folder: Folder, p: UrgentPalette, fontSize: TextUnit) {
-    val folderHex = folder.colorHex
-    if (contrastRatio(folderHex, p.glassBaseHex) >= MIN_FOLDER_TEXT_CONTRAST) {
-        Text(
-            text = folder.name,
-            style = TextStyle(color = ColorProvider(hex(folderHex)), fontSize = fontSize, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-        )
-    } else {
-        Box(
-            modifier = GlanceModifier
-                .background(ColorProvider(hex(folderHex)))
-                .cornerRadius(6.dp)
-                .padding(horizontal = 6.dp, vertical = 1.dp),
-        ) {
-            Text(
-                text = folder.name,
-                style = TextStyle(
-                    color = ColorProvider(if (needsDarkText(folderHex)) Color.Black else Color.White),
-                    fontSize = fontSize,
-                    fontWeight = FontWeight.Bold,
-                ),
-                maxLines = 1,
-            )
-        }
-    }
-}
-
 /** Klein, rechtsbündig; überfällig in der Theme-Warnfarbe, sonst gedämpft. */
 @Composable
-private fun DeadlineLabel(days: Int, p: UrgentPalette) {
+private fun DeadlineLabel(days: Int, p: WidgetPalette) {
     Text(
         text = deadlineText(days),
         style = TextStyle(
@@ -287,4 +204,3 @@ private fun DeadlineLabel(days: Int, p: UrgentPalette) {
     )
 }
 
-private const val MIN_FOLDER_TEXT_CONTRAST = 3.0

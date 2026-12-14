@@ -58,7 +58,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        mainViewModel.onTodosChanged = { WidgetRefresh.urgent(applicationContext) }
+        mainViewModel.onTodosChanged = { WidgetRefresh.all(applicationContext) }
         handleWidgetIntent(intent)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) localNetLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
         // Zustand des App-Shortcuts "Aufnahme" mit der Einstellung abgleichen (spec-v1.md §4).

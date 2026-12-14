@@ -65,8 +65,29 @@ object WidgetSettings {
         prefs(context).edit().putInt(urgentFolderKey(appWidgetId), folderId ?: -1).apply()
     }
 
+    private fun listFolderKey(appWidgetId: Int) = "list_folder_$appWidgetId"
+    private fun listPageKey(appWidgetId: Int) = "list_page_$appWidgetId"
+
+    /** Zuletzt gezeigter Ordner des Listen-Widgets dieser Instanz; `null` = noch keiner gewählt
+     * (dann der System-Ordner). */
+    fun listFolderId(context: Context, appWidgetId: Int): Int? =
+        prefs(context).getInt(listFolderKey(appWidgetId), -1).takeIf { it >= 0 }
+
+    fun setListFolderId(context: Context, appWidgetId: Int, folderId: Int) {
+        prefs(context).edit().putInt(listFolderKey(appWidgetId), folderId).apply()
+    }
+
+    /** Aktive Seite des Listen-Widgets: 0 = Einmalig, 1 = Wiederkehrend. */
+    fun listPage(context: Context, appWidgetId: Int): Int =
+        prefs(context).getInt(listPageKey(appWidgetId), 0).coerceIn(0, 1)
+
+    fun setListPage(context: Context, appWidgetId: Int, page: Int) {
+        prefs(context).edit().putInt(listPageKey(appWidgetId), page.coerceIn(0, 1)).apply()
+    }
+
     fun clearInstance(context: Context, appWidgetId: Int) {
-        prefs(context).edit().remove(instanceKey(appWidgetId)).remove(urgentFolderKey(appWidgetId)).apply()
+        prefs(context).edit().remove(instanceKey(appWidgetId)).remove(urgentFolderKey(appWidgetId))
+            .remove(listFolderKey(appWidgetId)).remove(listPageKey(appWidgetId)).apply()
     }
 
     /** Test-Toggle: Window-Blur hinter [com.twaldow.koe.ui.voice.RecordActivity] (nur ab

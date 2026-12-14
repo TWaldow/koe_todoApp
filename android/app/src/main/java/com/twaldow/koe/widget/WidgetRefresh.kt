@@ -8,15 +8,19 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * Stößt die Aktualisierung der Widgets an, die Todo-Daten zeigen. Wird nach jeder
- * Todo-Änderung aufgerufen (Abhaken, Bearbeiten/Löschen, Sprach-Todos in App und
- * RecordActivity); unabhängig vom Lebenszyklus der aufrufenden Screens/ViewModels.
+ * Stößt die Aktualisierung aller Widgets an, die Todo-Daten zeigen (Dringend- und
+ * Listen-Widget). Wird nach jeder Todo-/Ordneränderung aufgerufen (Abhaken, Bearbeiten/Löschen,
+ * Sprach-Todos in App und RecordActivity, Abhaken im Widget); unabhängig vom Lebenszyklus der
+ * aufrufenden Screens/ViewModels.
  */
 object WidgetRefresh {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    fun urgent(context: Context) {
+    fun all(context: Context) {
         val appContext = context.applicationContext
-        scope.launch { runCatching { UrgentWidget().updateAll(appContext) } }
+        scope.launch {
+            runCatching { UrgentWidget().updateAll(appContext) }
+            runCatching { ListWidget().updateAll(appContext) }
+        }
     }
 }

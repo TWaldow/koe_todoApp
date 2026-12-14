@@ -108,7 +108,7 @@ class UrgentWidgetConfigActivity : ComponentActivity() {
 }
 
 @Composable
-private fun FolderOption(label: String, colorHex: String?, selected: Boolean, onSelect: () -> Unit) {
+internal fun FolderOption(label: String, colorHex: String?, selected: Boolean, onSelect: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
