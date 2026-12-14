@@ -1,5 +1,7 @@
 package com.twaldow.koe.ui.theme
 
+import com.twaldow.koe.R
+
 /**
  * Erstes Theme (siehe docs/refs/colors/, docs/refs/inspo/mockup-inspo-2.jpg). Dark-Hintergrund
  * #021024 wie vorgegeben statt neutralem Grau - Nutzerentscheidung. `accent` ist bewusst keine
@@ -41,6 +43,8 @@ val ArcticMountainsTheme = KoeThemeDefinition(
         error = "#F2B8B5",
         onError = "#601410",
     ),
+    imageRes = R.drawable.theme_arctic_mountains,
+    nativeLabel = "北極の山々",
 )
 
 /** Registrierte Themes - weitere Themes (z. B. "Arctic Hills") kommen hier als neuer Eintrag dazu. */

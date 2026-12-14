@@ -35,4 +35,8 @@ data class KoeThemeDefinition(
     val families: List<ColorFamily>,
     val light: ThemeRoles,
     val dark: ThemeRoles,
+    /** Hintergrundbild + leicht sichtbarer Name in Landessprache für den Theme-Button in den
+     * Einstellungen (spec-v1.md §4 "Einstellungen"). Optional, falls ein Theme (noch) keins hat. */
+    val imageRes: Int? = null,
+    val nativeLabel: String? = null,
 )

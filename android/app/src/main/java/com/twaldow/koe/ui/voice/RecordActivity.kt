@@ -16,7 +16,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -58,15 +57,11 @@ import com.twaldow.koe.data.settings.ThemeSettings
 import com.twaldow.koe.data.settings.WidgetGlassStyle
 import com.twaldow.koe.data.settings.WidgetSettings
 import com.twaldow.koe.domain.model.VoiceResult
-import com.twaldow.koe.ui.theme.ColorFamily
+import com.twaldow.koe.ui.common.floatingShadow
 import com.twaldow.koe.ui.theme.KoeTheme
+import com.twaldow.koe.ui.theme.LocalKoeDarkTheme
 import com.twaldow.koe.viewmodel.VoiceRecordingViewModel
 import kotlinx.coroutines.delay
-
-/** Ordnerfarbe von "Allgemein" (spec-v1.md §1 Folder, Standardfarbe) - der Aufnahme-Screen
- * legt immer dort an, siehe Klassenkommentar unten. */
-// "Allgemein" bekommt beim Anlegen steel/3 (siehe backend/app/color_palette.py DEFAULT_COLOR_*).
-private val DEFAULT_FOLDER_COLOR = ColorFamily.STEEL.hex(3)
 
 /**
  * Transparenter Aufnahme-Screen für Widget und App-Shortcut (spec-v1.md Abschnitt 4
@@ -91,8 +86,9 @@ class RecordActivity : ComponentActivity() {
         }
 
         val initialDarkTheme = ThemeSettings.isDarkThemeBlocking(this)
+        val initialTheme = ThemeSettings.selectedThemeBlocking(this)
         setContent {
-            KoeTheme(darkTheme = initialDarkTheme) {
+            KoeTheme(theme = initialTheme, darkTheme = initialDarkTheme) {
                 RecordScreen(onClose = { finish() })
             }
         }
@@ -227,18 +223,20 @@ private fun RecordScreen(
 @Composable
 private fun GlassCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     // Dieselbe Glas-Variante wie die Widgets (spec-v1.md §4 "Aufnahme-Screen"), unabhängig
-    // vom App-Theme - siehe WidgetSettings.glassStyle. Einfarbig, kein Verlauf; dieselben
-    // Alpha-Werte wie widget_glass_white.xml / widget_glass_black.xml.
+    // vom App-Theme - siehe WidgetSettings.glassStyle. Einfarbig, kein Verlauf, kein Rand
+    // (Stroke) mehr - schwebt stattdessen mit weichem Schatten wie der Rest der App (siehe
+    // spec-v1.md §4 "Schwebender Look"). Dieselben Alpha-Werte wie widget_glass_white.xml /
+    // widget_glass_black.xml.
     val context = LocalContext.current
     val isBlackGlass = remember { WidgetSettings.glassStyle(context) == WidgetGlassStyle.BLACK }
     val glassColor = if (isBlackGlass) Color.Black.copy(alpha = 0.80f) else Color.White.copy(alpha = 0.90f)
-    val borderColor = if (isBlackGlass) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.12f)
+    val cardShape = RoundedCornerShape(28.dp)
     Box(
         modifier = modifier
             .widthIn(max = 320.dp)
-            .clip(RoundedCornerShape(28.dp))
+            .floatingShadow(shape = cardShape, elevation = 10.dp, darkTheme = LocalKoeDarkTheme.current)
+            .clip(cardShape)
             .background(glassColor)
-            .border(1.dp, borderColor, RoundedCornerShape(28.dp))
             .padding(20.dp),
     ) {
         content()
@@ -269,7 +267,7 @@ private fun RecordingBody(
                 Button(
                     onClick = onSend,
                     modifier = Modifier.weight(1f).padding(start = 12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = parseColorForGlass()),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 ) { Text("Senden") }
             }
         }
@@ -368,9 +366,7 @@ private fun LevelMeter(rmsLevel: Float) {
                 .fillMaxWidth(animated)
                 .height(10.dp)
                 .clip(RoundedCornerShape(5.dp))
-                .background(parseColorForGlass()),
+                .background(MaterialTheme.colorScheme.primary),
         )
     }
 }
-
-private fun parseColorForGlass(): Color = Color(android.graphics.Color.parseColor(DEFAULT_FOLDER_COLOR))
