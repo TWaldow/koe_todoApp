@@ -303,6 +303,14 @@ fun MainScreen(
         }
 
         val pagerState = rememberPagerState(initialPage = 0) { folders.size }
+        // Widget-Tipp: im gewünschten Ordner öffnen (siehe MainActivity.EXTRA_FOLDER_ID).
+        val pendingFolderId by viewModel.pendingFolderId.collectAsState()
+        LaunchedEffect(pendingFolderId, folders) {
+            val target = pendingFolderId ?: return@LaunchedEffect
+            val index = folders.indexOfFirst { it.id == target }
+            if (index >= 0) pagerState.scrollToPage(index)
+            viewModel.consumePendingFolder()
+        }
         LaunchedEffect(pagerState.currentPage) {
             viewModel.selectFolder(pagerState.currentPage)
         }

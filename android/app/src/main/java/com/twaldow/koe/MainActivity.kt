@@ -1,6 +1,9 @@
 package com.twaldow.koe
 
+import android.content.Intent
 import android.os.Bundle
+import androidx.activity.viewModels
+import com.twaldow.koe.widget.WidgetRefresh
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -32,10 +35,31 @@ import androidx.core.content.ContextCompat
 import androidx.activity.result.contract.ActivityResultContracts
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        /** Ordner, in dem die App geöffnet werden soll (gesetzt von den Widgets). */
+        const val EXTRA_FOLDER_ID = "folder_id"
+    }
+
+    // Dieselbe Instanz wie viewModel() im Compose-Inhalt (gleicher Store, gleicher Schlüssel).
+    private val mainViewModel: MainViewModel by viewModels()
+
     private val localNetLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleWidgetIntent(intent)
+    }
+
+    private fun handleWidgetIntent(intent: Intent?) {
+        val folderId = intent?.getIntExtra(EXTRA_FOLDER_ID, -1) ?: -1
+        if (folderId >= 0) mainViewModel.requestFolder(folderId)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        mainViewModel.onTodosChanged = { WidgetRefresh.urgent(applicationContext) }
+        handleWidgetIntent(intent)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) localNetLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
         // Zustand des App-Shortcuts "Aufnahme" mit der Einstellung abgleichen (spec-v1.md §4).
         RecordShortcut.sync(this, ShortcutSettings.isRecordShortcutEnabled(this))

@@ -42,7 +42,7 @@ interface KoeApi {
     suspend fun getRoutineTodos(@Query("view") view: String = "routine"): List<TodoDto>
 
     @GET("todos/urgent")
-    suspend fun getUrgentTodos(@Query("folder_id") folderId: Int): List<TodoDto>
+    suspend fun getUrgentTodos(@Query("folder_id") folderId: Int? = null): List<TodoDto>
 
     @POST("todos")
     suspend fun createTodo(@Body body: TodoCreateRequest): TodoDto

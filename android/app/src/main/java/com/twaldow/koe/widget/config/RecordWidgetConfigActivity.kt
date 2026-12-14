@@ -83,83 +83,9 @@ class RecordWidgetConfigActivity : ComponentActivity() {
                         }
                     },
                 ) {
-                    Text("Widget-Design", style = MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
-                        GlassPreviewCard("Weißes Glas", WidgetGlassStyle.WHITE, style == WidgetGlassStyle.WHITE) {
-                            style = WidgetGlassStyle.WHITE
-                        }
-                        GlassPreviewCard("Schwarzes Glas", WidgetGlassStyle.BLACK, style == WidgetGlassStyle.BLACK) {
-                            style = WidgetGlassStyle.BLACK
-                        }
-                    }
+                    GlassStylePicker(style) { style = it }
                 }
             }
         }
     }
 }
-
-/**
- * Vorschaukarte: zeigt das echte Widget (dieselben Drawables wie [com.twaldow.koe.widget.WidgetGlassBox],
- * gleiche Icon-Farbe aus dem aktiven Theme) auf einem getönten Hintergrund, damit das Glas
- * sichtbar ist. Auswahl wird durch Farbfläche + Titel markiert (kein Rand, siehe spec).
- */
-@Composable
-private fun RowScope.GlassPreviewCard(
-    label: String,
-    style: WidgetGlassStyle,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val shape = RoundedCornerShape(24.dp)
-    val context = LocalContext.current
-    val iconTint = remember(style) { style.iconTint(ThemeSettings.selectedThemeBlocking(context)).toArgb() }
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .clip(shape)
-            .background(
-                if (selected) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surfaceVariant,
-            )
-            .clickable(onClick = onClick)
-            .padding(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(112.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            AndroidView(
-                modifier = Modifier.size(72.dp),
-                factory = { ctx -> glassPreviewView(ctx, style, iconTint) },
-            )
-        }
-        Text(
-            label,
-            style = MaterialTheme.typography.titleSmall,
-            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-private fun glassPreviewView(context: Context, style: WidgetGlassStyle, iconTint: Int): FrameLayout =
-    FrameLayout(context).apply {
-        setBackgroundResource(style.backgroundRes())
-        addView(
-            ImageView(context).apply {
-                setImageResource(R.drawable.ic_mic)
-                setColorFilter(iconTint)
-            },
-            FrameLayout.LayoutParams(
-                (context.resources.displayMetrics.density * 32).toInt(),
-                (context.resources.displayMetrics.density * 32).toInt(),
-                android.view.Gravity.CENTER,
-            ),
-        )
-    }

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vorschau in der Widget-Auswahl: dieselbe Glas-Fläche wie das echte Widget (Standard-Design
+     "Weißes Glas") mit angedeuteten Zeilen: Ordnername (Akzent), Todo-Text (groß, eingerückt),
+     Deadline (rechts). Statisch, kann Design/Ordner der Instanz nicht live zeigen. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/widget_glass_white" />
+    <item android:left="18dp" android:top="14dp" android:right="150dp" android:bottom="40dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#5483B3" />
+            <corners android:radius="3dp" />
+        </shape>
+    </item>
+    <item android:left="30dp" android:top="32dp" android:right="60dp" android:bottom="20dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#CC1B1F24" />
+            <corners android:radius="4dp" />
+        </shape>
+    </item>
+    <item android:left="170dp" android:top="14dp" android:right="18dp" android:bottom="40dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#996A7078" />
+            <corners android:radius="3dp" />
+        </shape>
+    </item>
+</layer-list>

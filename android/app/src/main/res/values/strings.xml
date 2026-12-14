@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">Koe</string>
     <string name="record_widget_description">Startet die Sprachaufnahme direkt vom Homescreen.</string>
+    <string name="urgent_widget_description">Zeigt deine dringenden Todos auf dem Homescreen.</string>
 </resources>

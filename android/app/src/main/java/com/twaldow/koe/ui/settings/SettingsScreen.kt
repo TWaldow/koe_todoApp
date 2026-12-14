@@ -91,6 +91,7 @@ import com.twaldow.koe.viewmodel.MainViewModel
 import com.twaldow.koe.viewmodel.ServerStatus
 import com.twaldow.koe.viewmodel.SettingsViewModel
 import com.twaldow.koe.widget.RecordWidgetReceiver
+import com.twaldow.koe.widget.UrgentWidgetReceiver
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -340,11 +341,11 @@ fun SettingsScreen(
     if (showWidgetSheet) {
         WidgetSheet(
             onDismiss = { showWidgetSheet = false },
-            onPickRecord = {
+            onPick = { receiver ->
                 showWidgetSheet = false
                 val manager = AppWidgetManager.getInstance(context)
                 val requested = manager.isRequestPinAppWidgetSupported &&
-                    manager.requestPinAppWidget(ComponentName(context, RecordWidgetReceiver::class.java), null, null)
+                    manager.requestPinAppWidget(ComponentName(context, receiver), null, null)
                 if (!requested) {
                     scope.launch {
                         snackbarHostState.showSnackbar(
@@ -412,7 +413,7 @@ private fun ResetHourDialog(currentHour: Int, onDismiss: () -> Unit, onPick: (In
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WidgetSheet(onDismiss: () -> Unit, onPickRecord: () -> Unit) {
+private fun WidgetSheet(onDismiss: () -> Unit, onPick: (Class<*>) -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
             Text(
@@ -421,10 +422,16 @@ private fun WidgetSheet(onDismiss: () -> Unit, onPickRecord: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
             ListItem(
-                modifier = Modifier.clickable(onClick = onPickRecord),
+                modifier = Modifier.clickable { onPick(RecordWidgetReceiver::class.java) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 leadingContent = { Icon(MIC_ICON, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                 headlineContent = { Text("Aufnahme", style = MaterialTheme.typography.titleMedium) },
+            )
+            ListItem(
+                modifier = Modifier.clickable { onPick(UrgentWidgetReceiver::class.java) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                leadingContent = { Icon(Icons.Filled.Warning, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                headlineContent = { Text("Dringend", style = MaterialTheme.typography.titleMedium) },
             )
         }
     }

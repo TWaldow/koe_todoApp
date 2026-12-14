@@ -59,6 +59,18 @@ class MainViewModel(
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
+    /** Wird nach jeder Todo-Änderung gerufen (Abhaken, Neuladen nach Bearbeiten/Löschen/Sprach-Todos),
+     * damit Widgets nachziehen - gesetzt von MainActivity (siehe widget/WidgetRefresh.kt). */
+    var onTodosChanged: (() -> Unit)? = null
+
+    /** Ordner, zu dem ein Widget-Tipp die App öffnen soll; MainScreen springt dorthin und leert ihn. */
+    private val _pendingFolderId = MutableStateFlow<Int?>(null)
+    val pendingFolderId: StateFlow<Int?> = _pendingFolderId.asStateFlow()
+
+    fun requestFolder(folderId: Int) { _pendingFolderId.value = folderId }
+
+    fun consumePendingFolder() { _pendingFolderId.value = null }
+
     /** Zwischenspeicher für den Sprung zum Bearbeiten-Formular - kein echter State (siehe EditTodoScreen). */
     var pendingEditTodo: Todo? = null
 
@@ -128,6 +140,7 @@ class MainViewModel(
                 _uiState.update { it.copy(error = describeError(TAG, e)) }
             } finally {
                 _uiState.update { it.copy(isRefreshing = false) }
+                onTodosChanged?.invoke()
             }
         }
     }
@@ -168,6 +181,7 @@ class MainViewModel(
         viewModelScope.launch {
             try {
                 val fresh = apiCall()
+                onTodosChanged?.invoke()
                 _uiState.update { relocate(it, fresh) }
             } catch (e: Exception) {
                 // Zurück auf den unveraenderten Stand von `todo` - nur dieses Todo wird

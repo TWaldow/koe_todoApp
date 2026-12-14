@@ -1,5 +1,6 @@
 package com.twaldow.koe.viewmodel
 
+import com.twaldow.koe.widget.WidgetRefresh
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -119,6 +120,7 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
                     _state.value = VoiceUiState.Error(text, "Rückfrage: ${result.question}")
                 } else {
                     _state.value = VoiceUiState.Result(result)
+                    WidgetRefresh.urgent(getApplication())
                 }
             } catch (e: Exception) {
                 _state.value = VoiceUiState.Error(text, describeError(TAG, e))

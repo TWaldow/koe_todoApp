@@ -55,8 +55,18 @@ object WidgetSettings {
         prefs(context).edit().putString(instanceKey(appWidgetId), style.name.lowercase()).apply()
     }
 
+    private fun urgentFolderKey(appWidgetId: Int) = "urgent_folder_$appWidgetId"
+
+    /** Ordner-Filter des Dringend-Widgets dieser Instanz; `null` = "Alle Ordner" (Standard). */
+    fun urgentFolderId(context: Context, appWidgetId: Int): Int? =
+        prefs(context).getInt(urgentFolderKey(appWidgetId), -1).takeIf { it >= 0 }
+
+    fun setUrgentFolderId(context: Context, appWidgetId: Int, folderId: Int?) {
+        prefs(context).edit().putInt(urgentFolderKey(appWidgetId), folderId ?: -1).apply()
+    }
+
     fun clearInstance(context: Context, appWidgetId: Int) {
-        prefs(context).edit().remove(instanceKey(appWidgetId)).apply()
+        prefs(context).edit().remove(instanceKey(appWidgetId)).remove(urgentFolderKey(appWidgetId)).apply()
     }
 
     /** Test-Toggle: Window-Blur hinter [com.twaldow.koe.ui.voice.RecordActivity] (nur ab
