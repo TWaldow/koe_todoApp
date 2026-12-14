@@ -4,6 +4,17 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.3.2
+
+### Behoben
+- **Listen-Widget:** Ordnerwechsel (‹ ›) und Seitenwechsel (Chevron) reagieren jetzt bei jedem Tippen. Ordner, Seite und Daten kommen aus dem Glance-State und werden in der Komposition geladen (bisher blieb das Widget bei laufender Session auf dem alten Stand). Schnelles Mehrfachtippen schaltet Schritt für Schritt weiter.
+
+### Neu
+- **Dringend-Widget:** Abhaken per Kreis direkt im Widget; im 4x1 rückt das nächste dringende Todo nach.
+
+### Geändert
+- **Dringend-Widget:** Drei-Zeilen-Layout (Ordner, Todo-Text in voller Breite, Deadline und "+N" rechtsbündig darunter).
+
 ## v0.3.1
 
 ### Neu

@@ -22,6 +22,9 @@ import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.ui.theme.KoeTheme
 import com.twaldow.koe.util.describeError
 import com.twaldow.koe.widget.ListWidget
+import com.twaldow.koe.widget.ListWidgetKeys
+import com.twaldow.koe.widget.reload
+import androidx.glance.appwidget.state.updateAppWidgetState
 import com.twaldow.koe.widget.loadFoldersByPosition
 import com.twaldow.koe.widget.resolveFolder
 import kotlinx.coroutines.CancellationException
@@ -76,7 +79,11 @@ class ListWidgetConfigActivity : ComponentActivity() {
                         scope.launch {
                             // Genau dieses Widget aktualisieren, nicht alle.
                             val glanceId = GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId)
-                            ListWidget().update(context, glanceId)
+                            val chosen = folderId
+                            updateAppWidgetState(context, glanceId) { prefs ->
+                                if (chosen != null) prefs[ListWidgetKeys.FOLDER] = chosen
+                            }
+                            ListWidget().reload(context, glanceId)
                             finishConfiguration(appWidgetId)
                         }
                     },

@@ -19,6 +19,11 @@ import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.getAppWidgetState
+import androidx.glance.currentState
+import androidx.glance.state.PreferencesGlanceStateDefinition
+import androidx.compose.runtime.remember
+import androidx.datastore.preferences.core.Preferences
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -55,16 +60,36 @@ class ListWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
-        val style = WidgetSettings.glassStyle(context, appWidgetId)
-        val theme = ThemeSettings.selectedTheme(context)
-        val data = loadListData(WidgetSettings.listFolderId(context, appWidgetId))
-        // Fiel der gemerkte Ordner weg (gelöscht), wird der Ersatz ab jetzt gemerkt.
-        if (data is ListData.Loaded) WidgetSettings.setListFolderId(context, appWidgetId, data.folder.id)
-        val page = WidgetSettings.listPage(context, appWidgetId)
-        val error = ListWidgetTransient.errors.remove(appWidgetId)
-        val pending = ListWidgetTransient.pendingDone.toSet()
+        // Nur der Startwert: Im Session-Modell läuft provideGlance einmal pro Session, spätere
+        // update()-Aufrufe zeichnen nur die Komposition neu. Alles Veränderliche (Ordner, Seite,
+        // Daten, Design) wird deshalb in der Komposition aus dem Glance-State gelesen/geladen.
+        val state = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)
+        val startFolder = state[ListWidgetKeys.FOLDER] ?: WidgetSettings.listFolderId(context, appWidgetId)
+        val startKey = startFolder to (state[WidgetKeys.REFRESH] ?: 0L)
+        val startData = loadListData(startFolder).also(::noteLoaded)
         provideContent {
-            ListContent(context, style, theme, data, page, error, pending)
+            val prefs = currentState<Preferences>()
+            val folderId = prefs[ListWidgetKeys.FOLDER] ?: WidgetSettings.listFolderId(context, appWidgetId)
+            val page = prefs[ListWidgetKeys.PAGE] ?: 0
+            val refresh = prefs[WidgetKeys.REFRESH] ?: 0L
+            val error = prefs[WidgetKeys.ERROR]
+            val style = remember(refresh) { WidgetSettings.glassStyle(context, appWidgetId) }
+            val theme = remember(refresh) { ThemeSettings.selectedThemeBlocking(context) }
+            val loaded = loadedState(startKey, startData, folderId to refresh) {
+                loadListData(folderId).also(::noteLoaded)
+            }
+            // Nur Daten zeigen, die zu genau diesem Ordner gehören (kein Zwischenstand vom alten).
+            val data = loaded.value.takeIf { loaded.key.first == folderId }
+            // Gelesen bei jeder Komposition (TICK ändert sich bei jedem Abhaken).
+            val pending = ListWidgetTransient.pendingDone.keys.toSet()
+            ListContent(context, style, theme, data, folderId, page, error, pending)
+        }
+    }
+
+    private fun noteLoaded(data: ListData) {
+        if (data is ListData.Loaded) {
+            ListWidgetTransient.folders = data.folders
+            ListWidgetTransient.prune(data.open.let { it.oneTime + it.daily + it.weekly + it.monthly }.map { it.id }.toSet())
         }
     }
 }
@@ -105,7 +130,8 @@ private fun ListContent(
     context: Context,
     style: WidgetGlassStyle,
     theme: KoeThemeDefinition,
-    data: ListData,
+    data: ListData?,
+    folderId: Int?,
     page: Int,
     error: String?,
     pending: Set<Int>,
@@ -113,27 +139,34 @@ private fun ListContent(
     val p = widgetPalette(style, theme)
     val base = GlanceModifier.fillMaxSize().background(ImageProvider(style.backgroundRes()))
 
-    if (data !is ListData.Loaded) {
-        CenteredLine(base, (data as ListData.Failed).message, p, openApp(context, null))
+    if (data is ListData.Failed) {
+        CenteredLine(base, data.message, p, openApp(context, null))
         return
     }
-    val rows = rowsFor(data, page, pending)
-    val folder = data.folder
+    val loadedData = data as? ListData.Loaded
+    // Lädt der neue Ordner noch, zeigt die Kopfzeile schon ihn (aus dem Cache), der Rumpf "Lädt…".
+    val folders = loadedData?.folders ?: ListWidgetTransient.folders
+    val folder = loadedData?.folder ?: resolveFolder(folders, folderId)
+    if (folder == null) {
+        CenteredLine(base, "Lädt…", p, openApp(context, null))
+        return
+    }
+    val rows = loadedData?.let { rowsFor(it, page, pending) }
 
     Column(modifier = base.padding(horizontal = 10.dp, vertical = 8.dp)) {
         // Kopfzeile: ‹ Ordnername ›
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (data.folders.size > 1) NavArrow(R.drawable.ic_chevron_left, -1, p) else Spacer(GlanceModifier.size(36.dp))
+            if (folders.size > 1) NavArrow(R.drawable.ic_chevron_left, -1, p) else Spacer(GlanceModifier.size(36.dp))
             Box(modifier = GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) {
                 FolderLabel(folder, p, 15.sp)
             }
-            if (data.folders.size > 1) NavArrow(R.drawable.ic_chevron_right, 1, p) else Spacer(GlanceModifier.size(36.dp))
+            if (folders.size > 1) NavArrow(R.drawable.ic_chevron_right, 1, p) else Spacer(GlanceModifier.size(36.dp))
         }
 
-        if (rows.isEmpty()) {
+        if (rows == null || rows.isEmpty()) {
             Box(modifier = GlanceModifier.defaultWeight().fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(
-                    text = "Nichts offen",
+                    text = if (rows == null) "Lädt…" else "Nichts offen",
                     style = TextStyle(color = ColorProvider(p.muted), fontSize = 13.sp, textAlign = TextAlign.Center),
                 )
             }

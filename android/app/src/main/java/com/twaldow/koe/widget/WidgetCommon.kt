@@ -4,6 +4,24 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.Dp
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.glance.ColorFilter
+import androidx.glance.GlanceId
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.state.updateAppWidgetState
+import androidx.glance.layout.size
+import com.twaldow.koe.R
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -116,3 +134,72 @@ internal fun FolderLabel(folder: Folder, p: WidgetPalette, fontSize: TextUnit) {
 }
 
 internal const val MIN_FOLDER_TEXT_CONTRAST = 3.0
+
+/** Glance-State-Schlüssel, die alle Daten-Widgets teilen. */
+internal object WidgetKeys {
+    /** Ändert sich bei jedem Neuladen (Daten): Teil des Schlüssels der Lade-Effekte. */
+    val REFRESH = longPreferencesKey("refresh")
+
+    /** Ändert sich bei jeder Zustandsänderung, die nur neu zeichnen soll (kein Neuladen). */
+    val TICK = longPreferencesKey("tick")
+
+    /** Ruhiger Fehler-Einzeiler dieser Instanz; wird beim nächsten Neuladen gelöscht. */
+    val ERROR = stringPreferencesKey("error")
+}
+
+/**
+ * Zustandsänderung + Neuzeichnen einer Instanz. Im Glance-Session-Modell lädt `update()` allein
+ * nicht neu und zeichnet bei unverändertem State auch nicht zuverlässig - deshalb läuft jede
+ * Änderung über den (atomaren) Glance-State, den die Komposition liest.
+ */
+internal suspend fun GlanceAppWidget.touch(context: Context, glanceId: GlanceId, block: (MutablePreferences) -> Unit = {}) {
+    updateAppWidgetState(context, glanceId) {
+        it[WidgetKeys.TICK] = System.nanoTime()
+        block(it)
+    }
+    update(context, glanceId)
+}
+
+/** Wie [touch], lässt die Instanz aber zusätzlich ihre Daten neu laden (und löscht den Fehler). */
+internal suspend fun GlanceAppWidget.reload(context: Context, glanceId: GlanceId) {
+    touch(context, glanceId) {
+        it[WidgetKeys.REFRESH] = System.nanoTime()
+        it.remove(WidgetKeys.ERROR)
+    }
+}
+
+/** [reload] für alle Instanzen dieses Widget-Typs. */
+internal suspend fun GlanceAppWidget.reloadAll(context: Context) {
+    GlanceAppWidgetManager(context).getGlanceIds(this::class.java).forEach { reload(context, it) }
+}
+
+/** Ergebnis eines Ladevorgangs samt Schlüssel (Ordner, Refresh), für den er gilt. */
+internal class LoadedFor<K, T>(val key: K, val value: T)
+
+/**
+ * Lädt Daten in der Komposition: neu bei jedem Wechsel von [key] (eine laufende Ladung wird
+ * abgebrochen, schnelles Mehrfachtippen kann also keinen veralteten Stand setzen). Der vor
+ * `provideContent` geladene Startwert verhindert ein "Lädt…"-Flackern beim Sessionstart.
+ */
+@Composable
+internal fun <K, T> loadedState(initialKey: K, initial: T, key: K, load: suspend () -> T): LoadedFor<K, T> {
+    var current by remember { mutableStateOf(LoadedFor(initialKey, initial)) }
+    LaunchedEffect(key) {
+        if (key == current.key) return@LaunchedEffect
+        current = LoadedFor(key, load())
+    }
+    return current
+}
+
+/** Abhak-Kreis (wie im Listen-Widget) mit großer Tippfläche; [action] führt das Abhaken aus. */
+@Composable
+internal fun CheckCircle(action: Action, p: WidgetPalette, box: Dp = 40.dp) {
+    Box(modifier = GlanceModifier.size(box).clickable(action), contentAlignment = Alignment.Center) {
+        Image(
+            provider = ImageProvider(R.drawable.ic_check_circle_outline),
+            contentDescription = "Abhaken",
+            modifier = GlanceModifier.size(24.dp),
+            colorFilter = ColorFilter.tint(ColorProvider(p.muted)),
+        )
+    }
+}
