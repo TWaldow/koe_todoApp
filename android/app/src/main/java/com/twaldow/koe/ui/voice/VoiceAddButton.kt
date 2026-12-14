@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.twaldow.koe.ui.common.floatingShadow
+import com.twaldow.koe.ui.theme.LocalKoeDarkTheme
 import com.twaldow.koe.util.needsDarkText
 import com.twaldow.koe.viewmodel.VoiceRecordingViewModel
 import kotlin.math.roundToInt
@@ -228,12 +230,14 @@ private fun VoiceButtonCluster(
         }
 
         // Hauptkreis: Hinzufügen-Button, der beim Hochschieben nach oben folgt und am Lock-Punkt
-        // zum "Senden"-Kreis wird (Icon crossfaded Add -> Check).
+        // zum "Senden"-Kreis wird (Icon crossfaded Add -> Check). Schwebt mit weichem Schatten
+        // statt flach auf der Fläche zu liegen (spec-v1.md §4 "Schwebender Look").
         Box(
             modifier = Modifier
                 .size(56.dp)
                 .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
                 .offset { IntOffset(0, dragOffsetY.value.roundToInt()) }
+                .floatingShadow(shape = CircleShape, elevation = 8.dp, darkTheme = LocalKoeDarkTheme.current)
                 .background(if (isFilled) folderColor else MaterialTheme.colorScheme.primaryContainer, CircleShape)
                 .then(
                     if (isPinned) {

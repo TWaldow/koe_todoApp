@@ -4,7 +4,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
+
+/** Ob gerade Dark Mode aktiv ist (siehe [KoeTheme]) - für Stellen, die mehr als nur
+ * `MaterialTheme.colorScheme`-Rollen brauchen, z. B. [com.twaldow.koe.ui.common.floatingShadow]. */
+val LocalKoeDarkTheme = compositionLocalOf { false }
 
 private fun ThemeRoles.toColorScheme(dark: Boolean) = if (dark) {
     darkColorScheme(
@@ -51,9 +57,11 @@ fun KoeTheme(
     content: @Composable () -> Unit
 ) {
     val roles = if (darkTheme) theme.dark else theme.light
-    MaterialTheme(
-        colorScheme = roles.toColorScheme(darkTheme),
-        typography = Typography,
-        content = content
-    )
+    CompositionLocalProvider(LocalKoeDarkTheme provides darkTheme) {
+        MaterialTheme(
+            colorScheme = roles.toColorScheme(darkTheme),
+            typography = Typography,
+            content = content
+        )
+    }
 }
