@@ -23,9 +23,12 @@ private fun WidgetGlassStyle.backgroundRes(): Int = when (this) {
     WidgetGlassStyle.BLACK -> R.drawable.widget_glass_black
 }
 
+/** Icon-Farbe aus der Ordnerfarben-Palette (ui/common/ColorPalette.kt): "Hellblau"/Türkis
+ * (#00ACC1) auf Weißem Glas, "Königsblau" (#4169E1, Standardfarbe von "Allgemein") auf
+ * Schwarzem Glas. */
 private fun WidgetGlassStyle.iconTint(): Color = when (this) {
-    WidgetGlassStyle.WHITE -> Color(0xFF2B2B2B)
-    WidgetGlassStyle.BLACK -> Color.White
+    WidgetGlassStyle.WHITE -> Color(0xFF00ACC1)
+    WidgetGlassStyle.BLACK -> Color(0xFF4169E1)
 }
 
 /**

@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Wie ic_mic.xml, nur dunkel getönt - für die statische Widget-Vorschau auf "Weißes Glas"
-     (layer-list-Items können ColorFilter.tint() der echten Glance-Komposition nicht
-     nachbilden, siehe widget_record_preview.xml). -->
+<!-- Wie ic_mic.xml, nur in "Hellblau"/Türkis getönt (#00ACC1, siehe ui/common/ColorPalette.kt)
+     - für die statische Widget-Vorschau auf "Weißes Glas" (layer-list-Items können
+     ColorFilter.tint() der echten Glance-Komposition nicht nachbilden, siehe
+     widget_record_preview.xml). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24"
-    android:tint="#FF2B2B2B">
+    android:tint="#FF00ACC1">
     <path
         android:pathData="M12,2a3,3 0,0,0 -3,3v7a3,3 0,0,0 6,0V5a3,3 0,0,0 -3,-3Z"
         android:fillColor="#00000000"
