@@ -75,14 +75,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.twaldow.koe.BuildConfig
 import com.twaldow.koe.data.settings.LabSettings
 import com.twaldow.koe.data.settings.ShortcutSettings
 import com.twaldow.koe.data.settings.VoiceSettings
-import com.twaldow.koe.data.settings.WidgetGlassStyle
 import com.twaldow.koe.data.settings.WidgetSettings
 import com.twaldow.koe.ui.common.SystemBarIcons
 import com.twaldow.koe.ui.theme.KoeThemeDefinition
@@ -92,7 +90,6 @@ import com.twaldow.koe.util.needsDarkText
 import com.twaldow.koe.viewmodel.MainViewModel
 import com.twaldow.koe.viewmodel.ServerStatus
 import com.twaldow.koe.viewmodel.SettingsViewModel
-import com.twaldow.koe.widget.RecordWidget
 import com.twaldow.koe.widget.RecordWidgetReceiver
 import java.time.LocalDate
 import java.time.ZoneId
@@ -128,7 +125,6 @@ fun SettingsScreen(
 
     var editBeforeSaving by remember { mutableStateOf(VoiceSettings.isEditAfterRecordingEnabled(context)) }
     var recordShortcutEnabled by remember { mutableStateOf(ShortcutSettings.isRecordShortcutEnabled(context)) }
-    var widgetGlassStyle by remember { mutableStateOf(WidgetSettings.glassStyle(context)) }
     var backgroundBlurEnabled by remember { mutableStateOf(WidgetSettings.isBackgroundBlurEnabled(context)) }
     var labUnlocked by remember { mutableStateOf(LabSettings.isUnlocked(context)) }
     var showHourPicker by remember { mutableStateOf(false) }
@@ -253,18 +249,6 @@ fun SettingsScreen(
                     icon = Icons.Filled.Add,
                     title = "Widget hinzufügen",
                     onClick = { showWidgetSheet = true },
-                )
-                SegmentedRow(
-                    icon = Icons.Filled.Create,
-                    title = "Widget-Design",
-                    options = listOf("Weißes Glas", "Schwarzes Glas"),
-                    selectedIndex = if (widgetGlassStyle == WidgetGlassStyle.BLACK) 1 else 0,
-                    onSelect = { index ->
-                        val style = if (index == 1) WidgetGlassStyle.BLACK else WidgetGlassStyle.WHITE
-                        widgetGlassStyle = style
-                        WidgetSettings.setGlassStyle(context, style)
-                        scope.launch { RecordWidget().updateAll(context) }
-                    },
                 )
             }
 

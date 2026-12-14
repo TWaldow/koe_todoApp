@@ -20,7 +20,7 @@ import com.twaldow.koe.ui.theme.KoeThemeDefinition
 
 /** Welcher Hintergrund (siehe widget_glass_white.xml / widget_glass_black.xml) zu einem
  * [WidgetGlassStyle] gehört. */
-private fun WidgetGlassStyle.backgroundRes(): Int = when (this) {
+fun WidgetGlassStyle.backgroundRes(): Int = when (this) {
     WidgetGlassStyle.WHITE -> R.drawable.widget_glass_white
     WidgetGlassStyle.BLACK -> R.drawable.widget_glass_black
 }
@@ -28,7 +28,7 @@ private fun WidgetGlassStyle.backgroundRes(): Int = when (this) {
 /** Icon-Farbe aus den Theme-Tokens (ui/theme/ColorFamily.kt) statt fest codiert: "ice" (hell)
  * auf Schwarzem Glas, "abyss" (dunkel) auf Weißem Glas - unabhängig vom App-Theme (hell/
  * dunkel), das bleibt eine eigene Einstellung (siehe [WidgetGlassStyle]). */
-private fun WidgetGlassStyle.iconTint(theme: KoeThemeDefinition): Color = when (this) {
+fun WidgetGlassStyle.iconTint(theme: KoeThemeDefinition): Color = when (this) {
     WidgetGlassStyle.WHITE -> Color(android.graphics.Color.parseColor(ColorFamily.ABYSS.hex(3)))
     WidgetGlassStyle.BLACK -> Color(android.graphics.Color.parseColor(ColorFamily.ICE.hex(3)))
 }

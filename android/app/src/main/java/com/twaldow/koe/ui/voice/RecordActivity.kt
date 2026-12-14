@@ -72,6 +72,11 @@ import kotlinx.coroutines.delay
  * - derselbe Ablauf wie beim Hinzufügen-Button in der App, keine Duplikation.
  */
 class RecordActivity : ComponentActivity() {
+    companion object {
+        /** Glas-Design der Widget-Instanz, die den Screen geöffnet hat (Name von WidgetGlassStyle). */
+        const val EXTRA_GLASS_STYLE = "glass_style"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -228,7 +233,14 @@ private fun GlassCard(modifier: Modifier = Modifier, content: @Composable () -> 
     // spec-v1.md §4 "Schwebender Look"). Dieselben Alpha-Werte wie widget_glass_white.xml /
     // widget_glass_black.xml.
     val context = LocalContext.current
-    val isBlackGlass = remember { WidgetSettings.glassStyle(context) == WidgetGlassStyle.BLACK }
+    val isBlackGlass = remember {
+        // Design der Widget-Instanz, über die der Screen geöffnet wurde (Intent-Extra); sonst
+        // (App-Shortcut) das Standard-Design.
+        val fromWidget = (context as? Activity)?.intent?.getStringExtra(RecordActivity.EXTRA_GLASS_STYLE)
+        val style = WidgetGlassStyle.entries.firstOrNull { it.name == fromWidget }
+            ?: WidgetSettings.defaultGlassStyle(context)
+        style == WidgetGlassStyle.BLACK
+    }
     val glassColor = if (isBlackGlass) Color.Black.copy(alpha = 0.80f) else Color.White.copy(alpha = 0.90f)
     val cardShape = RoundedCornerShape(28.dp)
     Box(

@@ -48,6 +48,17 @@
             android:taskAffinity=""
             android:launchMode="singleInstance" />
 
+        <!-- Optionale Widget-Konfiguration (spec-v1.md §4 "Widget-Konfiguration"): kein Dialog beim
+             Hinzufügen, nur über "Widget lange drücken → Einstellungen". -->
+        <activity
+            android:name=".widget.config.RecordWidgetConfigActivity"
+            android:exported="true"
+            android:label="Aufnahme-Widget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".widget.RecordWidgetReceiver"
             android:exported="true"

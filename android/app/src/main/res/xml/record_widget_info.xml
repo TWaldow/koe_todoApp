@@ -9,4 +9,6 @@
     android:widgetCategory="home_screen"
     android:initialLayout="@layout/widget_loading"
     android:previewImage="@drawable/widget_record_preview"
+    android:configure="com.twaldow.koe.widget.config.RecordWidgetConfigActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     android:description="@string/record_widget_description" />

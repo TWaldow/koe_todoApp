@@ -10,9 +10,9 @@ enum class WidgetGlassStyle {
 
 /**
  * Geräte-Einstellungen rund um das Glas-Design der Widgets (spec-v1.md Abschnitt 1
- * "Settings/Gerät", Abschnitt 4 "Widgets"). Unabhängig vom App-Theme. Synchrones
- * SharedPreferences reicht, da nur beim Rendern eines Widgets bzw. beim Start von
- * [com.twaldow.koe.ui.voice.RecordActivity] gelesen wird.
+ * "Settings/Gerät", Abschnitt 4 "Widgets"). Das Design gilt pro Widget-Instanz (appWidgetId),
+ * unabhängig vom App-Theme. Synchrones SharedPreferences reicht, da nur beim Rendern eines
+ * Widgets bzw. beim Start von [com.twaldow.koe.ui.voice.RecordActivity] gelesen wird.
  */
 object WidgetSettings {
     private const val PREFS_NAME = "widget_settings"
@@ -22,15 +22,41 @@ object WidgetSettings {
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun glassStyle(context: Context): WidgetGlassStyle =
-        if (prefs(context).getString(KEY_GLASS_STYLE, null) == "black") {
-            WidgetGlassStyle.BLACK
-        } else {
-            WidgetGlassStyle.WHITE
-        }
+    private fun instanceKey(appWidgetId: Int) = "glass_style_$appWidgetId"
 
-    fun setGlassStyle(context: Context, style: WidgetGlassStyle) {
-        prefs(context).edit().putString(KEY_GLASS_STYLE, style.name.lowercase()).apply()
+    private fun parse(value: String?): WidgetGlassStyle? = when (value) {
+        "black" -> WidgetGlassStyle.BLACK
+        "white" -> WidgetGlassStyle.WHITE
+        else -> null
+    }
+
+    /**
+     * Standard-Design für Widgets ohne eigenen Wert (und für den Aufnahme-Screen, wenn er nicht
+     * über ein Widget geöffnet wird, z. B. per App-Shortcut): der frühere globale Wert, sonst
+     * Weißes Glas. Wird in der UI nicht mehr eingestellt, nur noch gelesen.
+     */
+    fun defaultGlassStyle(context: Context): WidgetGlassStyle =
+        parse(prefs(context).getString(KEY_GLASS_STYLE, null)) ?: WidgetGlassStyle.WHITE
+
+    /**
+     * Design einer Widget-Instanz (spec-v1.md §4 "Widget-Konfiguration"). Hat die Instanz noch
+     * keinen eigenen Wert, übernimmt sie beim ersten Laden den bisherigen globalen Wert und
+     * speichert ihn ab dann pro Instanz (Migration).
+     */
+    fun glassStyle(context: Context, appWidgetId: Int): WidgetGlassStyle {
+        val stored = parse(prefs(context).getString(instanceKey(appWidgetId), null))
+        if (stored != null) return stored
+        val migrated = defaultGlassStyle(context)
+        setGlassStyle(context, appWidgetId, migrated)
+        return migrated
+    }
+
+    fun setGlassStyle(context: Context, appWidgetId: Int, style: WidgetGlassStyle) {
+        prefs(context).edit().putString(instanceKey(appWidgetId), style.name.lowercase()).apply()
+    }
+
+    fun clearInstance(context: Context, appWidgetId: Int) {
+        prefs(context).edit().remove(instanceKey(appWidgetId)).apply()
     }
 
     /** Test-Toggle: Window-Blur hinter [com.twaldow.koe.ui.voice.RecordActivity] (nur ab
