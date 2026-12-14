@@ -15,7 +15,8 @@ class TodoRepository(private val api: KoeApi = NetworkModule.api) {
     suspend fun getTodosForFolder(folderId: Int): List<Todo> =
         api.getTodosForFolder(folderId).map { it.toDomain() }
 
-    suspend fun getUrgentTodos(folderId: Int? = null): List<Todo> = api.getUrgentTodos(folderId).map { it.toDomain() }
+    suspend fun getUrgentTodos(folderId: Int? = null, withinDays: Int? = null): List<Todo> =
+        api.getUrgentTodos(folderId, withinDays).map { it.toDomain() }
 
     suspend fun createTodo(
         text: String,

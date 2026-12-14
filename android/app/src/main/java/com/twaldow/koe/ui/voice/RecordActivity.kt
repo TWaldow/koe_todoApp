@@ -76,6 +76,9 @@ class RecordActivity : ComponentActivity() {
     companion object {
         /** Glas-Design der Widget-Instanz, die den Screen geöffnet hat (Name von WidgetGlassStyle). */
         const val EXTRA_GLASS_STYLE = "glass_style"
+
+        /** Ordner, in den aufgenommen wird (gesetzt von der "Planen"-Benachrichtigung). */
+        const val EXTRA_FOLDER_ID = "folder_id"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -132,7 +135,9 @@ private fun RecordScreen(
     }
 
     LaunchedEffect(Unit) {
-        viewModel.setFolderId(null) // "Allgemein"
+        // Ohne Extra "Allgemein" (null); die Planen-Benachrichtigung übergibt den gewählten Ordner.
+        val requested = activity.intent.getIntExtra(RecordActivity.EXTRA_FOLDER_ID, -1)
+        viewModel.setFolderId(requested.takeIf { it >= 0 })
         if (permissionState == MicPermissionState.Granted) {
             if (viewModel.isAvailable) viewModel.startRecording() else viewModel.reportUnavailable()
         } else {

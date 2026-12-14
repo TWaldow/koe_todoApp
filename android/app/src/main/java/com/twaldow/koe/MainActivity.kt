@@ -3,6 +3,7 @@ package com.twaldow.koe
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
+import com.twaldow.koe.notifications.NotificationScheduler
 import com.twaldow.koe.widget.WidgetRefresh
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -63,6 +64,8 @@ class MainActivity : ComponentActivity() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) localNetLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
         // Zustand des App-Shortcuts "Aufnahme" mit der Einstellung abgleichen (spec-v1.md §4).
         RecordShortcut.sync(this, ShortcutSettings.isRecordShortcutEnabled(this))
+        // Benachrichtigungen nach den Einstellungen (neu) planen; idempotent.
+        NotificationScheduler.scheduleAll(this)
         // Synchron gelesen, bevor der erste Frame komponiert wird, damit das Theme nicht
         // kurz im falschen Theme/hell aufblitzt (siehe ThemeSettings).
         val initialDarkTheme = ThemeSettings.isDarkThemeBlocking(this)
