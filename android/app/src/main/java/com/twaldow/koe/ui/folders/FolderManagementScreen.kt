@@ -46,7 +46,6 @@ import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.ui.common.SystemBarIcons
 import com.twaldow.koe.ui.theme.ColorFamily
 import com.twaldow.koe.util.describeError
-import com.twaldow.koe.util.isUnsafeOnBackground
 import com.twaldow.koe.util.needsDarkText
 import com.twaldow.koe.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
@@ -179,7 +178,7 @@ fun FolderManagementScreen(
         FolderEditDialog(
             initialName = "",
             initialColorFamily = ColorFamily.STEEL.key,
-            initialColorShade = 3,
+            initialColorShade = 1,
             title = "Neuer Ordner",
             onDismiss = { showCreateDialog = false },
             onSave = { name, colorFamily, colorShade ->
@@ -244,9 +243,6 @@ private fun FolderEditDialog(
     var name by remember { mutableStateOf(initialName) }
     var colorFamily by remember { mutableStateOf(initialColorFamily) }
     var colorShade by remember { mutableStateOf(initialColorShade) }
-    // Kontrast-Check gegen den aktuellen Theme-Hintergrund (spec-v1.md §1 "Kontrast") - zu
-    // kontrastarme Kombinationen (z. B. abyss auf Dark) sind ausgegraut und nicht wählbar.
-    val backgroundHex = colorToHex(MaterialTheme.colorScheme.background)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -259,20 +255,12 @@ private fun FolderEditDialog(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             for (shade in 1..5) {
                                 val hex = family.hex(shade)
-                                val unsafe = isUnsafeOnBackground(hex, backgroundHex)
                                 val selected = colorFamily == family.key && colorShade == shade
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
-                                        .background(
-                                            parseColor(hex).copy(alpha = if (unsafe) 0.3f else 1f),
-                                            CircleShape,
-                                        )
-                                        .then(
-                                            if (!unsafe) {
-                                                Modifier.clickable { colorFamily = family.key; colorShade = shade }
-                                            } else Modifier
-                                        )
+                                        .background(parseColor(hex), CircleShape)
+                                        .clickable { colorFamily = family.key; colorShade = shade }
                                         .then(
                                             if (selected) {
                                                 Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)

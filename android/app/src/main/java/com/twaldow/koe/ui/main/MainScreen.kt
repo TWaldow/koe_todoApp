@@ -205,7 +205,7 @@ fun MainScreen(
             floatingActionButton = {
                 VoiceAddButton(
                     folderId = uiState.currentFolder?.id,
-                    folderColorHex = uiState.currentFolder?.colorHex ?: ColorFamily.STEEL.hex(3),
+                    folderColorHex = uiState.currentFolder?.colorHex ?: ColorFamily.STEEL.hex(1),
                     onManualAdd = { onAdd() },
                     onCreated = { viewModel.refresh() },
                 )

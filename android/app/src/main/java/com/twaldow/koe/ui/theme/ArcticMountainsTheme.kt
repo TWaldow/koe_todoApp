@@ -5,8 +5,10 @@ import com.twaldow.koe.R
 /**
  * Erstes Theme (siehe docs/refs/colors/, docs/refs/inspo/mockup-inspo-2.jpg). Dark-Hintergrund
  * #021024 wie vorgegeben statt neutralem Grau - Nutzerentscheidung. `accent` ist bewusst keine
- * der 5 Grundfarben 1:1, sondern die mittlere Abstufung von steel/mist, damit Buttons sich von
- * austauschbaren Ordnerfarben abheben.
+ * der 5 Grundfarben 1:1, sondern eine mittlere Abstufung von steel/mist, damit Buttons sich von
+ * austauschbaren Ordnerfarben abheben. Feste Hex-Werte statt `ColorFamily.X.hex(n)`: die Rollen
+ * hier sollen sich nicht mitverschieben, wenn sich die Ordner-Farbpalette (Abstufungen je
+ * Familie, siehe spec-v1.md §1) ändert.
  */
 val ArcticMountainsTheme = KoeThemeDefinition(
     name = "Arctic Mountains",
@@ -17,11 +19,11 @@ val ArcticMountainsTheme = KoeThemeDefinition(
         surface = "#FFFFFF",
         onSurface = "#0A1626",
         surfaceVariant = "#E8F0F8",
-        onSurfaceVariant = ColorFamily.SLATE.hex(3),
-        accent = ColorFamily.STEEL.hex(3),
+        onSurfaceVariant = "#3D5272",
+        accent = "#5483B3",
         onAccent = "#FFFFFF",
-        accentContainer = ColorFamily.STEEL.hex(5),
-        onAccentContainer = ColorFamily.ABYSS.hex(3),
+        accentContainer = "#DCE6F0",
+        onAccentContainer = "#052659",
         warning = "#F0A04B",
         warningStrong = "#B85C1E",
         error = "#B3261E",
@@ -29,15 +31,15 @@ val ArcticMountainsTheme = KoeThemeDefinition(
     ),
     dark = ThemeRoles(
         background = "#021024",
-        onBackground = ColorFamily.MIST.hex(5),
+        onBackground = "#E2EAF3",
         surface = "#0A1626",
-        onSurface = ColorFamily.MIST.hex(5),
+        onSurface = "#E2EAF3",
         surfaceVariant = "#15263D",
-        onSurfaceVariant = ColorFamily.MIST.hex(4),
-        accent = ColorFamily.MIST.hex(3),
+        onSurfaceVariant = "#B3C7E0",
+        accent = "#7DA0CA",
         onAccent = "#021024",
-        accentContainer = ColorFamily.STEEL.hex(1),
-        onAccentContainer = ColorFamily.ICE.hex(4),
+        accentContainer = "#101A24",
+        onAccentContainer = "#D6F0FF",
         warning = "#F0A04B",
         warningStrong = "#F0A04B",
         error = "#F2B8B5",

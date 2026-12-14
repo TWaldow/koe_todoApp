@@ -7,15 +7,15 @@ Migration bestehender Hex-Werte (siehe migrate_folder_colors.py).
 """
 
 FAMILIES: dict[str, list[str]] = {
-    "abyss": ["#010B1A", "#031837", "#052659", "#2073F2", "#B8D2FB"],
-    "slate": ["#0E121A", "#243043", "#3D5272", "#8299BC", "#D6DDE9"],
-    "steel": ["#101A24", "#2F4B69", "#5483B3", "#9CB7D3", "#DCE6F0"],
-    "mist": ["#121E2C", "#365A85", "#7DA0CA", "#B3C7E0", "#E2EAF3"],
-    "ice": ["#003250", "#009FFD", "#C1E8FF", "#D6F0FF", "#E9F7FF"],
+    "abyss": ["#052659", "#144795", "#2E6AC6", "#7095CE", "#B0C0DA"],
+    "slate": ["#3D5272", "#576F94", "#7D8FAB", "#A5AFBF", "#CACFD6"],
+    "steel": ["#5483B3", "#7999BB", "#9BB0C5", "#BAC6D2", "#D7DCE2"],
+    "mist": ["#7DA0CA", "#99B2CF", "#B3C3D6", "#CBD4DF", "#E1E5EA"],
+    "ice": ["#C1E8FF", "#9BDAFF", "#75CCFF", "#4FBEFF", "#29B0FF"],
 }
 
 DEFAULT_COLOR_FAMILY = "steel"
-DEFAULT_COLOR_SHADE = 3
+DEFAULT_COLOR_SHADE = 1
 
 
 def shade_hex(family: str, shade: int) -> str:

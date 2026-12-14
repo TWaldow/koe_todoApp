@@ -51,18 +51,6 @@ fun contrastRatio(hexColorA: String, hexColorB: String): Double {
     return (lighter + 0.05) / (darker + 0.05)
 }
 
-/**
- * WCAG-Mindestkontrast für grafische Flächen (Ordnerbalken, Header, Buttons - keine Fließschrift,
- * sonst wäre 4.5 nötig). Unter dieser Schwelle gilt eine Farbe auf einem Hintergrund als zu
- * schwer erkennbar, z. B. "abyss" (#052659) auf dem Dark-Hintergrund (#021024, Kontrast ~1.3) oder
- * "ice" (#C1E8FF) auf dem Light-Hintergrund (#F4F8FC, Kontrast ~1.2) - siehe spec-v1.md §1.
- */
-const val MIN_GRAPHIC_CONTRAST = 3.0
-
-/** Ob [hexColor] auf [backgroundHex] zu wenig Kontrast hat, um sicher erkennbar zu sein. */
-fun isUnsafeOnBackground(hexColor: String, backgroundHex: String): Boolean =
-    contrastRatio(hexColor, backgroundHex) < MIN_GRAPHIC_CONTRAST
-
 private fun rgbToHsl(r: Int, g: Int, b: Int): Triple<Double, Double, Double> {
     val rf = r / 255.0
     val gf = g / 255.0
