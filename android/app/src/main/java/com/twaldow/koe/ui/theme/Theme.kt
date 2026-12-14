@@ -4,43 +4,55 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80,
-    background = DarkBackground,
-    onBackground = DarkOnBackground,
-    surface = DarkBackground,
-    onSurface = DarkOnBackground,
-    surfaceVariant = DarkSurfaceVariant,
-    onSurfaceVariant = DarkOnSurfaceVariant,
-)
-
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40,
-    background = LightBackground,
-    onBackground = LightOnBackground,
-    surface = LightBackground,
-    onSurface = LightOnBackground,
-    surfaceVariant = LightSurfaceVariant,
-    onSurfaceVariant = LightOnSurfaceVariant,
-)
+private fun ThemeRoles.toColorScheme(dark: Boolean) = if (dark) {
+    darkColorScheme(
+        background = Color(android.graphics.Color.parseColor(background)),
+        onBackground = Color(android.graphics.Color.parseColor(onBackground)),
+        surface = Color(android.graphics.Color.parseColor(surface)),
+        onSurface = Color(android.graphics.Color.parseColor(onSurface)),
+        surfaceVariant = Color(android.graphics.Color.parseColor(surfaceVariant)),
+        onSurfaceVariant = Color(android.graphics.Color.parseColor(onSurfaceVariant)),
+        primary = Color(android.graphics.Color.parseColor(accent)),
+        onPrimary = Color(android.graphics.Color.parseColor(onAccent)),
+        primaryContainer = Color(android.graphics.Color.parseColor(accentContainer)),
+        onPrimaryContainer = Color(android.graphics.Color.parseColor(onAccentContainer)),
+        error = Color(android.graphics.Color.parseColor(error)),
+        onError = Color(android.graphics.Color.parseColor(onError)),
+    )
+} else {
+    lightColorScheme(
+        background = Color(android.graphics.Color.parseColor(background)),
+        onBackground = Color(android.graphics.Color.parseColor(onBackground)),
+        surface = Color(android.graphics.Color.parseColor(surface)),
+        onSurface = Color(android.graphics.Color.parseColor(onSurface)),
+        surfaceVariant = Color(android.graphics.Color.parseColor(surfaceVariant)),
+        onSurfaceVariant = Color(android.graphics.Color.parseColor(onSurfaceVariant)),
+        primary = Color(android.graphics.Color.parseColor(accent)),
+        onPrimary = Color(android.graphics.Color.parseColor(onAccent)),
+        primaryContainer = Color(android.graphics.Color.parseColor(accentContainer)),
+        onPrimaryContainer = Color(android.graphics.Color.parseColor(onAccentContainer)),
+        error = Color(android.graphics.Color.parseColor(error)),
+        onError = Color(android.graphics.Color.parseColor(onError)),
+    )
+}
 
 /**
- * Nur zwei feste Themes (hell/dunkel), kein "System"-Modus und keine Material-You-Dynamic-
- * Color in v1 - siehe Theme-Toggle in SettingsScreen und spec-v1.md §1. [darkTheme] kommt
- * von [com.twaldow.koe.data.settings.ThemeSettings], Standard ist hell.
+ * Baut das Material3 `ColorScheme` aus einem [KoeThemeDefinition] + Hell/Dunkel-Wahl. Nur
+ * [ArcticMountainsTheme] existiert bisher (siehe [KoeThemes]); die Theme-Wahl selbst (Settings,
+ * DataStore) kommt in Phase 5 dazu - [darkTheme] bleibt der bestehende Toggle aus
+ * [com.twaldow.koe.data.settings.ThemeSettings], Standard hell.
  */
 @Composable
 fun KoeTheme(
+    theme: KoeThemeDefinition = ArcticMountainsTheme,
     darkTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
+    val roles = if (darkTheme) theme.dark else theme.light
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
+        colorScheme = roles.toColorScheme(darkTheme),
         typography = Typography,
         content = content
     )
