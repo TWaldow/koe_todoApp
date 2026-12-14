@@ -15,20 +15,22 @@ import androidx.glance.layout.size
 import androidx.glance.unit.ColorProvider
 import com.twaldow.koe.R
 import com.twaldow.koe.data.settings.WidgetGlassStyle
+import com.twaldow.koe.ui.theme.KoeThemeDefinition
 
-/** Welcher Hintergrund (siehe widget_glass_white.xml / widget_glass_black.xml) und welche
- * Icon-Farbe zu einem [WidgetGlassStyle] gehören. */
+/** Welcher Hintergrund (siehe widget_glass_white.xml / widget_glass_black.xml) zu einem
+ * [WidgetGlassStyle] gehört. */
 private fun WidgetGlassStyle.backgroundRes(): Int = when (this) {
     WidgetGlassStyle.WHITE -> R.drawable.widget_glass_white
     WidgetGlassStyle.BLACK -> R.drawable.widget_glass_black
 }
 
-/** Icon-Farbe aus der Ordnerfarben-Palette (ui/common/ColorPalette.kt): "Hellblau"/Türkis
- * (#00ACC1) auf Weißem Glas, "Königsblau" (#4169E1, Standardfarbe von "Allgemein") auf
- * Schwarzem Glas. */
-private fun WidgetGlassStyle.iconTint(): Color = when (this) {
-    WidgetGlassStyle.WHITE -> Color(0xFF00ACC1)
-    WidgetGlassStyle.BLACK -> Color(0xFF4169E1)
+/** Icon-Farbe aus dem aktiven Farbthema (spec-v1.md §4 "Widgets") statt fest codiert: die
+ * Akzentfarbe aus den hellen Rollen auf Weißem Glas (liest sich gut auf heller Fläche), aus
+ * den dunklen Rollen auf Schwarzem Glas - unabhängig vom App-Theme (hell/dunkel), das bleibt
+ * eine eigene Einstellung (siehe [WidgetGlassStyle]). */
+private fun WidgetGlassStyle.iconTint(theme: KoeThemeDefinition): Color = when (this) {
+    WidgetGlassStyle.WHITE -> Color(android.graphics.Color.parseColor(theme.light.accent))
+    WidgetGlassStyle.BLACK -> Color(android.graphics.Color.parseColor(theme.dark.accent))
 }
 
 /**
@@ -41,6 +43,7 @@ private fun WidgetGlassStyle.iconTint(): Color = when (this) {
 @Composable
 fun WidgetGlassBox(
     style: WidgetGlassStyle,
+    theme: KoeThemeDefinition,
     iconRes: Int,
     iconContentDescription: String,
     modifier: GlanceModifier = GlanceModifier,
@@ -56,7 +59,7 @@ fun WidgetGlassBox(
             provider = ImageProvider(iconRes),
             contentDescription = iconContentDescription,
             modifier = GlanceModifier.size(iconSize),
-            colorFilter = ColorFilter.tint(ColorProvider(style.iconTint())),
+            colorFilter = ColorFilter.tint(ColorProvider(style.iconTint(theme))),
         )
     }
 }

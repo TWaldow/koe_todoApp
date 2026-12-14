@@ -4,9 +4,12 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.color_palette import DEFAULT_COLOR_FAMILY, DEFAULT_COLOR_SHADE, FAMILIES
 from app.enums import DueType, Recurrence
 
 HexColor = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
+ColorFamily = Annotated[str, Field(pattern="^(" + "|".join(FAMILIES) + ")$")]
+ColorShade = Annotated[int, Field(ge=1, le=5)]
 
 
 # ---------- Folder ----------
@@ -14,12 +17,14 @@ HexColor = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
 
 class FolderCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    color: HexColor = "#4169E1"
+    color_family: ColorFamily = DEFAULT_COLOR_FAMILY
+    color_shade: ColorShade = DEFAULT_COLOR_SHADE
 
 
 class FolderUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
-    color: HexColor | None = None
+    color_family: ColorFamily | None = None
+    color_shade: ColorShade | None = None
     position: int | None = None
 
 
@@ -28,7 +33,8 @@ class FolderRead(BaseModel):
 
     id: int
     name: str
-    color: str
+    color_family: str
+    color_shade: int
     is_system: bool
     position: int
     created_at: datetime

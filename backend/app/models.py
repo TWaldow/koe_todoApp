@@ -3,6 +3,7 @@ from datetime import date, datetime, time
 from sqlalchemy import CheckConstraint, DateTime, Enum as SAEnum, ForeignKey, String, Text, func, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.color_palette import DEFAULT_COLOR_FAMILY, DEFAULT_COLOR_SHADE, FAMILIES
 from app.database import Base
 from app.enums import DueType, Recurrence
 
@@ -12,7 +13,10 @@ class Folder(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), unique=True)
-    color: Mapped[str] = mapped_column(String(7), default="#4169E1")
+    # Palettenverweis statt Hex-Wert (siehe app/color_palette.py) - die App löst ihn je Theme
+    # in einen Hex-Wert auf.
+    color_family: Mapped[str] = mapped_column(String(16), default=DEFAULT_COLOR_FAMILY)
+    color_shade: Mapped[int] = mapped_column(default=DEFAULT_COLOR_SHADE)
     is_system: Mapped[bool] = mapped_column(default=False)
     position: Mapped[int] = mapped_column(default=0)
     created_at: Mapped[datetime] = mapped_column(
@@ -23,7 +27,11 @@ class Folder(Base):
 
     __table_args__ = (
         CheckConstraint("name <> ''", name="folder_name_not_empty"),
-        CheckConstraint("color ~ '^#[0-9A-Fa-f]{6}$'", name="folder_color_hex"),
+        CheckConstraint(
+            "color_family IN (" + ", ".join(f"'{f}'" for f in FAMILIES) + ")",
+            name="folder_color_family_valid",
+        ),
+        CheckConstraint("color_shade BETWEEN 1 AND 5", name="folder_color_shade_range"),
     )
 
 

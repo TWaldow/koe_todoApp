@@ -34,7 +34,12 @@ def create_folder(data: schemas.FolderCreate, db: Session = Depends(get_db)):
         position = 0
     else:
         position = max_position + 1
-    folder = Folder(name=data.name, color=data.color, position=position)
+    folder = Folder(
+        name=data.name,
+        color_family=data.color_family,
+        color_shade=data.color_shade,
+        position=position,
+    )
     db.add(folder)
     try:
         db.commit()

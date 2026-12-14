@@ -1,6 +1,7 @@
 package com.twaldow.koe.ui.folders
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,9 +43,10 @@ import androidx.navigation.NavHostController
 import com.twaldow.koe.data.repository.FolderRepository
 import com.twaldow.koe.data.repository.TodoRepository
 import com.twaldow.koe.domain.model.Folder
-import com.twaldow.koe.ui.common.FOLDER_COLOR_PALETTE
 import com.twaldow.koe.ui.common.SystemBarIcons
+import com.twaldow.koe.ui.theme.ColorFamily
 import com.twaldow.koe.util.describeError
+import com.twaldow.koe.util.isUnsafeOnBackground
 import com.twaldow.koe.util.needsDarkText
 import com.twaldow.koe.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
@@ -136,7 +138,7 @@ fun FolderManagementScreen(
                         Box(
                             modifier = Modifier
                                 .size(20.dp)
-                                .background(parseColor(folder.color), CircleShape)
+                                .background(parseColor(folder.colorHex), CircleShape)
                         )
                         Text(folder.name, modifier = Modifier.weight(1f))
                         if (!folder.isSystem) {
@@ -153,13 +155,16 @@ fun FolderManagementScreen(
     editingFolder?.let { folder ->
         FolderEditDialog(
             initialName = folder.name,
-            initialColor = folder.color,
+            initialColorFamily = folder.colorFamily,
+            initialColorShade = folder.colorShade,
             title = "Ordner bearbeiten",
             onDismiss = { editingFolder = null },
-            onSave = { name, color ->
+            onSave = { name, colorFamily, colorShade ->
                 scope.launch {
                     try {
-                        folderRepository.updateFolder(folder.id, name = name, color = color)
+                        folderRepository.updateFolder(
+                            folder.id, name = name, colorFamily = colorFamily, colorShade = colorShade
+                        )
                         editingFolder = null
                         refresh()
                     } catch (e: Exception) {
@@ -173,13 +178,14 @@ fun FolderManagementScreen(
     if (showCreateDialog) {
         FolderEditDialog(
             initialName = "",
-            initialColor = FOLDER_COLOR_PALETTE.first(),
+            initialColorFamily = ColorFamily.STEEL.key,
+            initialColorShade = 3,
             title = "Neuer Ordner",
             onDismiss = { showCreateDialog = false },
-            onSave = { name, color ->
+            onSave = { name, colorFamily, colorShade ->
                 scope.launch {
                     try {
-                        folderRepository.createFolder(name, color)
+                        folderRepository.createFolder(name, colorFamily, colorShade)
                         showCreateDialog = false
                         refresh()
                     } catch (e: Exception) {
@@ -229,13 +235,18 @@ fun FolderManagementScreen(
 @Composable
 private fun FolderEditDialog(
     initialName: String,
-    initialColor: String,
+    initialColorFamily: String,
+    initialColorShade: Int,
     title: String,
     onDismiss: () -> Unit,
-    onSave: (name: String, color: String) -> Unit,
+    onSave: (name: String, colorFamily: String, colorShade: Int) -> Unit,
 ) {
     var name by remember { mutableStateOf(initialName) }
-    var color by remember { mutableStateOf(initialColor) }
+    var colorFamily by remember { mutableStateOf(initialColorFamily) }
+    var colorShade by remember { mutableStateOf(initialColorShade) }
+    // Kontrast-Check gegen den aktuellen Theme-Hintergrund (spec-v1.md §1 "Kontrast") - zu
+    // kontrastarme Kombinationen (z. B. abyss auf Dark) sind ausgegraut und nicht wählbar.
+    val backgroundHex = colorToHex(MaterialTheme.colorScheme.background)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -243,25 +254,39 @@ private fun FolderEditDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") })
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FOLDER_COLOR_PALETTE.forEach { hex ->
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .background(parseColor(hex), CircleShape)
-                                .clickable { color = hex }
-                                .then(
-                                    if (color == hex) {
-                                        Modifier.background(Color.Black.copy(alpha = 0.15f), CircleShape)
-                                    } else Modifier
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ColorFamily.entries.forEach { family ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (shade in 1..5) {
+                                val hex = family.hex(shade)
+                                val unsafe = isUnsafeOnBackground(hex, backgroundHex)
+                                val selected = colorFamily == family.key && colorShade == shade
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .background(
+                                            parseColor(hex).copy(alpha = if (unsafe) 0.3f else 1f),
+                                            CircleShape,
+                                        )
+                                        .then(
+                                            if (!unsafe) {
+                                                Modifier.clickable { colorFamily = family.key; colorShade = shade }
+                                            } else Modifier
+                                        )
+                                        .then(
+                                            if (selected) {
+                                                Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                            } else Modifier
+                                        )
                                 )
-                        )
+                            }
+                        }
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { if (name.isNotBlank()) onSave(name, color) }) { Text("Speichern") }
+            TextButton(onClick = { if (name.isNotBlank()) onSave(name, colorFamily, colorShade) }) { Text("Speichern") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Abbrechen") }

@@ -75,9 +75,12 @@ import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.domain.model.Todo
 import com.twaldow.koe.ui.common.SystemBarIcons
 import com.twaldow.koe.ui.common.floatingPress
+import com.twaldow.koe.ui.common.floatingShadow
 import com.twaldow.koe.ui.voice.VoiceAddButton
 import com.twaldow.koe.util.ObserveNetworkAvailability
 import com.twaldow.koe.util.needsDarkText
+import com.twaldow.koe.ui.theme.ColorFamily
+import com.twaldow.koe.ui.theme.LocalKoeDarkTheme
 import com.twaldow.koe.util.overdueLabelColorHex
 import com.twaldow.koe.viewmodel.MainUiState
 import com.twaldow.koe.viewmodel.MainViewModel
@@ -202,7 +205,7 @@ fun MainScreen(
             floatingActionButton = {
                 VoiceAddButton(
                     folderId = uiState.currentFolder?.id,
-                    folderColorHex = uiState.currentFolder?.color ?: "#4169E1",
+                    folderColorHex = uiState.currentFolder?.colorHex ?: ColorFamily.STEEL.hex(3),
                     onManualAdd = { onAdd() },
                     onCreated = { viewModel.refresh() },
                 )
@@ -253,7 +256,7 @@ fun MainScreen(
             }
             // Icon-Kontrast der Statusleiste richtet sich nach der aktuellen (nicht der beim
             // Swipen geblendeten) Ordnerfarbe - aktualisiert sich damit beim Ordnerwechsel.
-            SystemBarIcons(useDarkIcons = needsDarkText(folders[pagerState.currentPage].color))
+            SystemBarIcons(useDarkIcons = needsDarkText(folders[pagerState.currentPage].colorHex))
 
             Column(modifier = Modifier.fillMaxSize().padding(padding)) {
                 FolderHeader(
@@ -263,9 +266,11 @@ fun MainScreen(
                     onHeaderClick = { navController.navigate("folders") { launchSingleTop = true } },
                 )
 
+                // Keine eigene Rundung/Fläche mehr hier - der schwebende Look kommt vom Header
+                // selbst (abgerundeter Unterrand + Schatten), die Liste liegt direkt auf dem
+                // Theme-Hintergrund (spec-v1.md §4 "Schwebender Look").
                 Surface(
                     modifier = Modifier.fillMaxWidth().weight(1f),
-                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
                     color = MaterialTheme.colorScheme.background,
                 ) {
                     HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
@@ -308,15 +313,25 @@ private fun FolderHeader(
     val blendFraction = pageOffset.coerceIn(-1f, 1f).let { if (it < 0f) -it else it }
 
     val currentFolder = folders[currentPage]
-    val backgroundColor = lerp(parseColor(currentFolder.color), parseColor(folders[neighborPage].color), blendFraction)
+    val backgroundColor = lerp(parseColor(currentFolder.colorHex), parseColor(folders[neighborPage].colorHex), blendFraction)
     val backgroundHex = colorToHex(backgroundColor)
     val contentColor = if (needsDarkText(backgroundHex)) Color.Black else Color.White
+    // Kapselartiger, schwebender Header statt flacher Farbfläche (spec-v1.md §4): abgerundeter
+    // Unterrand + weicher Schatten statt der früheren Liste mit eigenen runden Oberkanten.
+    val headerShape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+    val darkTheme = LocalKoeDarkTheme.current
 
     // Icon und Titel-Spalte sind Row-Geschwister statt übereinandergelegter Box-Kinder: vorher
     // lag eine fillMaxWidth().clickable-Spalte über dem Hamburger-Icon und fing dessen Taps ab
     // (Bug: Hamburger öffnete die Ordnerliste statt der Sidebar). Der Spacer rechts balanciert
     // die Icon-Breite, damit der Titel trotzdem zentriert wirkt.
-    Box(modifier = Modifier.fillMaxWidth().background(backgroundColor)) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .floatingShadow(shape = headerShape, elevation = 16.dp, darkTheme = darkTheme)
+            .clip(headerShape)
+            .background(backgroundColor)
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -448,7 +463,7 @@ private fun FolderTodoList(
                 items(uiState.urgentTodos, key = { it.id }) { todo ->
                     TodoRow(
                         todo = todo,
-                        folderColorHex = folder.color,
+                        folderColorHex = folder.colorHex,
                         isUrgentSection = true,
                         onToggle = onToggle,
                         onEdit = onEdit,
@@ -463,19 +478,19 @@ private fun FolderTodoList(
                 if (sections.daily.isNotEmpty()) {
                     item { SubSectionLabel("Täglich") }
                     items(sections.daily, key = { it.id }) { todo ->
-                        TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
+                        TodoRow(todo = todo, folderColorHex = folder.colorHex, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
                     }
                 }
                 if (sections.weekly.isNotEmpty()) {
                     item { SubSectionLabel("Wöchentlich") }
                     items(sections.weekly, key = { it.id }) { todo ->
-                        TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
+                        TodoRow(todo = todo, folderColorHex = folder.colorHex, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
                     }
                 }
                 if (sections.monthly.isNotEmpty()) {
                     item { SubSectionLabel("Monatlich") }
                     items(sections.monthly, key = { it.id }) { todo ->
-                        TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
+                        TodoRow(todo = todo, folderColorHex = folder.colorHex, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
                     }
                 }
             }
@@ -483,7 +498,7 @@ private fun FolderTodoList(
             if (sections.oneTime.isNotEmpty()) {
                 item { SectionLabel("Einmalig") }
                 items(sections.oneTime, key = { it.id }) { todo ->
-                    TodoRow(todo = todo, folderColorHex = folder.color, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
+                    TodoRow(todo = todo, folderColorHex = folder.colorHex, onToggle = onToggle, onEdit = onEdit, modifier = Modifier.animateItem())
                 }
             }
 
@@ -544,12 +559,14 @@ private fun TodoRow(
     } else {
         MaterialTheme.colorScheme.onSurface
     }
+    val rowShape = RoundedCornerShape(14.dp)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .background(rowBackgroundColor, RoundedCornerShape(14.dp))
+            .floatingShadow(shape = rowShape, elevation = 3.dp, darkTheme = LocalKoeDarkTheme.current)
+            .background(rowBackgroundColor, rowShape)
             .floatingPress(onTap = { onToggle(todo) }, onHeld = { onEdit(todo) })
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

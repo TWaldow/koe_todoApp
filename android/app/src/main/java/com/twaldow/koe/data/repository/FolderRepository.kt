@@ -11,15 +11,21 @@ class FolderRepository(private val api: KoeApi = NetworkModule.api) {
 
     suspend fun getFolders(): List<Folder> = api.getFolders().map { it.toDomain() }
 
-    suspend fun createFolder(name: String, color: String): Folder =
-        api.createFolder(FolderCreateRequest(name = name, color = color)).toDomain()
+    suspend fun createFolder(name: String, colorFamily: String, colorShade: Int): Folder =
+        api.createFolder(
+            FolderCreateRequest(name = name, colorFamily = colorFamily, colorShade = colorShade)
+        ).toDomain()
 
     suspend fun updateFolder(
         id: Int,
         name: String? = null,
-        color: String? = null,
+        colorFamily: String? = null,
+        colorShade: Int? = null,
         position: Int? = null,
-    ): Folder = api.updateFolder(id, FolderUpdateRequest(name = name, color = color, position = position)).toDomain()
+    ): Folder = api.updateFolder(
+        id,
+        FolderUpdateRequest(name = name, colorFamily = colorFamily, colorShade = colorShade, position = position)
+    ).toDomain()
 
     suspend fun deleteFolder(id: Int, todos: String = "move") = api.deleteFolder(id, todos)
 }

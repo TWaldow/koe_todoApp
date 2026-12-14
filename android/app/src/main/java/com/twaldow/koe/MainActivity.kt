@@ -40,14 +40,16 @@ class MainActivity : ComponentActivity() {
         // Zustand des App-Shortcuts "Aufnahme" mit der Einstellung abgleichen (spec-v1.md §4).
         RecordShortcut.sync(this, ShortcutSettings.isRecordShortcutEnabled(this))
         // Synchron gelesen, bevor der erste Frame komponiert wird, damit das Theme nicht
-        // kurz hell aufblitzt, wenn Dunkel eingestellt ist (siehe ThemeSettings).
+        // kurz im falschen Theme/hell aufblitzt (siehe ThemeSettings).
         val initialDarkTheme = ThemeSettings.isDarkThemeBlocking(this)
+        val initialTheme = ThemeSettings.selectedThemeBlocking(this)
         setContent {
             var isDarkTheme by remember { mutableStateOf(initialDarkTheme) }
+            var selectedTheme by remember { mutableStateOf(initialTheme) }
             val context = LocalContext.current
             val themeScope = rememberCoroutineScope()
 
-            KoeTheme(darkTheme = isDarkTheme) {
+            KoeTheme(theme = selectedTheme, darkTheme = isDarkTheme) {
                 // Eine MainViewModel-Instanz fuer die ganze Activity, damit    Edit-/Ordner-Screen
                 // denselben Zustand sehen und per refresh() aktualisieren koennen.
                 val mainViewModel: MainViewModel = viewModel()
@@ -71,6 +73,11 @@ class MainActivity : ComponentActivity() {
                             onDarkThemeChange = { enabled ->
                                 isDarkTheme = enabled
                                 themeScope.launch { ThemeSettings.setDarkTheme(context, enabled) }
+                            },
+                            selectedTheme = selectedTheme,
+                            onThemeChange = { theme ->
+                                selectedTheme = theme
+                                themeScope.launch { ThemeSettings.setSelectedTheme(context, theme) }
                             },
                         )
                     }

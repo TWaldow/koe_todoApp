@@ -23,7 +23,7 @@ Koe ist außerdem ein eigenständiges Lernprojekt, um native Android-Entwicklung
 - **Wichtige Todos** werden farbig hervorgehoben
 - **Dringend-Bereich** für wichtige Todos, deren Deadline bald fällig oder schon überschritten ist
 - **Home-Screen-Widgets:** Todo-Liste zum Abhaken und ein Aufnahme-Button
-- **Light und Dark Mode**
+- **Light und Dark Mode**, dazu ein wechselbares Farbthema (aktuell „Arctic Mountains“)
 
 ## Geplant
 
@@ -31,6 +31,11 @@ Koe ist außerdem ein eigenständiges Lernprojekt, um native Android-Entwicklung
 - Aufnahme über die Seitentaste des Handys (Eventuell nicht nötig durch Aufnahme Widget)
 - Unteraufgaben, Bearbeiten per Sprache (unklar ob notwendig), weitere Wiederholungsmuster (z. B. bestimmte Wochentage)
 - anlegen von Ordnern auch via Sprache sowie das zu ordnen der Todos in Ordner via Sprache
+
+## Bildquellen
+
+- Theme-Hintergrundbild „Arctic Mountains“ (`android/app/src/main/res/drawable-nodpi/
+  theme_arctic_mountains.webp`): Quelle Unsplash, Link nachtragen.
 
 ## Tech-Stack
 

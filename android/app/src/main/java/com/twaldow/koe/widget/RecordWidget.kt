@@ -10,6 +10,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import com.twaldow.koe.R
+import com.twaldow.koe.data.settings.ThemeSettings
 import com.twaldow.koe.data.settings.WidgetSettings
 import com.twaldow.koe.ui.voice.RecordActivity
 
@@ -25,9 +26,11 @@ private val RECORD_WIDGET_ICON_SIZE = 48.dp
 class RecordWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val style = WidgetSettings.glassStyle(context)
+        val theme = ThemeSettings.selectedTheme(context)
         provideContent {
             WidgetGlassBox(
                 style = style,
+                theme = theme,
                 iconRes = R.drawable.ic_mic,
                 iconContentDescription = "Aufnahme starten",
                 iconSize = RECORD_WIDGET_ICON_SIZE,
