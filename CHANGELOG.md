@@ -4,6 +4,15 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.3.5
+
+### Neu
+- **Hinzufügen-Button:** Sprechpausen beenden die Aufnahme nicht mehr und verwerfen den Text nicht (Text wird angehängt). Nach links wischen verwirft die Aufnahme (Mülleimer-Ziel, Haptik, Einsaugen). Senden/Abbrechen teilen sich „bubbly“ mit Überschwingen; die Live-Text-Blase wandert beim Hochschieben mit.
+
+### Behoben
+- **Aufnahme-Screen:** Bei „Schwarzes Glas“ sind Texte, Icons und Pegelanzeige jetzt hell statt dunkel.
+- **Ordnerwechsel:** kein kurzes Aufblitzen des Ladekreises mehr; bereits geladene Ordner erscheinen sofort, Ladeanzeige nur bei > 300 ms.
+
 ## v0.3.4
 
 ### Neu
