@@ -1,11 +1,26 @@
 package com.twaldow.koe.ui.main
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,28 +46,23 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -67,45 +77,81 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
+import com.twaldow.koe.BuildConfig
+import com.twaldow.koe.data.repository.FolderRepository
 import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.domain.model.Todo
 import com.twaldow.koe.ui.common.SystemBarIcons
 import com.twaldow.koe.ui.common.floatingPress
 import com.twaldow.koe.ui.common.floatingShadow
+import com.twaldow.koe.ui.folders.FolderEditDialog
 import com.twaldow.koe.ui.voice.VoiceAddButton
 import com.twaldow.koe.util.ObserveNetworkAvailability
+import com.twaldow.koe.util.describeError
 import com.twaldow.koe.util.needsDarkText
 import com.twaldow.koe.ui.theme.ColorFamily
 import com.twaldow.koe.ui.theme.LocalKoeDarkTheme
 import com.twaldow.koe.util.overdueLabelColorHex
 import com.twaldow.koe.viewmodel.MainUiState
 import com.twaldow.koe.viewmodel.MainViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private fun parseColor(hex: String): Color = Color(android.graphics.Color.parseColor(hex))
 
 private fun colorToHex(color: Color): String = "#%06X".format(color.toArgb() and 0xFFFFFF)
 
+private const val TAG = "MainScreen"
+
+/** Debounce gegen Mehrfach-Tippen auf Hub-Eintraege, die navigieren oder den Ordner wechseln
+ * (spec-v1.md §4 "Robustheit") - hatten wir schon einmal beim Hamburger-Icon (weisser Screen
+ * durch doppelte Navigation). */
+private const val NAV_DEBOUNCE_MS = 400L
+
 @Composable
 fun MainScreen(
     navController: NavHostController,
     viewModel: MainViewModel,
     modifier: Modifier = Modifier,
+    folderRepository: FolderRepository = FolderRepository(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val folders = uiState.folders
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     // Fuer den "Tailscale oeffnen"-Button im Fehlerzustand (siehe unten) - braucht den
     // <queries>-Eintrag in AndroidManifest.xml, sonst liefert PackageManager ab API 30 nichts.
     val tailscaleInstalled = remember {
         runCatching { context.packageManager.getPackageInfo("com.tailscale.ipn", 0) }.isSuccess
+    }
+
+    // Sidebar ist weg (spec-v1.md §4 "Kapsel"/"Hub") - die Kapsel ist jetzt der einzige
+    // Zugang zu allem ausser der Liste selbst.
+    var hubOpen by remember { mutableStateOf(false) }
+    var editingFolder by remember { mutableStateOf<Folder?>(null) }
+    var showCreateFolderDialog by remember { mutableStateOf(false) }
+    // Schuetzt gegen schnelles Doppel-Tippen auf Hub-Eintraege (Navigation/Ordnerwechsel) -
+    // siehe NAV_DEBOUNCE_MS.
+    var isNavBusy by remember { mutableStateOf(false) }
+
+    fun navigateOnce(route: String) {
+        if (isNavBusy) return
+        isNavBusy = true
+        hubOpen = false
+        navController.navigate(route) { launchSingleTop = true }
+        scope.launch {
+            delay(NAV_DEBOUNCE_MS)
+            isNavBusy = false
+        }
     }
 
     // Laedt nur dann automatisch neu, wenn die Liste im Fehlerzustand ist und die Verbindung
@@ -114,35 +160,6 @@ fun MainScreen(
     ObserveNetworkAvailability(
         onAvailable = { if (uiState.error != null) viewModel.refresh() },
     )
-    // Schuetzt gegen schnelles Doppel-Tippen: ohne diese Sperre starten zwei ueberlappende
-    // Coroutines auf demselben drawerState, bzw. navigate() wird zweimal aufgerufen, bevor
-    // der Screen-Wechsel greift (siehe Bugfix-Notiz in docs/CONTEXT.md).
-    var isDrawerBusy by remember { mutableStateOf(false) }
-
-    fun openDrawer() {
-        if (isDrawerBusy) return
-        isDrawerBusy = true
-        scope.launch {
-            try {
-                if (drawerState.isOpen) drawerState.close() else drawerState.open()
-            } finally {
-                isDrawerBusy = false
-            }
-        }
-    }
-
-    fun closeDrawerThen(action: () -> Unit) {
-        if (isDrawerBusy) return
-        isDrawerBusy = true
-        scope.launch {
-            try {
-                drawerState.close()
-            } finally {
-                isDrawerBusy = false
-            }
-            action()
-        }
-    }
 
     // Kein Undo-Snackbar mehr: Rueckgaengig geht durch erneutes Antippen der Checkbox
     // (spec-v1.md Abschnitt 4). Die Snackbar unten zeigt nur noch Fehler einer Aktion.
@@ -168,102 +185,115 @@ fun MainScreen(
         navController.navigate("edit_todo") { launchSingleTop = true }
     }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        gesturesEnabled = drawerState.isOpen,
-        drawerContent = {
-            ModalDrawerSheet {
-                NavigationDrawerItem(
-                    label = { Text("Einstellungen") },
-                    icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                    selected = false,
-                    onClick = {
-                        closeDrawerThen { navController.navigate("settings") { launchSingleTop = true } }
-                    },
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                )
-                NavigationDrawerItem(
-                    label = { Text("Ordner verwalten") },
-                    icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
-                    selected = false,
-                    onClick = {
-                        closeDrawerThen { navController.navigate("folders") { launchSingleTop = true } }
-                    },
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                )
+    fun saveFolderEdit(folder: Folder, name: String, colorFamily: String, colorShade: Int) {
+        scope.launch {
+            try {
+                folderRepository.updateFolder(folder.id, name = name, colorFamily = colorFamily, colorShade = colorShade)
+                editingFolder = null
+                viewModel.refresh()
+            } catch (e: Exception) {
+                snackbarHostState.showSnackbar(describeError(TAG, e))
             }
+        }
+    }
+
+    fun saveNewFolder(name: String, colorFamily: String, colorShade: Int) {
+        scope.launch {
+            try {
+                folderRepository.createFolder(name, colorFamily, colorShade)
+                showCreateFolderDialog = false
+                viewModel.refresh()
+            } catch (e: Exception) {
+                snackbarHostState.showSnackbar(describeError(TAG, e))
+            }
+        }
+    }
+
+    BackHandler(enabled = hubOpen) { hubOpen = false }
+
+    Scaffold(
+        modifier = modifier,
+        // Oben ohne Status-Bar-Inset: der Header soll selbst bis unter die Statusleiste
+        // reichen (statusBarsPadding() auf seinem Inhalt, siehe FolderHeader) statt dass
+        // Scaffold hier schon eine Lücke in Theme-Hintergrundfarbe freihält (Bug: weiße,
+        // unlesbare Statusleiste).
+        contentWindowInsets = WindowInsets.safeDrawing.exclude(WindowInsets.statusBars),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            VoiceAddButton(
+                folderId = uiState.currentFolder?.id,
+                folderColorHex = uiState.currentFolder?.colorHex ?: ColorFamily.STEEL.hex(1),
+                onManualAdd = { onAdd() },
+                onCreated = { viewModel.refresh() },
+            )
         },
-    ) {
-        Scaffold(
-            modifier = modifier,
-            // Oben ohne Status-Bar-Inset: der Header soll selbst bis unter die Statusleiste
-            // reichen (statusBarsPadding() auf seinem Inhalt, siehe FolderHeader) statt dass
-            // Scaffold hier schon eine Lücke in Theme-Hintergrundfarbe freihält (Bug: weiße,
-            // unlesbare Statusleiste).
-            contentWindowInsets = WindowInsets.safeDrawing.exclude(WindowInsets.statusBars),
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            floatingActionButton = {
-                VoiceAddButton(
-                    folderId = uiState.currentFolder?.id,
-                    folderColorHex = uiState.currentFolder?.colorHex ?: ColorFamily.STEEL.hex(1),
-                    onManualAdd = { onAdd() },
-                    onCreated = { viewModel.refresh() },
-                )
-            },
-        ) { padding ->
-            if (folders.isEmpty()) {
-                // Noch kein einziger Ordner geladen (meist der allererste Request nach dem
-                // App-Start) - ohne Ordnerdaten kann der farbige FolderHeader nicht gezeigt
-                // werden, der Zugriff auf die Sidebar (Hamburger-Icon) bleibt aber erhalten.
-                Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-                    MinimalHeader(onMenuClick = { openDrawer() })
-                    // PullToRefreshBox braucht scrollbaren Inhalt, um die Zieh-Geste ueberhaupt
-                    // zu bekommen - darum eine LazyColumn mit einem Filler-Item statt einer
-                    // schlichten Box (siehe ScrollableCenterItem).
-                    PullToRefreshBox(
-                        isRefreshing = uiState.isRefreshing,
-                        onRefresh = { viewModel.refresh() },
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        LazyColumn(modifier = Modifier.fillMaxSize()) {
-                            item {
-                                ScrollableCenterItem {
-                                    val error = uiState.error
-                                    if (error != null) {
-                                        LoadErrorState(
-                                            message = error,
-                                            showOpenTailscale = tailscaleInstalled,
-                                            onRetry = { viewModel.refresh() },
-                                            onOpenTailscale = {
-                                                context.packageManager.getLaunchIntentForPackage("com.tailscale.ipn")
-                                                    ?.let { context.startActivity(it) }
-                                            },
-                                        )
-                                    } else {
-                                        CircularProgressIndicator()
-                                    }
+    ) { padding ->
+        if (folders.isEmpty()) {
+            // Noch kein einziger Ordner geladen (meist der allererste Request nach dem
+            // App-Start) - ohne Ordnerdaten kann die Kapsel nicht gezeigt werden (keine
+            // Ordnerfarbe), also ist in diesem Zustand kein Hub erreichbar.
+            Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+                MinimalHeader()
+                // PullToRefreshBox braucht scrollbaren Inhalt, um die Zieh-Geste ueberhaupt
+                // zu bekommen - darum eine LazyColumn mit einem Filler-Item statt einer
+                // schlichten Box (siehe ScrollableCenterItem).
+                PullToRefreshBox(
+                    isRefreshing = uiState.isRefreshing,
+                    onRefresh = { viewModel.refresh() },
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        item {
+                            ScrollableCenterItem {
+                                val error = uiState.error
+                                if (error != null) {
+                                    LoadErrorState(
+                                        message = error,
+                                        showOpenTailscale = tailscaleInstalled,
+                                        onRetry = { viewModel.refresh() },
+                                        onOpenTailscale = {
+                                            context.packageManager.getLaunchIntentForPackage("com.tailscale.ipn")
+                                                ?.let { context.startActivity(it) }
+                                        },
+                                    )
+                                } else {
+                                    CircularProgressIndicator()
                                 }
                             }
                         }
                     }
                 }
-                return@Scaffold
             }
+            return@Scaffold
+        }
 
-            val pagerState = rememberPagerState(initialPage = 0) { folders.size }
-            LaunchedEffect(pagerState.currentPage) {
-                viewModel.selectFolder(pagerState.currentPage)
+        val pagerState = rememberPagerState(initialPage = 0) { folders.size }
+        LaunchedEffect(pagerState.currentPage) {
+            viewModel.selectFolder(pagerState.currentPage)
+        }
+        // Icon-Kontrast der Statusleiste richtet sich nach der aktuellen (nicht der beim
+        // Swipen geblendeten) Ordnerfarbe - aktualisiert sich damit beim Ordnerwechsel.
+        SystemBarIcons(useDarkIcons = needsDarkText(folders[pagerState.currentPage].colorHex))
+
+        fun selectFolderAndClose(folder: Folder) {
+            if (isNavBusy) return
+            isNavBusy = true
+            hubOpen = false
+            val index = folders.indexOfFirst { it.id == folder.id }
+            scope.launch {
+                if (index >= 0) pagerState.animateScrollToPage(index)
+                delay(NAV_DEBOUNCE_MS)
+                isNavBusy = false
             }
-            // Icon-Kontrast der Statusleiste richtet sich nach der aktuellen (nicht der beim
-            // Swipen geblendeten) Ordnerfarbe - aktualisiert sich damit beim Ordnerwechsel.
-            SystemBarIcons(useDarkIcons = needsDarkText(folders[pagerState.currentPage].colorHex))
+        }
 
-            Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            Column(modifier = Modifier.fillMaxSize()) {
                 FolderHeader(
                     folders = folders,
                     pagerState = pagerState,
-                    onMenuClick = { openDrawer() },
-                    onHeaderClick = { navController.navigate("folders") { launchSingleTop = true } },
+                    onOpenHub = { hubOpen = true },
+                    onEditFolder = { editingFolder = folders[pagerState.currentPage] },
                 )
 
                 // Keine eigene Rundung/Fläche mehr hier - der schwebende Look kommt vom Header
@@ -290,22 +320,86 @@ fun MainScreen(
                     }
                 }
             }
+
+            // Waechst optisch aus der Kapsel (spec-v1.md §4 "Hub"): Spring-Expand von oben,
+            // bei "Animationen entfernen" (siehe reduceMotion in NavigationHub.kt) nur ein Fade.
+            AnimatedVisibility(
+                visible = hubOpen,
+                enter = HUB_FADE_ENTER + HUB_EXPAND_ENTER,
+                exit = HUB_FADE_EXIT + HUB_SHRINK_EXIT,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                NavigationHub(
+                    folders = folders,
+                    currentFolderId = folders.getOrNull(pagerState.currentPage)?.id,
+                    onClose = { hubOpen = false },
+                    onSelectFolder = ::selectFolderAndClose,
+                    onLongPressFolder = { folder -> editingFolder = folder },
+                    onCreateFolder = { showCreateFolderDialog = true },
+                    onOpenFolderManagement = { navigateOnce("folders") },
+                    onOpenSettings = { navigateOnce("settings") },
+                )
+            }
         }
     }
+
+    editingFolder?.let { folder ->
+        FolderEditDialog(
+            initialName = folder.name,
+            initialColorFamily = folder.colorFamily,
+            initialColorShade = folder.colorShade,
+            title = "Ordner bearbeiten",
+            onDismiss = { editingFolder = null },
+            onSave = { name, colorFamily, colorShade -> saveFolderEdit(folder, name, colorFamily, colorShade) },
+        )
+    }
+
+    if (showCreateFolderDialog) {
+        FolderEditDialog(
+            initialName = "",
+            initialColorFamily = ColorFamily.STEEL.key,
+            initialColorShade = 1,
+            title = "Neuer Ordner",
+            onDismiss = { showCreateFolderDialog = false },
+            onSave = { name, colorFamily, colorShade -> saveNewFolder(name, colorFamily, colorShade) },
+        )
+    }
 }
+
+/** Hoehe, ab der ein vertikaler Zug auf der Kapsel als "nach unten ziehen, um den Hub zu
+ * oeffnen" zaehlt (spec-v1.md §4 "Kapsel", Gesten-Kontrakt). */
+private const val HUB_PULL_OPEN_THRESHOLD_DP = 28f
+
+/** Mindeststrecke, ab der ein vertikales Wischen auf dem Hub ihn schliesst. */
+private const val HUB_SWIPE_CLOSE_THRESHOLD_DP = 48f
+
+private val HUB_SPRING = spring<androidx.compose.ui.unit.IntSize>(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow)
+private val HUB_FADE_ENTER = fadeIn(tween(220))
+private val HUB_FADE_EXIT = fadeOut(tween(180))
+private val HUB_EXPAND_ENTER = expandVertically(animationSpec = HUB_SPRING, expandFrom = Alignment.Top)
+private val HUB_SHRINK_EXIT = shrinkVertically(animationSpec = HUB_SPRING, shrinkTowards = Alignment.Top)
 
 /**
  * Hintergrund blendet fließend zwischen den Ordnerfarben, proportional zum Swipe-Fortschritt
  * (pagerState.currentPageOffsetFraction), statt erst nach dem Umblättern zu animieren - so
  * folgt die Farbe exakt dem Finger, auch beim Zurückswipen ohne Seitenwechsel. Punkte-Indikator
  * blendet aus demselben Fortschritt mit.
+ *
+ * Gesten-Kontrakt (spec-v1.md §4 "Kapsel"), bewusst minimal und sauber getrennt über einen
+ * manuellen Pointer-Event-Loop statt mehrerer konkurrierender Erkenner:
+ * - Loslassen ohne nennenswerte Bewegung vor der Long-Press-Schwelle = Tippen -> Hub öffnen.
+ * - Nach unten ziehen über [HUB_PULL_OPEN_THRESHOLD_DP] = Hub öffnen (wie Tippen).
+ * - Halten bis zur Long-Press-Schwelle ohne die Bewegung, die einen Pull auslösen würde =
+ *   aktuellen Ordner bearbeiten.
+ * Jede andere Bewegung (z. B. über touchSlop hinaus, aber weder Pull noch Long-Press erreicht)
+ * tut nichts - verhindert, dass sich die drei Gesten gegenseitig auslösen.
  */
 @Composable
 private fun FolderHeader(
     folders: List<Folder>,
     pagerState: PagerState,
-    onMenuClick: () -> Unit,
-    onHeaderClick: () -> Unit,
+    onOpenHub: () -> Unit,
+    onEditFolder: () -> Unit,
 ) {
     val currentPage = pagerState.currentPage
     val pageOffset = pagerState.currentPageOffsetFraction
@@ -320,57 +414,241 @@ private fun FolderHeader(
     // Unterrand + weicher Schatten statt der früheren Liste mit eigenen runden Oberkanten.
     val headerShape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
     val darkTheme = LocalKoeDarkTheme.current
+    val haptics = LocalHapticFeedback.current
 
-    // Icon und Titel-Spalte sind Row-Geschwister statt übereinandergelegter Box-Kinder: vorher
-    // lag eine fillMaxWidth().clickable-Spalte über dem Hamburger-Icon und fing dessen Taps ab
-    // (Bug: Hamburger öffnete die Ordnerliste statt der Sidebar). Der Spacer rechts balanciert
-    // die Icon-Breite, damit der Titel trotzdem zentriert wirkt.
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .floatingShadow(shape = headerShape, elevation = 16.dp, darkTheme = darkTheme)
             .clip(headerShape)
             .background(backgroundColor)
+            .pointerInput(onOpenHub, onEditFolder) {
+                val pullThresholdPx = HUB_PULL_OPEN_THRESHOLD_DP.dp.toPx()
+                val touchSlopPx = viewConfiguration.touchSlop
+                val longPressTimeoutMillis = viewConfiguration.longPressTimeoutMillis
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var netDy = 0f
+                    var exceededSlop = false
+                    var pullFired = false
+                    var longPressFired = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            change.consume()
+                            break
+                        }
+                        netDy += change.positionChange().y
+                        change.consume()
+                        if (kotlin.math.abs(netDy) > touchSlopPx) exceededSlop = true
+                        val elapsed = change.uptimeMillis - down.uptimeMillis
+                        if (!pullFired && !longPressFired && netDy > pullThresholdPx) {
+                            pullFired = true
+                        }
+                        if (!pullFired && !longPressFired && elapsed >= longPressTimeoutMillis && !exceededSlop) {
+                            longPressFired = true
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
+                    }
+                    when {
+                        pullFired -> onOpenHub()
+                        longPressFired -> onEditFolder()
+                        !exceededSlop -> onOpenHub()
+                    }
+                }
+            },
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(top = 8.dp, bottom = 28.dp),
-            verticalAlignment = Alignment.Top,
+                .padding(top = 8.dp, bottom = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            IconButton(onClick = onMenuClick, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Filled.Menu, contentDescription = "Menü öffnen", tint = contentColor)
-            }
-            Column(
-                modifier = Modifier.weight(1f).clickable { onHeaderClick() },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(text = currentFolder.name, style = MaterialTheme.typography.headlineMedium, color = contentColor)
-                if (folders.size > 1) {
-                    Row(modifier = Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val fractionalPage = currentPage + pageOffset
-                        repeat(folders.size) { index ->
-                            val activeAmount = (1f - (fractionalPage - index).let { if (it < 0f) -it else it }).coerceIn(0f, 1f)
-                            val dotColor = lerp(contentColor.copy(alpha = 0.4f), contentColor, activeAmount)
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .background(dotColor, CircleShape)
-                            )
-                        }
+            Text(text = currentFolder.name, style = MaterialTheme.typography.headlineMedium, color = contentColor)
+            if (folders.size > 1) {
+                Row(modifier = Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val fractionalPage = currentPage + pageOffset
+                    repeat(folders.size) { index ->
+                        val activeAmount = (1f - (fractionalPage - index).let { if (it < 0f) -it else it }).coerceIn(0f, 1f)
+                        val dotColor = lerp(contentColor.copy(alpha = 0.4f), contentColor, activeAmount)
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .background(dotColor, CircleShape)
+                        )
                     }
                 }
             }
-            Spacer(modifier = Modifier.size(48.dp))
+            // Dezenter Hinweis, dass sich die Kapsel oeffnen laesst (spec-v1.md §4 "Kapsel").
+            Text(
+                text = "⌄",
+                style = MaterialTheme.typography.bodySmall,
+                color = contentColor.copy(alpha = 0.55f),
+                modifier = Modifier.padding(top = 2.dp),
+            )
         }
     }
 }
 
-/** Kopfzeile fuer den Fehler-/Lade-Zustand ohne Ordnerdaten: nur Hamburger-Icon (Sidebar
- * bleibt erreichbar) und Titel, ohne Ordnerfarbe (die gibt es ja noch nicht). */
+/**
+ * Hub, der aus der Kapsel waechst (spec-v1.md §4 "Hub"): oben alle Ordner als Chips (der
+ * aktuelle markiert, "+" legt einen neuen an, "Bearbeiten ›" fuehrt zur bestehenden
+ * Ordnerverwaltung), darunter "Einstellungen ›". Ein Vollbild-Scrim dahinter schliesst den Hub
+ * bei Tippen ausserhalb (das deckt auch die Kapsel selbst ab - erneutes Tippen auf sie schliesst
+ * den Hub also automatisch mit). Debug-Hinweis nur in Debug-Builds, dezent ganz unten.
+ */
 @Composable
-private fun MinimalHeader(onMenuClick: () -> Unit) {
+private fun NavigationHub(
+    folders: List<Folder>,
+    currentFolderId: Int?,
+    onClose: () -> Unit,
+    onSelectFolder: (Folder) -> Unit,
+    onLongPressFolder: (Folder) -> Unit,
+    onCreateFolder: () -> Unit,
+    onOpenFolderManagement: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val panelShape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+    val darkTheme = LocalKoeDarkTheme.current
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.45f))
+            .pointerInput(onClose) {
+                // Wischen (in beide Richtungen, ueber die Mindeststrecke) schliesst den Hub -
+                // Chips/Buttons sind reine Klick-Ziele und kollidieren damit nicht.
+                val closeThresholdPx = HUB_SWIPE_CLOSE_THRESHOLD_DP.dp.toPx()
+                var total = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { total = 0f },
+                    onDragCancel = { total = 0f },
+                    onDragEnd = { if (kotlin.math.abs(total) > closeThresholdPx) onClose() },
+                ) { change, dragAmount ->
+                    total += dragAmount
+                    change.consume()
+                }
+            }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClose() }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .floatingShadow(shape = panelShape, elevation = 16.dp, darkTheme = darkTheme)
+                .clip(panelShape)
+                .background(MaterialTheme.colorScheme.surface)
+                // Schluckt Taps auf leere Flaechen im Panel, damit sie nicht zum Scrim
+                // durchfallen und den Hub ungewollt schliessen.
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Ordner",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onOpenFolderManagement) { Text("Bearbeiten ›") }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                folders.forEach { folder ->
+                    FolderChip(
+                        folder = folder,
+                        selected = folder.id == currentFolderId,
+                        onClick = { onSelectFolder(folder) },
+                        onLongClick = { onLongPressFolder(folder) },
+                    )
+                }
+                AddFolderChip(onClick = onCreateFolder)
+            }
+
+            HorizontalDivider()
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenSettings() }
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Filled.Settings,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.width(12.dp))
+                Text("Einstellungen", color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            if (BuildConfig.DEBUG) {
+                Text(
+                    text = "Debug-Build",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun FolderChip(
+    folder: Folder,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val contentColor = if (needsDarkText(folder.colorHex)) Color.Black else Color.White
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(parseColor(folder.colorHex))
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (selected) {
+            Icon(Icons.Filled.Check, contentDescription = null, tint = contentColor, modifier = Modifier.size(16.dp))
+        }
+        Text(folder.name, color = contentColor)
+    }
+}
+
+@Composable
+private fun AddFolderChip(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Filled.Add,
+            contentDescription = "Ordner anlegen",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+/** Kopfzeile fuer den Fehler-/Lade-Zustand ohne Ordnerdaten: nur der Titel, ohne Ordnerfarbe
+ * (die gibt es ja noch nicht) und ohne Hub-Zugang (die Kapsel existiert hier noch nicht - siehe
+ * spec-v1.md §4 "Kapsel"). */
+@Composable
+private fun MinimalHeader() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -378,11 +656,7 @@ private fun MinimalHeader(onMenuClick: () -> Unit) {
             .padding(top = 8.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onMenuClick, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Filled.Menu, contentDescription = "Menü öffnen")
-        }
-        Text(text = "Koe", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-        Spacer(modifier = Modifier.size(48.dp))
+        Text(text = "Koe", style = MaterialTheme.typography.headlineMedium)
     }
 }
 

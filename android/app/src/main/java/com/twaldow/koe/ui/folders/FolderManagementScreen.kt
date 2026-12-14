@@ -231,8 +231,11 @@ fun FolderManagementScreen(
     }
 }
 
+/** Öffentlich (nicht `private`), weil die neue Navigation ("Kapsel als Tor", siehe
+ * spec-v1.md §4 "Kapsel"/"Hub") dieselbe Bearbeiten-/Anlegen-Logik aus dem Hub und von einem
+ * Long-Press auf die Kapsel heraus wiederverwendet (MainScreen.kt), statt sie zu duplizieren. */
 @Composable
-private fun FolderEditDialog(
+fun FolderEditDialog(
     initialName: String,
     initialColorFamily: String,
     initialColorShade: Int,
