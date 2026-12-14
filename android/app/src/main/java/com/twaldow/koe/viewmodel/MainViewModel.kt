@@ -15,11 +15,21 @@ import com.twaldow.koe.util.isUrgentCandidate
 import com.twaldow.koe.util.todoDisplayOrder
 import com.twaldow.koe.util.toSections
 import com.twaldow.koe.util.urgentDisplayOrder
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** Zuletzt geladene Daten eines Ordners - zum ruhigen Wiederanzeigen beim Ordnerwechsel. */
+@Immutable
+data class FolderData(val urgentTodos: List<Todo>, val sections: TodoSections)
+
+/** Erst nach dieser Verzögerung erscheint beim Ordnerwechsel eine Ladeanzeige (spürbar lange). */
+private const val FOLDER_SPINNER_DELAY_MS = 300L
 
 @Immutable
 data class MainUiState(
@@ -34,6 +44,12 @@ data class MainUiState(
      * [isRefreshing] und lässt die Liste dabei sichtbar, siehe spec-v1.md "Polish" Punkt 4. */
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
+    /** Ordner, zu dem [sections]/[urgentTodos] gehören (null: noch nichts für den aktuellen Ordner da). */
+    val loadedFolderId: Int? = null,
+    /** Ladekreis für einen Ordner ohne Daten - erst nach [FOLDER_SPINNER_DELAY_MS] true. */
+    val showFolderSpinner: Boolean = false,
+    /** Daten bereits besuchter Ordner (für die Nachbarseiten beim Wischen und den Rückwechsel). */
+    val folderCache: Map<Int, FolderData> = emptyMap(),
     val error: String? = null,
     /** Kurzlebige Fehlermeldung einer einzelnen Aktion (z. B. fehlgeschlagenes Abhaken), nicht
      * der Lade-Fehler oben. Wird nach Anzeige per [MainViewModel.clearActionError] geleert. */
@@ -112,7 +128,24 @@ class MainViewModel(
 
     fun selectFolder(index: Int) {
         if (index == _uiState.value.currentFolderIndex) return
-        _uiState.update { it.copy(currentFolderIndex = index) }
+        _uiState.update { s ->
+            // Stand des verlassenen Ordners merken, den des neuen (falls bekannt) sofort zeigen -
+            // ohne Ladeanzeige; das Nachladen läuft danach still im Hintergrund.
+            val cache = s.currentFolder
+                ?.takeIf { it.id == s.loadedFolderId }
+                ?.let { s.folderCache + (it.id to FolderData(s.urgentTodos, s.sections)) }
+                ?: s.folderCache
+            val target = s.folders.getOrNull(index)
+            val cached = target?.let { cache[it.id] }
+            s.copy(
+                currentFolderIndex = index,
+                folderCache = cache,
+                showFolderSpinner = false,
+                loadedFolderId = if (cached != null) target.id else null,
+                urgentTodos = cached?.urgentTodos ?: s.urgentTodos,
+                sections = cached?.sections ?: s.sections,
+            )
+        }
         loadUrgentTodos()
         loadTodosForCurrentFolder()
     }
@@ -150,7 +183,10 @@ class MainViewModel(
         try {
             val urgent = todoRepository.getUrgentTodos(folder.id)
             val todos = todoRepository.getTodosForFolder(folder.id)
-            _uiState.update { it.copy(urgentTodos = urgent, sections = todos.toSections(), error = null) }
+            _uiState.update {
+                if (it.currentFolder?.id != folder.id) it
+                else it.copy(urgentTodos = urgent, sections = todos.toSections(), loadedFolderId = folder.id, error = null)
+            }
         } catch (e: Exception) {
             _uiState.update { it.copy(error = describeError(TAG, e)) }
         }
@@ -219,15 +255,31 @@ class MainViewModel(
         return withoutOld.copy(sections = newSections)
     }
 
+    private var todosJob: Job? = null
+
+    /** Lädt die Todos des aktuellen Ordners. Hat der Ordner schon Daten ([MainUiState.loadedFolderId]),
+     * läuft das still; sonst erscheint der Ladekreis erst nach [FOLDER_SPINNER_DELAY_MS]. */
     private fun loadTodosForCurrentFolder() {
         val folder = _uiState.value.currentFolder ?: return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+        todosJob?.cancel()
+        todosJob = viewModelScope.launch {
+            val hasData = _uiState.value.loadedFolderId == folder.id
+            val spinner = if (hasData) null else launch {
+                delay(FOLDER_SPINNER_DELAY_MS)
+                _uiState.update { it.copy(showFolderSpinner = true) }
+            }
             try {
                 val todos = todoRepository.getTodosForFolder(folder.id)
-                _uiState.update { it.copy(sections = todos.toSections(), isLoading = false) }
+                _uiState.update {
+                    if (it.currentFolder?.id != folder.id) it
+                    else it.copy(sections = todos.toSections(), loadedFolderId = folder.id, isLoading = false, showFolderSpinner = false, error = null)
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, error = describeError(TAG, e)) }
+                _uiState.update { it.copy(isLoading = false, showFolderSpinner = false, error = describeError(TAG, e)) }
+            } finally {
+                spinner?.cancel()
             }
         }
     }
@@ -237,7 +289,7 @@ class MainViewModel(
         viewModelScope.launch {
             try {
                 val urgent = todoRepository.getUrgentTodos(folder.id)
-                _uiState.update { it.copy(urgentTodos = urgent) }
+                _uiState.update { if (it.currentFolder?.id != folder.id) it else it.copy(urgentTodos = urgent) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(error = describeError(TAG, e)) }
             }

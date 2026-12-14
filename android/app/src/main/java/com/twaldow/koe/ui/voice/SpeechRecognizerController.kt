@@ -16,7 +16,7 @@ class SpeechRecognizerController(
     context: Context,
     private val onPartialResult: (String) -> Unit,
     private val onFinalResult: (String) -> Unit,
-    private val onError: (String) -> Unit,
+    private val onError: (message: String, code: Int) -> Unit,
     private val onRmsChanged: (Float) -> Unit = {},
 ) {
     private val recognizer: SpeechRecognizer? =
@@ -34,7 +34,7 @@ class SpeechRecognizerController(
                 // KEIN Fehler, wenn wir selbst stop()/cancel() ausgelöst haben - das kommt als
                 // ERROR_NO_MATCH/ERROR_CLIENT, aber onFinalResult wurde dann meist schon vorher
                 // über onResults geliefert. Melden wir trotzdem, der Aufrufer entscheidet.
-                onError(describeError(error))
+                onError(describeError(error), error)
             }
 
             override fun onReadyForSpeech(params: Bundle?) {}
