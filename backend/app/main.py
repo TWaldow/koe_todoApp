@@ -10,9 +10,11 @@ from app.color_palette import DEFAULT_COLOR_FAMILY, DEFAULT_COLOR_SHADE
 from app.database import Base, SessionLocal, engine
 from app.logging_setup import setup_logging
 from app.routers import calender, folders, settings, todos, voice
+from app.version import VERSION
 
 setup_logging()
 access_log = logging.getLogger("koe.access")
+logging.getLogger("koe").info("Koe Backend v%s", VERSION)
 
 
 @asynccontextmanager
@@ -87,7 +89,7 @@ async def log_requests(request: Request, call_next):
 
 @koe.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "version": VERSION}
 
 
 for r in (folders, todos, settings, voice, calender):

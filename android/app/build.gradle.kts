@@ -15,6 +15,14 @@ val localProperties = Properties().apply {
     }
 }
 
+// Einzige Versionsquelle ist VERSION im Repo-Root (siehe CLAUDE.md "Versionierung"), nicht
+// hier im Gradle-Skript - so lesen Android und Backend denselben Wert.
+val appVersion = rootProject.file("../VERSION").readText().trim()
+val (verMajor, verMinor, verPatch) = appVersion.split(".").map { it.toInt() }
+// Muss bei jeder neuen Version steigen (Play-Store-Anforderung an versionCode) - diese
+// Formel tut das für MAJOR/MINOR/PATCH jeweils bis 99.
+val appVersionCode = verMajor * 10000 + verMinor * 100 + verPatch
+
 android {
     namespace = "com.twaldow.koe"
     compileSdk {
@@ -25,8 +33,8 @@ android {
         applicationId = "com.twaldow.koe"
         minSdk = 34
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = appVersionCode
+        versionName = appVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

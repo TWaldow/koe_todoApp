@@ -1,6 +1,7 @@
-# --- Private Projektdokumente: alle Markdown-Dateien außer README ---
+# --- Private Projektdokumente: alle Markdown-Dateien außer README/CHANGELOG ---
 *.md
 !README.md
+!CHANGELOG.md
 
 # --- Claude Code ---
 .claude/

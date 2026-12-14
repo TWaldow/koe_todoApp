@@ -108,6 +108,19 @@ cd android
 ./gradlew :app:testDebugUnitTest
 ```
 
+## Version & Deploy
+
+Versionierung nach [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`, Tags mit
+`v`-Präfix). Einzige Versionsquelle ist `VERSION` im Repo-Root; Android (`versionName`/
+`versionCode`) und Backend (Image-Tag, `GET /health`, Startup-Log) lesen daraus. Regel: bei
+jedem Merge/Push auf `main` wird `VERSION` erhöht (PATCH, außer eine Nummer wurde genannt
+oder es ist ein neuer Feature-Block → MINOR), `CHANGELOG.md` ergänzt, ein Release-Commit
+erstellt und ein Tag `vX.Y.Z` gesetzt und gepusht.
+
+Deploy auf dem Pi: `git pull`, dann `./scripts/deploy.sh` (baut und startet das Backend mit
+der aktuellen Version). Version prüfen: `curl http://<pi>:8000/health` (Feld `version`) oder
+die Startup-Logzeile in Dozzle.
+
 ## Status
 
 In Entwicklung. Persönliches Projekt, eine Veröffentlichung als Open Source ist angedacht.

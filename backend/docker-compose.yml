@@ -23,7 +23,13 @@ services:
     logging: *default-logging
 
   backend:
-    build: .
+    build:
+      context: .
+      args:
+        KOE_VERSION: ${KOE_VERSION:-dev}
+    # KOE_IMAGE_TAG kommt von scripts/deploy.sh ("v<VERSION>"); ohne das Skript (z. B. "docker
+    # compose up" direkt) Fallback "dev", ohne führendes "v" (ist ja keine echte Version).
+    image: koe-backend:${KOE_IMAGE_TAG:-dev}
     restart: unless-stopped
     env_file: .env
     environment:

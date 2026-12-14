@@ -1,0 +1,3 @@
+# Shell-Skripte laufen auf dem Pi (Linux) - immer LF, unabhängig von core.autocrlf auf
+# Entwickler-Maschinen (sonst bricht das Shebang beim Ausführen).
+*.sh text eol=lf
