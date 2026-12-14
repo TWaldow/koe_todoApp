@@ -1,7 +1,6 @@
 package com.twaldow.koe.widget
 
 import android.content.Context
-import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,8 +18,8 @@ object WidgetRefresh {
     fun all(context: Context) {
         val appContext = context.applicationContext
         scope.launch {
-            runCatching { UrgentWidget().updateAll(appContext) }
-            runCatching { ListWidget().updateAll(appContext) }
+            runCatching { UrgentWidget().reloadAll(appContext) }
+            runCatching { ListWidget().reloadAll(appContext) }
         }
     }
 }

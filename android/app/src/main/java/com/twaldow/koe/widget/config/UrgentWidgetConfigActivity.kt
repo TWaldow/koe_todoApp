@@ -39,6 +39,7 @@ import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.ui.theme.KoeTheme
 import com.twaldow.koe.util.describeError
 import com.twaldow.koe.widget.UrgentWidget
+import com.twaldow.koe.widget.reload
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -86,7 +87,7 @@ class UrgentWidgetConfigActivity : ComponentActivity() {
                         scope.launch {
                             // Genau dieses Widget aktualisieren, nicht alle.
                             val glanceId = GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId)
-                            UrgentWidget().update(context, glanceId)
+                            UrgentWidget().reload(context, glanceId)
                             finishConfiguration(appWidgetId)
                         }
                     },
