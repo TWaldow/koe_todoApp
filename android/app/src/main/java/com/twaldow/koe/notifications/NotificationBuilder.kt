@@ -56,7 +56,7 @@ internal object NotificationBuilder {
 
     private fun base(context: Context, channel: String, id: Int, contentIntent: PendingIntent) =
         NotificationCompat.Builder(context, channel)
-            .setSmallIcon(R.drawable.ic_check_circle_outline)
+            .setSmallIcon(R.drawable.ic_stat_koe)
             .setContentIntent(contentIntent)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)

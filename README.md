@@ -36,6 +36,10 @@ Koe ist außerdem ein eigenständiges Lernprojekt, um native Android-Entwicklung
 
 - Theme-Hintergrundbild „Arctic Mountains“ (`android/app/src/main/res/drawable-nodpi/
   theme_arctic_mountains.webp`): Quelle Unsplash, Link nachtragen.
+- App-Icon (vorläufig): Zeichen 声 aus **Noto Sans JP** (Medium), SIL Open Font License 1.1
+  (<https://github.com/google/fonts/tree/main/ofl/notosansjp>), als Vektorpfad in
+  `ic_launcher_foreground.xml`/`ic_stat_koe.xml`; Hintergrund = abgedunkeltes Theme-Foto
+  (`ic_launcher_background.webp`).
 
 ## Tech-Stack
 
