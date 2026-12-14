@@ -1,8 +1,7 @@
+import pytest
+
 from app import models
-
-
-def make_folder(client, name="IT-Ideen", color="#FF8800"):
-    return client.post("/folders", json={"name": name, "color": color})
+from conftest import make_folder
 
 
 # ---------- Auth ----------
@@ -39,7 +38,8 @@ def test_create_returns_201_and_fields(client):
     assert r.status_code == 201
     body = r.json()
     assert body["name"] == "IT-Ideen"
-    assert body["color"] == "#FF8800"
+    assert body["color_family"] == "abyss"
+    assert body["color_shade"] == 2
     assert body["is_system"] is False
     assert body["id"] is not None
 
@@ -60,16 +60,29 @@ def test_create_empty_name_returns_422(client):
     assert make_folder(client, name="").status_code == 422
 
 
-def test_create_invalid_color_returns_422(client):
-    assert make_folder(client, color="rot").status_code == 422
+def test_create_without_color_uses_default_steel_1(client):
+    r = client.post("/folders", json={"name": "Ohne Farbe"})
+    assert r.status_code == 201
+    assert r.json()["color_family"] == "steel"
+    assert r.json()["color_shade"] == 1
+
+
+@pytest.mark.parametrize("family", ["rot", "#FF8800", ""])
+def test_create_invalid_color_family_returns_422(client, family):
+    assert make_folder(client, color_family=family).status_code == 422
+
+
+@pytest.mark.parametrize("shade", [0, 6, -1])
+def test_create_invalid_color_shade_returns_422(client, shade):
+    assert make_folder(client, color_shade=shade).status_code == 422
 
 
 def test_create_missing_name_returns_422(client):
-    assert client.post("/folders", json={"color": "#FF8800"}).status_code == 422
+    assert client.post("/folders", json={"color_family": "abyss", "color_shade": 2}).status_code == 422
 
 
 def test_user_cannot_create_system_folder(client):
-    r = client.post("/folders", json={"name": "X", "color": "#FF8800", "is_system": True})
+    r = client.post("/folders", json={"name": "X", "color_family": "abyss", "color_shade": 2, "is_system": True})
     assert r.status_code in (201, 422)
     if r.status_code == 201:
         assert r.json()["is_system"] is False
@@ -79,9 +92,10 @@ def test_user_cannot_create_system_folder(client):
 
 def test_patch_changes_only_sent_fields(client):
     folder = make_folder(client).json()
-    r = client.patch(f"/folders/{folder['id']}", json={"color": "#00FF00"})
+    r = client.patch(f"/folders/{folder['id']}", json={"color_family": "ice", "color_shade": 5})
     assert r.status_code == 200
-    assert r.json()["color"] == "#00FF00"
+    assert r.json()["color_family"] == "ice"
+    assert r.json()["color_shade"] == 5
     assert r.json()["name"] == "IT-Ideen"  # unverändert
 
 

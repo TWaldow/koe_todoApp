@@ -22,7 +22,7 @@ def db():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     session = sessionmaker(bind=engine)()
-    session.add(models.Folder(name="Allgemein", color="#4169E1", is_system=True, position=0))
+    session.add(models.Folder(name="Allgemein", color_family="steel", color_shade=1, is_system=True, position=0))
     session.add(models.ServerSettings())    
     session.commit()
     yield session
@@ -37,3 +37,13 @@ def client(db):
     # Ohne `with`, damit lifespan (und damit Postgres) nicht startet
     yield TestClient(koe, headers={"Authorization": "Bearer test-token"})
     koe.dependency_overrides.clear()
+
+
+# ---------- gemeinsame Helfer ----------
+
+def make_folder(client, name="IT-Ideen", color_family="abyss", color_shade=2, **fields):
+    """Ordner per API anlegen (Palettenverweis statt Hex, Spec §1 „Folder“)."""
+    return client.post(
+        "/folders",
+        json={"name": name, "color_family": color_family, "color_shade": color_shade, **fields},
+    )

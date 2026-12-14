@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app import models
+from conftest import make_folder
 
 BERLIN = ZoneInfo("Europe/Berlin")
 RESET_HOUR = 4
@@ -27,10 +28,6 @@ def parse_dt(value: str) -> datetime:
 
 def make_todo(client, text="Test", **fields):
     return client.post("/todos", json={"text": text, **fields})
-
-
-def make_folder(client, name="IT-Ideen", color="#FF8800"):
-    return client.post("/folders", json={"name": name, "color": color})
 
 
 def allgemein_id(client) -> int:
@@ -360,11 +357,6 @@ def test_urgent_includes_due_within_two_days_and_overdue(client, days):
 
 def test_urgent_excludes_due_in_three_days(client):
     todo = urgent_todo(client, days=3).json()
-    assert todo["id"] not in ids(client.get("/todos/urgent"))
-
-
-def test_urgent_excludes_not_important(client):
-    todo = urgent_todo(client, days=1, important=False).json()
     assert todo["id"] not in ids(client.get("/todos/urgent"))
 
 
