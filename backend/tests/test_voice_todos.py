@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app import claude_client, models
+from conftest import make_folder
 
 BERLIN = ZoneInfo("Europe/Berlin")
 RESET_HOUR = 4
@@ -67,10 +68,6 @@ def post_voice(client, text="Irgendwas sagen", **extra):
 def ok(response) -> dict:
     assert response.status_code in (200, 201), response.text
     return response.json()
-
-
-def make_folder(client, name="IT-Ideen", color="#FF8800"):
-    return client.post("/folders", json={"name": name, "color": color})
 
 
 def allgemein_id(client) -> int:
