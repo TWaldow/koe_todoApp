@@ -33,7 +33,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import com.twaldow.koe.ui.common.KoeLoadingIndicator
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -247,6 +249,31 @@ private fun GlassCard(modifier: Modifier = Modifier, content: @Composable () -> 
             ?: WidgetSettings.defaultGlassStyle(context)
         style == WidgetGlassStyle.BLACK
     }
+    // Alle Texte/Icons/Pegel richten sich nach der Glas-Variante, nicht nach dem App-Theme
+    // (sonst dunkler Text auf Schwarzem Glas): eigenes ColorScheme + Inhaltsfarbe für den Karteninhalt.
+    val theme = remember { ThemeSettings.selectedThemeBlocking(context) }
+    val roles = if (isBlackGlass) theme.dark else theme.light
+    fun hex(h: String) = Color(android.graphics.Color.parseColor(h))
+    val base = MaterialTheme.colorScheme
+    val glassScheme = if (isBlackGlass) {
+        base.copy(
+            onSurface = Color.White, onBackground = Color.White,
+            onSurfaceVariant = Color.White.copy(alpha = 0.72f),
+            surfaceVariant = Color.White.copy(alpha = 0.18f),
+            primary = hex(roles.accent), onPrimary = hex(roles.onAccent),
+            error = hex(roles.error), onError = hex(roles.onError),
+            outline = Color.White.copy(alpha = 0.5f),
+        )
+    } else {
+        base.copy(
+            onSurface = hex(roles.onSurface), onBackground = hex(roles.onSurface),
+            onSurfaceVariant = hex(roles.onSurfaceVariant),
+            surfaceVariant = hex(roles.surfaceVariant),
+            primary = hex(roles.accent), onPrimary = hex(roles.onAccent),
+            error = hex(roles.error), onError = hex(roles.onError),
+            outline = hex(roles.onSurfaceVariant).copy(alpha = 0.5f),
+        )
+    }
     val glassColor = if (isBlackGlass) Color.Black.copy(alpha = 0.80f) else Color.White.copy(alpha = 0.90f)
     val cardShape = RoundedCornerShape(28.dp)
     Box(
@@ -257,7 +284,9 @@ private fun GlassCard(modifier: Modifier = Modifier, content: @Composable () -> 
             .background(glassColor)
             .padding(20.dp),
     ) {
-        content()
+        MaterialTheme(colorScheme = glassScheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+            CompositionLocalProvider(LocalContentColor provides glassScheme.onSurface) { content() }
+        }
     }
 }
 

@@ -347,17 +347,29 @@ fun MainScreen(
                     color = MaterialTheme.colorScheme.background,
                 ) {
                     HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
-                        if (page == uiState.currentFolderIndex && !uiState.isLoading) {
+                        // Ruhiger Ordnerwechsel: bereits geladene Ordner (aktuell oder aus dem
+                        // Cache, z. B. die Nachbarseite beim Wischen) erscheinen ohne Ladeanzeige;
+                        // ein Ordner ohne Daten bleibt leer, bis ein Ladekreis nach > 300 ms nötig wird.
+                        val folder = folders[page]
+                        val isCurrent = page == uiState.currentFolderIndex
+                        val pageState = when {
+                            isCurrent && uiState.loadedFolderId == folder.id -> uiState
+                            !isCurrent -> uiState.folderCache[folder.id]?.let {
+                                uiState.copy(urgentTodos = it.urgentTodos, sections = it.sections)
+                            }
+                            else -> null
+                        }
+                        if (pageState != null) {
                             FolderTodoList(
-                                folder = folders[page],
-                                uiState = uiState,
+                                folder = folder,
+                                uiState = pageState,
                                 onToggle = ::onToggle,
                                 onEdit = ::onEdit,
                                 onRefresh = { viewModel.refresh() },
                             )
                         } else {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator()
+                                if (isCurrent && uiState.showFolderSpinner) CircularProgressIndicator()
                             }
                         }
                     }

@@ -33,6 +33,16 @@ private const val REDUCED_MS = 100
 fun <T> spatialSpec(): FiniteAnimationSpec<T> =
     if (animationsEnabled()) spring(dampingRatio = 0.75f, stiffness = 380f) else tween(REDUCED_MS)
 
+/** "Bubbly" expressiver Spring (M3-Expressive-Stil, eigene Werte): deutliches Überschwingen für
+ * das Teilen in Senden/Abbrechen und das Mülleimer-Ziel; bei "Animationen entfernen" ein Tween. */
+@Composable
+fun <T> bubblySpec(): FiniteAnimationSpec<T> =
+    if (animationsEnabled()) spring(dampingRatio = 0.45f, stiffness = 320f) else tween(REDUCED_MS)
+
+/** Schnelles, kaum überschwingendes "Einsaugen" (Button schrumpft in den Mülleimer). */
+@Composable
+fun <T> suckSpec(): FiniteAnimationSpec<T> =
+    if (animationsEnabled()) spring(dampingRatio = 0.9f, stiffness = 420f) else tween(REDUCED_MS)
 /** Nicht-räumliche Änderungen (Farbe, Alpha): kräftig gedämpfter Spring (ohne Überschwingen) bzw. kurzer Tween. */
 @Composable
 fun <T> effectsSpec(): FiniteAnimationSpec<T> =

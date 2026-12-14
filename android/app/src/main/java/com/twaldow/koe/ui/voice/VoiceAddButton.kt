@@ -4,7 +4,21 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.twaldow.koe.ui.common.bubblySpec
+import com.twaldow.koe.ui.common.effectsSpec
+import com.twaldow.koe.ui.common.suckSpec
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.sin
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -106,11 +120,16 @@ fun VoiceAddButton(
         hasAudioPermission = granted
     }
 
+    // Hochgeschoben-Versatz: gemeinsam für Button und Live-Text-Blase, damit die Blase beim
+    // Hochschieben mitwandert und immer über dem Button bleibt (auch über den zwei Kreisen).
+    val dragOffsetY = remember { Animatable(0f) }
+    val bubbleModifier = Modifier.offset { IntOffset(0, dragOffsetY.value.roundToInt()) }
+
     Column(horizontalAlignment = Alignment.End) {
         when (val s = state) {
-            is VoiceUiState.Recording -> TranscriptBubble(s.partialText.ifBlank { "Höre zu…" })
-            is VoiceUiState.Pinned -> TranscriptBubble(s.text.ifBlank { "Höre zu…" })
-            is VoiceUiState.Correcting -> TranscriptBubble("Korrigiere …")
+            is VoiceUiState.Recording -> TranscriptBubble(s.partialText.ifBlank { "Höre zu…" }, bubbleModifier)
+            is VoiceUiState.Pinned -> TranscriptBubble(s.text.ifBlank { "Höre zu…" }, bubbleModifier)
+            is VoiceUiState.Correcting -> TranscriptBubble("Korrigiere …", bubbleModifier)
             is VoiceUiState.Error -> ErrorCard(
                 message = s.message,
                 transcript = s.transcript,
@@ -135,6 +154,7 @@ fun VoiceAddButton(
                 state = state,
                 folderColor = folderColor,
                 onColor = onColor,
+                dragOffsetY = dragOffsetY,
                 onTap = onManualAdd,
                 onHoldStart = {
                     if (!hasAudioPermission) {
@@ -144,12 +164,14 @@ fun VoiceAddButton(
                         viewModel.reportUnavailable()
                         false
                     } else {
-                        viewModel.startRecording()
+                        // continuous: Sprechpausen beenden die Aufnahme nicht (nur Button-Modus).
+                        viewModel.startRecording(continuous = true)
                         true
                     }
                 },
                 onPin = { viewModel.pin() },
                 onReleaseWithoutPin = { viewModel.stopAndSend() },
+                onDiscard = { viewModel.cancelRecording() },
                 onCancelPinned = { viewModel.cancelRecording() },
                 onSendPinned = { viewModel.stopAndSend() },
             )
@@ -174,30 +196,42 @@ private fun VoiceButtonCluster(
     state: VoiceUiState,
     folderColor: Color,
     onColor: Color,
+    dragOffsetY: Animatable<Float, AnimationVector1D>,
     onTap: () -> Unit,
     onHoldStart: () -> Boolean,
     onPin: () -> Unit,
     onReleaseWithoutPin: () -> Unit,
+    onDiscard: () -> Unit,
     onCancelPinned: () -> Unit,
     onSendPinned: () -> Unit,
 ) {
     val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val pinThresholdPx = with(density) { 64.dp.toPx() }
     val splitGapPx = with(density) { 72.dp.toPx() }
+    // Mülleimer-Ziel: ca. 2/3 der Strecke vom Button (unten rechts) zum linken Bildschirmrand.
+    val trashTravelPx = with(density) { ((screenWidthDp - 56).coerceAtLeast(120).dp.toPx()) * 2f / 3f }
     val animScope = rememberCoroutineScope()
 
     // dragOffsetY: px, 0 (Ruheposition) bis -pinThresholdPx (Lock-Schwelle) - folgt beim Ziehen
-    // 1:1 dem Finger (snapTo), federt danach zurück (animateTo). pinProgress: 0 = ein Kreis,
-    // 1 = voll aufgeteilt in Senden/Abbrechen.
-    val dragOffsetY = remember { Animatable(0f) }
+    // 1:1 dem Finger (snapTo), federt danach zurück (animateTo). dragOffsetX: nach links bis zum
+    // Mülleimer-Ziel. pinProgress: 0 = ein Kreis, 1 = voll aufgeteilt in Senden/Abbrechen
+    // (federt mit Überschwingen über 1 hinaus - das gibt die "bubbly" Bewegung).
+    val dragOffsetX = remember { Animatable(0f) }
     val pinProgress = remember { Animatable(0f) }
+    val buttonScale = remember { Animatable(1f) }
+    val trashPulse = remember { Animatable(0f) }
     var isPressed by remember { mutableStateOf(false) }
+    var armed by remember { mutableStateOf(false) }
+    var sucking by remember { mutableStateOf(false) }
 
     val isPinned = state is VoiceUiState.Pinned
     val isSending = state is VoiceUiState.Sending || state is VoiceUiState.Correcting
     val isFilled = state is VoiceUiState.Recording || isPinned || isSending
-    // Expressive Spatial-Spring des Themes, bei "Animationen entfernen" ein kurzer Tween (ui/common/Motion.kt).
     val springSpec = spatialSpec<Float>()
+    val bubbly = bubblySpec<Float>()
+    val suck = suckSpec<Float>()
     val isRecordingShape = state is VoiceUiState.Recording
     // FAB-Morph: rund (56x56) -> leicht gestreckte Aufnahme-Form; beim Fixieren zurück zum Kreis,
     // aus dem sich Senden/Abbrechen teilen. Reine Darstellung, die Gestenlogik bleibt unberührt.
@@ -206,8 +240,21 @@ private fun VoiceButtonCluster(
     val buttonShape = RoundedCornerShape(buttonCorner.coerceAtLeast(0.dp))
 
     LaunchedEffect(isPinned) {
-        pinProgress.animateTo(if (isPinned) 1f else 0f, springSpec)
+        pinProgress.animateTo(if (isPinned) 1f else 0f, bubbly)
     }
+
+    val showTrash = (isPressed && state is VoiceUiState.Recording) || sucking
+    val trashVisible = remember { Animatable(0f) }
+    LaunchedEffect(showTrash) {
+        trashVisible.animateTo(if (showTrash) 1f else 0f, bubbly)
+    }
+    val trashScale by animateFloatAsState(if (armed) 1.4f else 1f, bubbly, label = "trashScale")
+    val trashColor by animateColorAsState(
+        if (armed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.surfaceVariant,
+        effectsSpec(),
+        label = "trashColor",
+    )
+    val trashIconColor = if (armed) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onSurfaceVariant
 
     val pressScale by animateFloatAsState(
         targetValue = if (isPressed) 0.92f else 1f,
@@ -216,13 +263,35 @@ private fun VoiceButtonCluster(
     )
 
     Box(contentAlignment = Alignment.Center) {
-        // Abbrechen-Kreis: fährt beim Fixieren nach links raus, beim Entsperren zurück in den
-        // Hauptkreis (gemeinsame vertikale Position mit dragOffsetY).
+        // Mülleimer-Ziel (nur beim Halten sichtbar, links).
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .offset { IntOffset(-trashTravelPx.roundToInt(), 0) }
+                .graphicsLayer {
+                    val s = (0.4f + 0.6f * trashVisible.value) * trashScale * (1f + 0.25f * trashPulse.value)
+                    scaleX = s
+                    scaleY = s
+                    alpha = trashVisible.value.coerceIn(0f, 1f)
+                }
+                .background(trashColor, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.Delete, contentDescription = "Verwerfen", tint = trashIconColor)
+        }
+
+        // Abbrechen-Kreis: fährt beim Fixieren nach links raus (mit Überschwingen), beim
+        // Entsperren zurück in den Hauptkreis (gemeinsame vertikale Position mit dragOffsetY).
         Box(
             modifier = Modifier
                 .size(56.dp)
                 .offset { IntOffset((-pinProgress.value * splitGapPx).roundToInt(), dragOffsetY.value.roundToInt()) }
-                .graphicsLayer { alpha = pinProgress.value }
+                .graphicsLayer {
+                    val s = (0.55f + 0.45f * pinProgress.value).coerceAtLeast(0f)
+                    scaleX = s
+                    scaleY = s
+                    alpha = pinProgress.value.coerceIn(0f, 1f)
+                }
                 .border(width = 2.dp, color = folderColor, shape = CircleShape)
                 .then(
                     if (isPinned) {
@@ -241,14 +310,27 @@ private fun VoiceButtonCluster(
 
         // Hauptkreis: Hinzufügen-Button, der beim Hochschieben nach oben folgt und am Lock-Punkt
         // zum "Senden"-Kreis wird (Icon crossfaded Add -> Check). Schwebt mit weichem Schatten
-        // statt flach auf der Fläche zu liegen (spec-v1.md §4 "Schwebender Look").
+        // statt flach auf der Fläche zu liegen (spec-v1.md §4 "Schwebender Look"). Beim Teilen
+        // wird er kurz breiter/flacher (Squash), beim Verwerfen vom Mülleimer eingesaugt.
         Box(
             modifier = Modifier
                 .size(width = buttonWidth, height = 56.dp)
-                .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
-                .offset { IntOffset(0, dragOffsetY.value.roundToInt()) }
+                .offset { IntOffset(dragOffsetX.value.roundToInt(), dragOffsetY.value.roundToInt()) }
+                .graphicsLayer {
+                    val pulse = sin(PI.toFloat() * pinProgress.value.coerceIn(-0.5f, 1.5f))
+                    val base = pressScale * buttonScale.value.coerceAtLeast(0f)
+                    scaleX = base * (1f + 0.18f * pulse)
+                    scaleY = base * (1f - 0.12f * pulse)
+                }
                 .floatingShadow(shape = buttonShape, elevation = 8.dp, darkTheme = LocalKoeDarkTheme.current)
-                .background(if (isFilled) folderColor else MaterialTheme.colorScheme.primaryContainer, buttonShape)
+                .background(
+                    when {
+                        armed -> MaterialTheme.colorScheme.error
+                        isFilled -> folderColor
+                        else -> MaterialTheme.colorScheme.primaryContainer
+                    },
+                    buttonShape,
+                )
                 .then(
                     if (isPinned) {
                         Modifier.clickable {
@@ -270,31 +352,73 @@ private fun VoiceButtonCluster(
                                     val started = onHoldStart()
                                     if (!started) return@awaitEachGesture
 
+                                    // Richtungswahl: die erste deutliche Richtung gewinnt, die andere
+                                    // Geste ist danach gesperrt. 0 = offen, 1 = hoch (fixieren),
+                                    // 2 = links (verwerfen), 3 = nach unten (ignoriert).
+                                    var mode = 0
+                                    val decideSlopPx = viewConfiguration.touchSlop * 1.5f
                                     var pinned = false
+                                    var totalDragX = 0f
                                     var totalDragY = 0f
                                     while (true) {
                                         val event = awaitPointerEvent()
                                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                         if (!change.pressed) {
                                             if (!pinned) {
-                                                onReleaseWithoutPin()
-                                                animScope.launch { dragOffsetY.animateTo(0f, springSpec) }
+                                                if (mode == 2 && armed) {
+                                                    onDiscard()
+                                                    animScope.launch {
+                                                        sucking = true
+                                                        launch {
+                                                            trashPulse.animateTo(1f, tween(140))
+                                                            trashPulse.animateTo(0f, bubbly)
+                                                        }
+                                                        buttonScale.animateTo(0f, suck)
+                                                        dragOffsetX.snapTo(0f)
+                                                        dragOffsetY.snapTo(0f)
+                                                        sucking = false
+                                                        armed = false
+                                                        buttonScale.animateTo(1f, bubbly)
+                                                    }
+                                                } else {
+                                                    onReleaseWithoutPin()
+                                                    armed = false
+                                                    animScope.launch { dragOffsetY.animateTo(0f, springSpec) }
+                                                    animScope.launch { dragOffsetX.animateTo(0f, springSpec) }
+                                                }
                                             }
                                             break
                                         }
-                                        totalDragY += change.positionChange().y
+                                        val delta = change.positionChange()
+                                        totalDragX += delta.x
+                                        totalDragY += delta.y
                                         change.consume()
+                                        if (mode == 0 && max(abs(totalDragX), abs(totalDragY)) > decideSlopPx) {
+                                            mode = when {
+                                                abs(totalDragX) > abs(totalDragY) -> if (totalDragX < 0f) 2 else 3
+                                                totalDragY < 0f -> 1
+                                                else -> 3
+                                            }
+                                        }
                                         // snapTo ist eine normale suspend fun, die der restricted
                                         // Coroutine-Scope von awaitPointerEvent() nicht direkt
                                         // aufrufen darf - deshalb über eine eigene Coroutine.
-                                        if (!pinned) {
+                                        if (mode == 2) {
+                                            val clampedX = totalDragX.coerceIn(-trashTravelPx, 0f)
+                                            animScope.launch { dragOffsetX.snapTo(clampedX) }
+                                            val nowArmed = clampedX <= -trashTravelPx * 0.9f
+                                            if (nowArmed != armed) {
+                                                armed = nowArmed
+                                                if (nowArmed) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                        } else if (mode == 1 && !pinned) {
                                             val clamped = totalDragY.coerceIn(-pinThresholdPx, 0f)
                                             animScope.launch { dragOffsetY.snapTo(clamped) }
-                                        }
-                                        if (!pinned && totalDragY < -pinThresholdPx) {
-                                            pinned = true
-                                            onPin()
-                                            animScope.launch { dragOffsetY.snapTo(-pinThresholdPx) }
+                                            if (totalDragY < -pinThresholdPx) {
+                                                pinned = true
+                                                onPin()
+                                                animScope.launch { dragOffsetY.snapTo(-pinThresholdPx) }
+                                            }
                                         }
                                     }
                                 } finally {
@@ -311,16 +435,16 @@ private fun VoiceButtonCluster(
                 KoeLoadingIndicator(color = onColor, size = 32.dp)
             } else {
                 Icon(
-                    imageVector = Icons.Filled.Add,
+                    imageVector = if (armed) Icons.Filled.Delete else Icons.Filled.Add,
                     contentDescription = "Todo anlegen (tippen) oder aufnehmen (halten)",
-                    tint = if (isFilled) onColor else MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.graphicsLayer { alpha = 1f - pinProgress.value },
+                    tint = if (armed) MaterialTheme.colorScheme.onError else if (isFilled) onColor else MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.graphicsLayer { alpha = (1f - pinProgress.value).coerceIn(0f, 1f) },
                 )
                 Icon(
                     imageVector = Icons.Filled.Check,
                     contentDescription = "Senden",
                     tint = onColor,
-                    modifier = Modifier.graphicsLayer { alpha = pinProgress.value },
+                    modifier = Modifier.graphicsLayer { alpha = pinProgress.value.coerceIn(0f, 1f) },
                 )
             }
         }
@@ -328,8 +452,8 @@ private fun VoiceButtonCluster(
 }
 
 @Composable
-private fun TranscriptBubble(text: String) {
-    Card(modifier = Modifier.padding(bottom = 8.dp).widthIn(max = 260.dp)) {
+private fun TranscriptBubble(text: String, modifier: Modifier = Modifier) {
+    Card(modifier = modifier.padding(bottom = 8.dp).widthIn(max = 260.dp)) {
         Text(text, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
     }
 }
