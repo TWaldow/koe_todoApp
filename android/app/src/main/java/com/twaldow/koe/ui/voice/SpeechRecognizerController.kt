@@ -56,6 +56,7 @@ class SpeechRecognizerController(
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 60_000)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 60_000)
         }
+        recognizer?.cancel() // evtl. hängende Sitzung sauber beenden (kein Callback)
         recognizer?.startListening(intent)
     }
 
@@ -77,6 +78,8 @@ class SpeechRecognizerController(
         SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Keine Sprache erkannt"
         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Mikrofon-Berechtigung fehlt"
         SpeechRecognizer.ERROR_NETWORK -> "Netzwerkfehler bei der Spracherkennung"
+        SpeechRecognizer.ERROR_AUDIO -> "Mikrofon nicht verfügbar"
+        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Spracherkennung ist belegt"
         else -> "Spracherkennung fehlgeschlagen (Code $error)"
     }
 }

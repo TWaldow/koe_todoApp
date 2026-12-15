@@ -17,10 +17,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 private const val TAG = "VoiceRecordingViewModel"
-private const val MAX_RESTART_FAILURES = 5
+private const val MAX_ERROR_RETRIES = 5
+private const val ABORT_GRACE_MS = 1_000L
 private const val ERROR_SPEECH_TIMEOUT = android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT
 private const val ERROR_NO_MATCH = android.speech.SpeechRecognizer.ERROR_NO_MATCH
-private const val ERROR_RECOGNIZER_BUSY = android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+private const val ERROR_CLIENT = android.speech.SpeechRecognizer.ERROR_CLIENT
+/** Nicht behebbar durch erneutes Starten (Berechtigung, Sprache nicht verfügbar). */
+private val FATAL_ERRORS = setOf(
+    android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS,
+    android.speech.SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
+    android.speech.SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE,
+    android.speech.SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT,
+)
 
 /**
  * Gemeinsame Aufnahme-/Korrektur-/Sende-Logik für den Hinzufügen-Button
@@ -35,17 +43,23 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
     private var folderId: Int? = null
     /** Fokus-Ansicht: angelegte Todos direkt für heute/morgen einplanen (null = nicht einplanen). */
     private var plan: PlanDay? = null
-    private var lastPartialText = ""
 
-    // Button-Modus (Hinzufügen-Button in der App): Eine Sprechpause beendet die Aufnahme NICHT.
-    // Liefert der Recognizer bei Stille ein Ergebnis/"nichts verstanden", wird der bisherige Text
-    // in [accumulated] übernommen und der Recognizer neu gestartet; neuer Text wird angehängt.
-    // Aufnahme-Screen (Widget) bleibt im alten Modus (continuous = false).
-    private var continuous = false
+    // Eine Aufnahme sammelt ALLEN Text, bis Senden/Abbrechen/Loslassen (spec-v1.md §4):
+    // [committed] = bestätigter Text aus beendeten Erkennungs-Sitzungen, [currentPartial] =
+    // Teiltext der laufenden Sitzung. Angezeigt wird beides zusammen ([liveText]). Endet eine
+    // Sitzung (Ergebnis, Stille, Fehler), wandert das Beste (final, sonst letzter Teiltext) in
+    // [committed] - nie verworfen. Stille beendet die Aufnahme nie; solange sie aktiv ist, startet
+    // der Recognizer automatisch neu.
+    private var committed = ""
+    private var currentPartial = ""
     private var stopping = false
-    private var accumulated = ""
+    /** Läuft gerade eine Erkennungs-Sitzung (false in Pausen zwischen zwei Sitzungen)? */
+    private var listening = false
     private var session = 0
-    private var restartFailures = 0
+    private var restartToken = 0
+    private var silenceStreak = 0
+    private var errorStreak = 0
+    private var lastAbortAt = 0L
 
     private val _state = MutableStateFlow<VoiceUiState>(VoiceUiState.Idle)
     val state: StateFlow<VoiceUiState> = _state.asStateFlow()
@@ -56,41 +70,23 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
     private val controller = SpeechRecognizerController(
         context = application,
         onPartialResult = { text ->
-            restartFailures = 0
-            setLiveText(combined(text))
+            if (isRecordingState() && listening) {
+                silenceStreak = 0
+                errorStreak = 0
+                currentPartial = text
+                publishLiveText(paused = false)
+            }
         },
         onFinalResult = { text ->
             if (isRecordingState()) {
-                restartFailures = 0
-                if (continuous && !stopping) {
-                    accumulated = combined(text)
-                    setLiveText(accumulated)
-                    restartRecognizer()
-                } else {
-                    finishRecording(combined(text))
-                }
+                silenceStreak = 0
+                errorStreak = 0
+                endSession(text)
+                if (stopping) sendCollected() else resumeAfterSession()
             }
         },
         onError = { message, code ->
-            if (isRecordingState()) {
-                val silence = code == ERROR_SPEECH_TIMEOUT || code == ERROR_NO_MATCH
-                val busy = code == ERROR_RECOGNIZER_BUSY
-                if (continuous && !stopping && (silence || busy) && restartFailures < MAX_RESTART_FAILURES) {
-                    // Pause: weiter aufnehmen, bisherigen Text behalten.
-                    restartFailures++
-                    restartRecognizer()
-                } else if (stopping && silence && combined("").isNotBlank()) {
-                    // Loslassen/Senden nach einer Pause: das bisher Gesagte senden, nicht verwerfen.
-                    finishRecording(combined(""))
-                } else {
-                    val partial = when (val s = _state.value) {
-                        is VoiceUiState.Recording -> s.partialText
-                        is VoiceUiState.Pinned -> s.text
-                        else -> null
-                    }
-                    _state.value = if (!partial.isNullOrBlank()) VoiceUiState.Error(partial, message) else VoiceUiState.Idle
-                }
-            }
+            if (isRecordingState()) handleError(message, code)
         },
         onRmsChanged = { rms -> _rmsLevel.value = rms },
     )
@@ -107,34 +103,83 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
 
     private fun isRecordingState() = _state.value is VoiceUiState.Recording || _state.value is VoiceUiState.Pinned
 
-    private fun combined(partial: String) =
-        listOf(accumulated, partial).filter { it.isNotBlank() }.joinToString(" ")
+    /** Setzt Textstücke mit genau einem Leerzeichen zusammen (nichts Leeres, kein Doppelleerzeichen). */
+    private fun join(vararg parts: String) =
+        parts.map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
 
-    private fun setLiveText(text: String) {
-        lastPartialText = text
+    private fun liveText() = join(committed, currentPartial)
+
+    private fun publishLiveText(paused: Boolean) {
+        val text = liveText()
         _state.value = when (val s = _state.value) {
-            is VoiceUiState.Recording -> VoiceUiState.Recording(text)
+            is VoiceUiState.Recording -> VoiceUiState.Recording(text, paused)
             is VoiceUiState.Pinned -> VoiceUiState.Pinned(text)
             else -> s
         }
     }
 
-    private fun restartRecognizer() {
+    /** Beendet die laufende Sitzung: das Beste (final, sonst letzter Teiltext) kommt in den Puffer. */
+    private fun endSession(finalText: String?) {
+        committed = join(committed, finalText?.takeIf { it.isNotBlank() } ?: currentPartial)
+        currentPartial = ""
+        listening = false
+    }
+
+    /** Nach einer Pause (Ergebnis oder Stille): Text zeigen und die nächste Sitzung starten. */
+    private fun resumeAfterSession() {
+        publishLiveText(paused = true)
+        scheduleRestart(delayMs = (150L + 100L * silenceStreak).coerceAtMost(1_000L))
+    }
+
+    private fun scheduleRestart(delayMs: Long) {
         val mySession = session
+        val myToken = ++restartToken
         viewModelScope.launch {
-            delay(150)
-            if (mySession == session && !stopping && isRecordingState()) controller.start()
+            delay(delayMs)
+            if (mySession == session && myToken == restartToken && !stopping && isRecordingState()) {
+                listening = true
+                controller.start()
+            }
         }
     }
 
-    /** [continuous] = true für den Hinzufügen-Button: Sprechpausen beenden die Aufnahme nicht. */
-    fun startRecording(continuous: Boolean = false) {
+    private fun handleError(message: String, code: Int) {
+        // Ein späteres ERROR_CLIENT nach unserem eigenen stop()/cancel() ist kein echter Fehler.
+        if (code == ERROR_CLIENT && System.currentTimeMillis() - lastAbortAt < ABORT_GRACE_MS) return
+        val silence = code == ERROR_SPEECH_TIMEOUT || code == ERROR_NO_MATCH
+        endSession(null)
+        when {
+            stopping -> {
+                // Loslassen/Senden: das bisher Gesagte senden, nicht verwerfen.
+                if (committed.isNotBlank()) finishRecording(committed)
+                else _state.value = if (silence) VoiceUiState.Idle else VoiceUiState.Error("", message)
+            }
+            silence -> {
+                // Pause: weiter zuhören, Text bleibt erhalten.
+                silenceStreak++
+                resumeAfterSession()
+            }
+            code !in FATAL_ERRORS && ++errorStreak <= MAX_ERROR_RETRIES -> {
+                // Vorübergehend (Mikrofon belegt, Netz, Server): ein paar Mal erneut versuchen.
+                publishLiveText(paused = true)
+                scheduleRestart(delayMs = 500L * errorStreak)
+            }
+            else -> {
+                // Echter Fehler: Text behalten, Hinweis zeigen; Senden bleibt möglich.
+                _state.value = VoiceUiState.Error(committed, message)
+            }
+        }
+    }
+
+    /** Startet eine neue Aufnahme. Sprechpausen beenden sie nie (siehe Kommentar oben). */
+    fun startRecording() {
         session++
-        this.continuous = continuous
         stopping = false
-        accumulated = ""
-        restartFailures = 0
-        lastPartialText = ""
+        committed = ""
+        currentPartial = ""
+        silenceStreak = 0
+        errorStreak = 0
+        listening = true
         _state.value = VoiceUiState.Recording("")
         controller.start()
     }
@@ -147,7 +192,10 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
     fun cancelRecording() {
         session++
         stopping = true
-        accumulated = ""
+        committed = ""
+        currentPartial = ""
+        listening = false
+        lastAbortAt = System.currentTimeMillis()
         controller.cancel()
         _state.value = VoiceUiState.Idle
     }
@@ -156,18 +204,31 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
         _state.value = VoiceUiState.Error("", "Spracherkennung auf diesem Gerät nicht verfügbar")
     }
 
-    // Loslassen/Senden ruft stop() auf, aber manche Geräte liefern danach nie onResults. Als
-    // Absicherung fällt stopAndSend() nach kurzer Wartezeit auf lastPartialText zurück, damit
-    // das Gesagte nie verloren geht (siehe spec-v1.md Fehlerfall).
+    // Loslassen/Senden. Läuft gerade keine Sitzung (Pause zwischen zwei Sitzungen), wird sofort
+    // mit dem Puffer weitergemacht. Sonst ruft stop() das Ergebnis ab; manche Geräte liefern
+    // danach nie onResults, deshalb fällt es nach kurzer Wartezeit auf Puffer + letzten Teiltext
+    // zurück, damit das Gesagte nie verloren geht (siehe spec-v1.md Fehlerfall).
     fun stopAndSend() {
+        if (!isRecordingState() || stopping) return
         stopping = true
+        restartToken++
+        if (!listening) {
+            sendCollected()
+            return
+        }
+        lastAbortAt = System.currentTimeMillis()
         controller.stop()
         viewModelScope.launch {
             delay(1500)
-            if (_state.value is VoiceUiState.Recording || _state.value is VoiceUiState.Pinned) {
-                finishRecording(lastPartialText)
+            if (isRecordingState()) {
+                endSession(null)
+                sendCollected()
             }
         }
+    }
+
+    private fun sendCollected() {
+        if (committed.isNotBlank()) finishRecording(committed) else _state.value = VoiceUiState.Idle
     }
 
     fun dismiss() {

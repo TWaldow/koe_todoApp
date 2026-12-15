@@ -239,7 +239,7 @@ Ruhige Ansicht, kein Ordner. Umschalter „Heute | Morgen“ (Standard Heute).
 ### Hinzufügen-Button (unten rechts, rund, schwebend)
 - **Tippen:** manuelles Formular.
 - **Gedrückt halten:** Aufnahme, Loslassen sendet. Der Button morpht zur gestreckten Form (56 → 84 dp) mit welligem Rand, dessen Amplitude dem Pegel folgt.
-- **Sprechpausen** beenden die Aufnahme nicht: Bei Stille startet die Erkennung neu und hängt Text an. Enden tut sie nur durch Loslassen, Senden oder Abbrechen.
+- **Aufnahme-Regel (überall gleich, auch Aufnahme-Screen):** Eine Aufnahme sammelt alles Gesagte, bis der Nutzer Senden oder Abbrechen wählt (beim gehaltenen Button: loslässt oder verwirft). Stille beendet sie nie und löscht nie Text; die Erkennung startet bei Pausen automatisch neu und hängt neuen Text an. Bei einem echten Fehler (Mikrofon belegt, Berechtigung, Erkennung dauerhaft defekt) bleibt der bisherige Text stehen, mit Hinweis; Senden bleibt möglich.
 - **Nach links wischen = verwerfen:** Mülleimer-Ziel links (ca. ⅔ des Wegs); am Ziel wird es rot und größer (Haptik), Loslassen verwirft (Button wird eingesaugt). Zurückschieben = weiter aufnehmen.
 - **Hochschieben = fixieren:** Der Button folgt dem Finger bis zur Lock-Schwelle und teilt sich federnd in zwei Kreise: Senden (gefüllt in Ordnerfarbe, Haken je nach Kontrast) und Abbrechen (Umriss, X). Danach wieder ein Button. Hoch und links schließen sich aus: Die erste klare Richtung gilt.
 - **Live-Text-Blase** hängt am Button und wandert mit.
@@ -287,7 +287,7 @@ Gemeinsam: Jede Info erscheint nur in einem Widget, keine Routinen-Ansicht, Glas
 ### Aufnahme-Screen (Widget und App-Shortcut)
 - Eigene transparente Activity (`RecordActivity`), eigener Task, nicht in den Recents. Startet sofort die Aufnahme, gleiche Logik wie der Hinzufügen-Button (gemeinsames ViewModel). Ordner immer „Allgemein“; Haiku ordnet über die Ordnernamen zu.
 - **App-Shortcut „Aufnahme“** (Gedrückthalten des App-Icons) öffnet denselben Screen; der Schalter in den Einstellungen fügt ihn hinzu oder entfernt ihn und wird beim Start abgeglichen.
-- Ablauf: Live-Teiltext und Pegel, Buttons „Senden“/„Abbrechen“ → `/voice-todos/correct` → Bestätigung → `/voice-todos` → kurzes Ergebnis („2 Todos angelegt“, `skipped` wird gezeigt) → schließt nach ca. 2 s. Bei Fehler bleibt das Transkript („Erneut senden“) und der Screen schließt nicht von selbst.
+- Ablauf: Live-Teiltext und Pegel (in Sprechpausen dezent „Ich höre weiter zu …“), Buttons „Senden“/„Abbrechen“ sind die einzigen Wege, die Aufnahme zu beenden → `/voice-todos/correct` → Bestätigung → `/voice-todos` → kurzes Ergebnis („2 Todos angelegt“, `skipped` wird gezeigt) → schließt nach ca. 2 s. Bei Fehler bleibt das Transkript („Erneut senden“) und der Screen schließt nicht von selbst.
 - **Design „Glass“:** schwebende, abgerundete Karte unten mittig in der Glas-Variante des auslösenden Widgets (Shortcut: Weißes Glas), Text/Icons/Pegel passen sich der Variante an. Dahinter abgedunkelt, ab Android 12 weichgezeichnet (abschaltbar im Labor). Senden gefüllt in Themen-Akzentfarbe, Abbrechen als Umriss. Tippen neben die Karte bricht ab (mit Rückfrage, wenn schon ein Transkript da ist).
 - Fehlt die Mikrofon-Berechtigung, fragt der Screen selbst; bei dauerhafter Ablehnung ein Hinweis mit Button zu den App-Einstellungen.
 
