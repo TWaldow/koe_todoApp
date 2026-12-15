@@ -6,6 +6,7 @@ import com.twaldow.koe.data.repository.FolderRepository
 import com.twaldow.koe.data.repository.TodoRepository
 import com.twaldow.koe.data.settings.NotificationSettings
 import com.twaldow.koe.data.settings.NotificationType
+import com.twaldow.koe.domain.model.PlanDay
 import com.twaldow.koe.domain.model.Todo
 import com.twaldow.koe.widget.resolveFolder
 import kotlinx.coroutines.CancellationException
@@ -70,27 +71,32 @@ internal object NotificationRunner {
         return resolveFolder(folders.sortedBy { it.position }, NotificationSettings.planFolderId(context))?.id
     }
 
-    private suspend fun plan(context: Context): Boolean {
-        val folderId = planFolderId(context) ?: return false
-        NotificationBuilder.postPlan(context, NotificationPhrases.pick(context, "plan", NotificationPhrases.PLAN), folderId)
+    private fun plan(context: Context): Boolean {
+        NotificationBuilder.postPlan(context, NotificationPhrases.pick(context, "plan", NotificationPhrases.PLAN))
         return true
     }
 
     private suspend fun tomorrow(context: Context): Boolean {
-        val folderId = planFolderId(context) ?: return false
         val repo = TodoRepository()
         // Zuerst Dringende mit Deadline <= morgen (inkl. überfällig), dann der Rest des Ordners.
         val urgent = repo.getUrgentTodos(withinDays = 1)
             .filter { !it.isDone }
             .sortedWith(compareBy<Todo>({ it.dueDate ?: LocalDate.MAX }, { !it.important }))
-        val rest = repo.getTodosForFolder(folderId).filter { !it.isDone }
+        // Dahinter die für morgen Geplanten; nur wenn nichts geplant ist, wie bisher die offenen
+        // Todos des Planungsordners.
+        val planned = repo.getPlannedTodos(PlanDay.TOMORROW).filter { !it.isDone }
+        val rest = if (planned.isNotEmpty()) {
+            planned
+        } else {
+            val folderId = planFolderId(context)
+            if (folderId != null) repo.getTodosForFolder(folderId).filter { !it.isDone } else emptyList()
+        }
         val items = (urgent + rest).distinctBy { it.id }
         if (items.isEmpty()) return false
         NotificationBuilder.postTomorrow(
             context,
             NotificationPhrases.pick(context, "tomorrow", NotificationPhrases.TOMORROW_TITLE),
             items.map { it.text },
-            folderId,
         )
         return true
     }

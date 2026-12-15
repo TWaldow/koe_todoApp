@@ -13,7 +13,7 @@ from app.models import Folder, ServerSettings, Todo
 
 from app.auth import require_token
 from app import recurrence
-from app.serializers import to_read, logical_now
+from app.serializers import to_read, logical_now, plan_date
 
 router = APIRouter(prefix="/todos", tags=["todos"], dependencies=[Depends(require_token)])
 # ---------- Hilfsfunktionen (wandern später nach recurrence.py) ----------
@@ -122,6 +122,83 @@ def list_urgent(
     return [to_read(t, today, day_start) for t in todos]
 
 
+def _sorted_open_first(todos: list[Todo], today: date, day_start: datetime) -> list[Todo]:
+    """Standardsortierung (spec-v1.md Abschnitt 2): wichtig, Deadline, Alter; Erledigte ans Ende."""
+    todos.sort(
+        key=lambda t: (
+            recurrence.is_done(t, today, day_start),
+            not t.important,
+            t.due_date is None,
+            t.due_date or date.max,
+            t.created_at,
+            t.id,
+        )
+    )
+    return todos
+
+
+@router.get("/planned", response_model=list[schemas.TodoRead])
+def list_planned(day: Literal["today", "tomorrow"], db: Session = Depends(get_db)):
+    """Fokus-Ansicht: einmalige Todos mit `planned_for` = dieser logische Tag. Offene zuerst,
+    bei `today` dahinter die heute erledigten. Ein vergangener Plan zählt nicht (er matcht
+    nie `planned_for == Tag`), daher kein Reset-Job."""
+    today, day_start = logical_now(db)
+    stmt = select(Todo).where(
+        Todo.recurrence == Recurrence.NONE,
+        Todo.planned_for == plan_date(today, day),
+    )
+    if day == "today":
+        stmt = stmt.where(or_(Todo.completed_at.is_(None), Todo.completed_at >= day_start))
+    else:
+        stmt = stmt.where(Todo.completed_at.is_(None))
+    todos = _sorted_open_first(list(db.scalars(stmt).all()), today, day_start)
+    return [to_read(t, today, day_start) for t in todos]
+
+
+SUGGESTION_DAYS = 7
+SUGGESTION_LIMIT = 10
+
+
+@router.get("/suggestions", response_model=list[schemas.TodoRead])
+def list_suggestions(db: Session = Depends(get_db)):
+    """Vorschläge für Morgen: offene einmalige Todos aller Ordner mit Deadline in den nächsten
+    7 Tagen (inkl. überfällig), max. 10. Dringend+wichtig, dringend, wichtig, normal; innerhalb
+    nach `due_date`. Enthält auch bereits Eingeplante (`planned_for` zeigt das)."""
+    today, day_start = logical_now(db)
+    urgent_days = db.get(ServerSettings, 1).urgent_days
+    todos = db.scalars(
+        select(Todo).where(
+            Todo.recurrence == Recurrence.NONE,
+            Todo.completed_at.is_(None),
+            Todo.due_type == DueType.DEADLINE,
+            Todo.due_date <= today + timedelta(days=SUGGESTION_DAYS),
+        )
+    ).all()
+
+    def rank(t: Todo) -> int:
+        urgent = t.due_date <= today + timedelta(days=urgent_days)
+        return 0 if urgent and t.important else 1 if urgent else 2 if t.important else 3
+
+    todos = sorted(todos, key=lambda t: (rank(t), t.due_date, t.created_at, t.id))[:SUGGESTION_LIMIT]
+    return [to_read(t, today, day_start) for t in todos]
+
+
+@router.get("/open", response_model=list[schemas.TodoRead])
+def list_open(db: Session = Depends(get_db)):
+    """Alle offenen einmaligen Todos aller Ordner („Alle offenen“), nach Ordner-`position`,
+    dann Standardsortierung."""
+    today, day_start = logical_now(db)
+    rows = db.execute(
+        select(Todo, Folder.position)
+        .join(Folder, Folder.id == Todo.folder_id)
+        .where(Todo.recurrence == Recurrence.NONE, Todo.completed_at.is_(None))
+    ).all()
+    position = {t.id: p for t, p in rows}
+    todos = _sorted_open_first([t for t, _ in rows], today, day_start)
+    todos.sort(key=lambda t: (position[t.id], t.folder_id))  # stabil: Standardsortierung bleibt
+    return [to_read(t, today, day_start) for t in todos]
+
+
 # ---------- Anlegen / Ändern / Löschen ----------
 
 @router.post("", response_model=schemas.TodoRead, status_code=status.HTTP_201_CREATED)
@@ -198,6 +275,8 @@ def update_todo(todo_id: int, data: schemas.TodoUpdate, db: Session = Depends(ge
 
     for field, value in changes.items():
         setattr(todo, field, value)
+    if todo.recurrence != Recurrence.NONE:
+        todo.planned_for = None  # Routinen laufen von selbst, werden nie eingeplant
 
     db.commit()
     db.refresh(todo)
@@ -210,6 +289,25 @@ def delete_todo(todo_id: int, db: Session = Depends(get_db)):
     todo = get_todo_or_404(db, todo_id)
     db.delete(todo)
     db.commit()
+
+
+# ---------- Einplanen ----------
+
+@router.post("/{todo_id}/plan", response_model=schemas.TodoRead)
+def plan_todo(todo_id: int, data: schemas.PlanRequest, db: Session = Depends(get_db)):
+    """Fokus-Ansicht: für heute/morgen einplanen oder (`day = null`) wieder austragen.
+    Ein Todo ist nur an einem Tag geplant, neues Einplanen überschreibt. Nur einmalige Todos."""
+    todo = get_todo_or_404(db, todo_id)
+    if data.day is not None and todo.recurrence != Recurrence.NONE:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Recurring todos cannot be planned",
+        )
+    today, day_start = logical_now(db)
+    todo.planned_for = plan_date(today, data.day)
+    db.commit()
+    db.refresh(todo)
+    return to_read(todo, today, day_start)
 
 
 # ---------- Abhaken ----------

@@ -6,6 +6,7 @@ import com.twaldow.koe.data.remote.dto.FolderCreateRequest
 import com.twaldow.koe.data.remote.dto.FolderDto
 import com.twaldow.koe.data.remote.dto.FolderUpdateRequest
 import com.twaldow.koe.data.remote.dto.HealthDto
+import com.twaldow.koe.data.remote.dto.PlanRequest
 import com.twaldow.koe.data.remote.dto.SettingsDto
 import com.twaldow.koe.data.remote.dto.SettingsUpdateRequest
 import com.twaldow.koe.data.remote.dto.TodoCreateRequest
@@ -46,6 +47,18 @@ interface KoeApi {
         @Query("folder_id") folderId: Int? = null,
         @Query("within_days") withinDays: Int? = null,
     ): List<TodoDto>
+
+    @GET("todos/planned")
+    suspend fun getPlannedTodos(@Query("day") day: String): List<TodoDto>
+
+    @GET("todos/suggestions")
+    suspend fun getSuggestions(): List<TodoDto>
+
+    @GET("todos/open")
+    suspend fun getOpenTodos(): List<TodoDto>
+
+    @POST("todos/{id}/plan")
+    suspend fun planTodo(@Path("id") id: Int, @Body body: PlanRequest): TodoDto
 
     @POST("todos")
     suspend fun createTodo(@Body body: TodoCreateRequest): TodoDto

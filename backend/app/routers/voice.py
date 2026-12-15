@@ -12,7 +12,7 @@ from app.color_palette import DEFAULT_COLOR_FAMILY, DEFAULT_COLOR_SHADE
 from app.database import get_db
 from app.enums import DueType, Recurrence
 from app.models import Folder, ServerSettings, Todo
-from app.serializers import to_read, logical_now
+from app.serializers import to_read, logical_now, plan_date
 from app import claude_client
 
 import anthropic
@@ -52,6 +52,8 @@ def create_voice_todos(data: schemas.VoiceRequest, db: Session = Depends(get_db)
     # Ohne erkennbaren Ordner: aktueller Ordner, sonst "Allgemein" (per is_system gesucht,
     # da "Allgemein" umbenannt werden darf) - ein angelegtes Todo muss immer einen Ordner haben.
     default_folder_id = data.folder_id if current_folder else system_folder_id
+
+    logical_today, _ = logical_now(db)
 
     log.debug("Transkript-Länge: %d", len(data.text))
     start = time.perf_counter()
@@ -126,6 +128,8 @@ def create_voice_todos(data: schemas.VoiceRequest, db: Session = Depends(get_db)
             recurrence_anchor=today if recurrence != Recurrence.NONE else None,
             due_type=DueType(due_type) if due_type else None,
             due_date=item.get("due_date"),
+            # Fokus-Ansicht: nur einmalige Todos werden direkt eingeplant.
+            planned_for=plan_date(logical_today, data.plan) if recurrence == Recurrence.NONE else None,
         )
         db.add(todo)
         created.append(todo)

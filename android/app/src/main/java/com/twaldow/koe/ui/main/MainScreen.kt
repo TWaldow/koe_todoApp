@@ -98,6 +98,10 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.twaldow.koe.data.repository.FolderRepository
 import com.twaldow.koe.domain.model.Folder
+import com.twaldow.koe.domain.model.PlanDay
+import com.twaldow.koe.ui.focus.FocusPage
+import com.twaldow.koe.viewmodel.FocusViewModel
+import androidx.compose.material.icons.filled.Star
 import com.twaldow.koe.domain.model.Todo
 import com.twaldow.koe.ui.common.SystemBarIcons
 import com.twaldow.koe.ui.common.floatingPress
@@ -130,10 +134,12 @@ private const val NAV_DEBOUNCE_MS = 400L
 fun MainScreen(
     navController: NavHostController,
     viewModel: MainViewModel,
+    focusViewModel: FocusViewModel,
     modifier: Modifier = Modifier,
     folderRepository: FolderRepository = FolderRepository(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val focusState by focusViewModel.state.collectAsState()
     val folders = uiState.folders
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -151,6 +157,8 @@ fun MainScreen(
     // Sidebar ist weg (spec-v1.md §4 "Kapsel"/"Hub") - die Kapsel ist jetzt der einzige
     // Zugang zu allem ausser der Liste selbst.
     var hubOpen by remember { mutableStateOf(false) }
+    // Ob der Pager gerade auf der Fokus-Seite (Seite 0) steht - der Hinzufügen-Button richtet sich danach.
+    var focusPageActive by remember { mutableStateOf(false) }
     var editingFolder by remember { mutableStateOf<Folder?>(null) }
     var showCreateFolderDialog by remember { mutableStateOf(false) }
     // Schuetzt gegen schnelles Doppel-Tippen auf Hub-Eintraege (Navigation/Ordnerwechsel) -
@@ -191,11 +199,13 @@ fun MainScreen(
 
     fun onEdit(todo: Todo) {
         viewModel.pendingEditTodo = todo
+        viewModel.pendingPlan = null
         navController.navigate("edit_todo") { launchSingleTop = true }
     }
 
-    fun onAdd() {
+    fun onAdd(plan: PlanDay? = null) {
         viewModel.pendingEditTodo = null
+        viewModel.pendingPlan = plan
         navController.navigate("edit_todo") { launchSingleTop = true }
     }
 
@@ -234,11 +244,18 @@ fun MainScreen(
         contentWindowInsets = WindowInsets.safeDrawing.exclude(WindowInsets.statusBars),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
+            // Auf der Fokus-Seite plant der Button direkt für den aktiven Modus ein; der Ordner kommt
+            // dann von Haiku bzw. ist der System-Ordner (folderId = null).
             VoiceAddButton(
-                folderId = uiState.currentFolder?.id,
-                folderColorHex = uiState.currentFolder?.colorHex ?: ColorFamily.STEEL.hex(1),
-                onManualAdd = { onAdd() },
-                onCreated = { viewModel.refresh() },
+                folderId = if (focusPageActive) null else uiState.currentFolder?.id,
+                folderColorHex = if (focusPageActive) colorToHex(MaterialTheme.colorScheme.primary)
+                else uiState.currentFolder?.colorHex ?: ColorFamily.STEEL.hex(1),
+                onManualAdd = { onAdd(if (focusPageActive) focusState.mode else null) },
+                onCreated = {
+                    viewModel.refresh()
+                    focusViewModel.refresh()
+                },
+                plan = if (focusPageActive) focusState.mode else null,
             )
         },
     ) { padding ->
@@ -302,21 +319,40 @@ fun MainScreen(
             return@Scaffold
         }
 
-        val pagerState = rememberPagerState(initialPage = 0) { folders.size }
+        // Seite 0 = Fokus-Ansicht (links vom ersten Ordner), Seite n + 1 = n-ter Ordner. Der App-Start
+        // bleibt auf dem ersten Ordner (Seite 1).
+        val pagerState = rememberPagerState(initialPage = 1) { folders.size + 1 }
+        val neutralColor = MaterialTheme.colorScheme.surfaceVariant
         // Widget-Tipp: im gewünschten Ordner öffnen (siehe MainActivity.EXTRA_FOLDER_ID).
         val pendingFolderId by viewModel.pendingFolderId.collectAsState()
         LaunchedEffect(pendingFolderId, folders) {
             val target = pendingFolderId ?: return@LaunchedEffect
             val index = folders.indexOfFirst { it.id == target }
-            if (index >= 0) pagerState.scrollToPage(index)
+            if (index >= 0) pagerState.scrollToPage(index + 1)
             viewModel.consumePendingFolder()
         }
+        // Benachrichtigung (Planen / Morgen steht an): Fokus-Seite direkt im gewünschten Modus öffnen.
+        val focusRequest by focusViewModel.focusRequest.collectAsState()
+        LaunchedEffect(focusRequest) {
+            if (focusRequest == null) return@LaunchedEffect
+            hubOpen = false
+            pagerState.scrollToPage(0)
+            focusViewModel.consumeFocusRequest()
+        }
+        // Schon vor dem ersten Wischen laden, damit die Fokus-Seite nicht leer hereinkommt.
+        LaunchedEffect(Unit) { focusViewModel.refresh() }
         LaunchedEffect(pagerState.currentPage) {
-            viewModel.selectFolder(pagerState.currentPage)
+            val page = pagerState.currentPage
+            focusPageActive = page == 0
+            if (page == 0) focusViewModel.refresh() else viewModel.selectFolder(page - 1)
         }
         // Icon-Kontrast der Statusleiste richtet sich nach der aktuellen (nicht der beim
-        // Swipen geblendeten) Ordnerfarbe - aktualisiert sich damit beim Ordnerwechsel.
-        SystemBarIcons(useDarkIcons = needsDarkText(folders[pagerState.currentPage].colorHex))
+        // Swipen geblendeten) Kapselfarbe - aktualisiert sich damit beim Seitenwechsel.
+        SystemBarIcons(
+            useDarkIcons = needsDarkText(
+                if (pagerState.currentPage == 0) colorToHex(neutralColor) else folders[pagerState.currentPage - 1].colorHex,
+            ),
+        )
 
         fun selectFolderAndClose(folder: Folder) {
             if (isNavBusy) return
@@ -324,7 +360,18 @@ fun MainScreen(
             hubOpen = false
             val index = folders.indexOfFirst { it.id == folder.id }
             scope.launch {
-                if (index >= 0) pagerState.animateScrollToPage(index)
+                if (index >= 0) pagerState.animateScrollToPage(index + 1)
+                delay(NAV_DEBOUNCE_MS)
+                isNavBusy = false
+            }
+        }
+
+        fun selectFocusAndClose() {
+            if (isNavBusy) return
+            isNavBusy = true
+            hubOpen = false
+            scope.launch {
+                pagerState.animateScrollToPage(0)
                 delay(NAV_DEBOUNCE_MS)
                 isNavBusy = false
             }
@@ -332,11 +379,15 @@ fun MainScreen(
 
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             Column(modifier = Modifier.fillMaxSize()) {
+                val onEditCurrentFolder: (() -> Unit)? =
+                    if (pagerState.currentPage == 0) null else ({ editingFolder = folders[pagerState.currentPage - 1] })
                 FolderHeader(
                     folders = folders,
                     pagerState = pagerState,
+                    focusLabel = if (focusState.mode == PlanDay.TODAY) "Heute" else "Morgen",
+                    neutralColor = neutralColor,
                     onOpenHub = { hubOpen = true },
-                    onEditFolder = { editingFolder = folders[pagerState.currentPage] },
+                    onEditFolder = onEditCurrentFolder,
                 )
 
                 // Keine eigene Rundung/Fläche mehr hier - der schwebende Look kommt vom Header
@@ -350,8 +401,18 @@ fun MainScreen(
                         // Ruhiger Ordnerwechsel: bereits geladene Ordner (aktuell oder aus dem
                         // Cache, z. B. die Nachbarseite beim Wischen) erscheinen ohne Ladeanzeige;
                         // ein Ordner ohne Daten bleibt leer, bis ein Ladekreis nach > 300 ms nötig wird.
-                        val folder = folders[page]
-                        val isCurrent = page == uiState.currentFolderIndex
+                        if (page == 0) {
+                            FocusPage(
+                                state = focusState,
+                                folders = folders,
+                                viewModel = focusViewModel,
+                                snackbarHostState = snackbarHostState,
+                                onEdit = ::onEdit,
+                            )
+                            return@HorizontalPager
+                        }
+                        val folder = folders[page - 1]
+                        val isCurrent = page - 1 == uiState.currentFolderIndex
                         val pageState = when {
                             isCurrent && uiState.loadedFolderId == folder.id -> uiState
                             !isCurrent -> uiState.folderCache[folder.id]?.let {
@@ -386,7 +447,9 @@ fun MainScreen(
             ) {
                 NavigationHub(
                     folders = folders,
-                    currentFolderId = folders.getOrNull(pagerState.currentPage)?.id,
+                    currentFolderId = folders.getOrNull(pagerState.currentPage - 1)?.id,
+                    focusSelected = pagerState.currentPage == 0,
+                    onSelectFocus = ::selectFocusAndClose,
                     onClose = { hubOpen = false },
                     onSelectFolder = ::selectFolderAndClose,
                     onLongPressFolder = { folder -> editingFolder = folder },
@@ -452,18 +515,23 @@ private const val HUB_SWIPE_CLOSE_THRESHOLD_DP = 48f
 private fun FolderHeader(
     folders: List<Folder>,
     pagerState: PagerState,
+    focusLabel: String,
+    neutralColor: Color,
     onOpenHub: () -> Unit,
-    onEditFolder: () -> Unit,
+    onEditFolder: (() -> Unit)?,
 ) {
+    // Seite 0 ist die Fokus-Seite (neutrale Kapsel, "Heute"/"Morgen"), Seite n + 1 der n-te Ordner.
+    fun pageColor(page: Int): Color = if (page == 0) neutralColor else parseColor(folders[page - 1].colorHex)
+    val pageCount = folders.size + 1
     val currentPage = pagerState.currentPage
     val pageOffset = pagerState.currentPageOffsetFraction
-    val neighborPage = (currentPage + (if (pageOffset >= 0f) 1 else -1)).coerceIn(0, folders.lastIndex)
+    val neighborPage = (currentPage + (if (pageOffset >= 0f) 1 else -1)).coerceIn(0, pageCount - 1)
     val blendFraction = pageOffset.coerceIn(-1f, 1f).let { if (it < 0f) -it else it }
 
-    val currentFolder = folders[currentPage]
-    val backgroundColor = lerp(parseColor(currentFolder.colorHex), parseColor(folders[neighborPage].colorHex), blendFraction)
+    val backgroundColor = lerp(pageColor(currentPage), pageColor(neighborPage), blendFraction)
     val backgroundHex = colorToHex(backgroundColor)
     val contentColor = if (needsDarkText(backgroundHex)) Color.Black else Color.White
+    val title = if (currentPage == 0) focusLabel else folders[currentPage - 1].name
     // Kapselartiger, schwebender Header statt flacher Farbfläche (spec-v1.md §4): abgerundeter
     // Unterrand + weicher Schatten statt der früheren Liste mit eigenen runden Oberkanten.
     CapsuleContainer(backgroundColor = backgroundColor, onOpenHub = onOpenHub, onEditFolder = onEditFolder) {
@@ -474,18 +542,21 @@ private fun FolderHeader(
                 .padding(top = 8.dp, bottom = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(text = currentFolder.name, style = MaterialTheme.typography.headlineMedium, color = contentColor)
-            if (folders.size > 1) {
-                Row(modifier = Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val fractionalPage = currentPage + pageOffset
-                    repeat(folders.size) { index ->
-                        val activeAmount = (1f - (fractionalPage - index).let { if (it < 0f) -it else it }).coerceIn(0f, 1f)
-                        val dotColor = lerp(contentColor.copy(alpha = 0.4f), contentColor, activeAmount)
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .background(dotColor, CircleShape)
-                        )
+            Text(text = title, style = MaterialTheme.typography.headlineMedium, color = contentColor)
+            Row(
+                modifier = Modifier.padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val fractionalPage = currentPage + pageOffset
+                repeat(pageCount) { index ->
+                    val activeAmount = (1f - (fractionalPage - index).let { if (it < 0f) -it else it }).coerceIn(0f, 1f)
+                    val dotColor = lerp(contentColor.copy(alpha = 0.4f), contentColor, activeAmount)
+                    if (index == 0) {
+                        // Eigenes Symbol für die Fokus-Seite.
+                        Icon(Icons.Filled.Star, contentDescription = "Fokus", tint = dotColor, modifier = Modifier.size(10.dp))
+                    } else {
+                        Box(modifier = Modifier.size(6.dp).background(dotColor, CircleShape))
                     }
                 }
             }
@@ -607,6 +678,9 @@ private fun NavigationHub(
     onOpenTailscale: () -> Unit,
     errorMessage: String?,
     showOpenTailscale: Boolean,
+    /** Chip "Heute" ganz vorne (Fokus-Seite); null = ohne (Hub ohne Ordner). */
+    onSelectFocus: (() -> Unit)? = null,
+    focusSelected: Boolean = false,
 ) {
     val panelShape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
     val darkTheme = LocalKoeDarkTheme.current
@@ -658,6 +732,7 @@ private fun NavigationHub(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    if (onSelectFocus != null) FocusChip(selected = focusSelected, onClick = onSelectFocus)
                     folders.forEach { folder ->
                         FolderChip(
                             folder = folder,
@@ -727,6 +802,25 @@ private fun FolderChip(
             Icon(Icons.Filled.Check, contentDescription = null, tint = contentColor, modifier = Modifier.size(16.dp))
         }
         Text(folder.name, color = contentColor)
+    }
+}
+
+/** "Heute" ganz vorne im Hub: neutral (Theme-Rolle), mit Stern wie im Punkte-Indikator. */
+@Composable
+private fun FocusChip(selected: Boolean, onClick: () -> Unit) {
+    val background = MaterialTheme.colorScheme.surfaceVariant
+    val contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(background)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(if (selected) Icons.Filled.Check else Icons.Filled.Star, contentDescription = null, tint = contentColor, modifier = Modifier.size(16.dp))
+        Text("Heute", color = contentColor)
     }
 }
 
@@ -977,7 +1071,7 @@ private fun TodoRow(
     }
 }
 
-private fun deadlineLabelText(days: Int): String = when {
+internal fun deadlineLabelText(days: Int): String = when {
     days < 0 -> "seit ${-days} Tagen überfällig"
     days == 0 -> "heute fällig"
     else -> "noch $days Tage"
@@ -989,7 +1083,7 @@ private fun deadlineLabelText(days: Int): String = when {
  * Kurz (< 300 ms, siehe `quickSpec`), kein Bounce.
  */
 @Composable
-private fun TodoCheckbox(progress: Float, color: Color, checkColor: Color) {
+internal fun TodoCheckbox(progress: Float, color: Color, checkColor: Color) {
     val p = progress.coerceIn(0f, 1f)
     Canvas(modifier = Modifier.size(24.dp)) {
         val stroke = 2.dp.toPx()

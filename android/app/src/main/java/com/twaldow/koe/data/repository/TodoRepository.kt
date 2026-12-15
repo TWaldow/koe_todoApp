@@ -2,10 +2,12 @@ package com.twaldow.koe.data.repository
 
 import com.twaldow.koe.data.remote.KoeApi
 import com.twaldow.koe.data.remote.NetworkModule
+import com.twaldow.koe.data.remote.dto.PlanRequest
 import com.twaldow.koe.data.remote.dto.TodoCreateRequest
 import com.twaldow.koe.data.remote.dto.TodoUpdateRequest
 import com.twaldow.koe.domain.mapper.toDomain
 import com.twaldow.koe.domain.model.DueType
+import com.twaldow.koe.domain.model.PlanDay
 import com.twaldow.koe.domain.model.Recurrence
 import com.twaldow.koe.domain.model.Todo
 import java.time.LocalDate
@@ -55,6 +57,19 @@ class TodoRepository(private val api: KoeApi = NetworkModule.api) {
             dueDate = dueDate?.toString(),
         )
     ).toDomain()
+
+    suspend fun getRoutineTodos(): List<Todo> = api.getRoutineTodos().map { it.toDomain() }
+
+    /** Fokus-Ansicht: für [day] eingeplante Todos (offene zuerst, bei heute dahinter die erledigten). */
+    suspend fun getPlannedTodos(day: PlanDay): List<Todo> = api.getPlannedTodos(day.key).map { it.toDomain() }
+
+    suspend fun getSuggestions(): List<Todo> = api.getSuggestions().map { it.toDomain() }
+
+    /** Alle offenen einmaligen Todos aller Ordner (nach Ordner-Position, dann Standardsortierung). */
+    suspend fun getOpenTodos(): List<Todo> = api.getOpenTodos().map { it.toDomain() }
+
+    /** [day] = null trägt das Todo wieder aus. */
+    suspend fun planTodo(id: Int, day: PlanDay?): Todo = api.planTodo(id, PlanRequest(day)).toDomain()
 
     suspend fun deleteTodo(id: Int) = api.deleteTodo(id)
 

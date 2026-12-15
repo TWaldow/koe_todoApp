@@ -90,6 +90,9 @@ class MainViewModel(
     /** Zwischenspeicher für den Sprung zum Bearbeiten-Formular - kein echter State (siehe EditTodoScreen). */
     var pendingEditTodo: Todo? = null
 
+    /** Fokus-Seite: Tag, für den ein neu angelegtes Todo gleich eingeplant wird (Zwischenspeicher wie oben). */
+    var pendingPlan: com.twaldow.koe.domain.model.PlanDay? = null
+
     init {
         loadFolders()
         loadUrgentDays()

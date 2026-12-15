@@ -81,6 +81,9 @@ class RecordActivity : ComponentActivity() {
 
         /** Ordner, in den aufgenommen wird (gesetzt von der "Planen"-Benachrichtigung). */
         const val EXTRA_FOLDER_ID = "folder_id"
+
+        /** "today" | "tomorrow": angelegte Todos direkt einplanen (Planen-Benachrichtigung). */
+        const val EXTRA_PLAN = "plan"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -140,6 +143,7 @@ private fun RecordScreen(
         // Ohne Extra "Allgemein" (null); die Planen-Benachrichtigung übergibt den gewählten Ordner.
         val requested = activity.intent.getIntExtra(RecordActivity.EXTRA_FOLDER_ID, -1)
         viewModel.setFolderId(requested.takeIf { it >= 0 })
+        viewModel.setPlan(com.twaldow.koe.domain.model.PlanDay.fromKey(activity.intent.getStringExtra(RecordActivity.EXTRA_PLAN)))
         if (permissionState == MicPermissionState.Granted) {
             if (viewModel.isAvailable) viewModel.startRecording() else viewModel.reportUnavailable()
         } else {
