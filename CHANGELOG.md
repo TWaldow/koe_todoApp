@@ -4,6 +4,11 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe docs/CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.4.4
+
+### Behoben
+- **Aufnahme nach langer Pause:** Nach einer Pause von über ca. 10 s begann der Text von vorn und der bisherige ging verloren. Ursache: Der Recognizer des Handys setzt den Teiltext nach Pausen innerhalb derselben Sitzung auf leer zurück. Jetzt nutzt die App segmentierte Sitzungen und rettet den bisherigen Teiltext in den Puffer, sobald der Recognizer ihn zurücksetzt. Alles Gesagte bleibt bis Senden oder Abbrechen erhalten.
+
 ## v0.4.3
 
 ### Behoben

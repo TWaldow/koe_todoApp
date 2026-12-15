@@ -29,10 +29,6 @@ private fun errorName(code: Int): String = when (code) {
     13 -> "LANGUAGE_UNAVAILABLE"; 14 -> "CANNOT_CHECK_SUPPORT"; else -> "UNBEKANNT"
 }
 
-/** Nur fürs Logging: Funktion:Zeile des Aufrufers (überspringt Setter und diese Hilfe). */
-private fun caller(): String =
-    Throwable().stackTrace.firstOrNull { it.className.contains("VoiceRecordingViewModel") && !it.methodName.startsWith("setCommitted") && it.methodName != "caller" }
-        ?.let { "${it.methodName}:${it.lineNumber}" } ?: "?"
 private const val ERROR_SPEECH_TIMEOUT = android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT
 private const val ERROR_NO_MATCH = android.speech.SpeechRecognizer.ERROR_NO_MATCH
 private const val ERROR_CLIENT = android.speech.SpeechRecognizer.ERROR_CLIENT
@@ -65,14 +61,6 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
     // [committed] - nie verworfen. Stille beendet die Aufnahme nie; solange sie aktiv ist, startet
     // der Recognizer automatisch neu.
     private var committed = ""
-        set(value) {
-            if (field.isNotEmpty() && value.isEmpty()) {
-                Log.w(LOG, "PUFFER GELEERT von ${caller()}")
-            } else if (value != field) {
-                Log.i(LOG, "PUFFER jetzt ${value.length} Zeichen: ‚${value.takeLast(30)}‘")
-            }
-            field = value
-        }
     private var currentPartial = ""
     private var stopping = false
     /** Läuft gerade eine Erkennungs-Sitzung (false in Pausen zwischen zwei Sitzungen)? */
@@ -80,7 +68,6 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
     private var session = 0
     /** Nur fürs Logging: laufende Nummer der Erkennungs-Sitzungen dieser Aufnahme. */
     private var sessionNo = 0
-    private var lastDisplayLen = 0
     private var restartToken = 0
     private var silenceStreak = 0
     private var errorStreak = 0
@@ -98,9 +85,6 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
             if (isRecordingState() && listening) {
                 silenceStreak = 0
                 errorStreak = 0
-                if (text.length < currentPartial.length) {
-                    Log.w(LOG, "TEILTEXT GESCHRUMPFT von ${currentPartial.length} auf ${text.length} Zeichen")
-                }
                 // Der Recognizer setzt den Teiltext nach einer Pause innerhalb derselben Sitzung
                 // zurück (Samsung): den bisherigen Abschnitt vorher in den Puffer retten.
                 if (partialWasReset(currentPartial, text)) commitSegment("ABSCHNITT", currentPartial)
@@ -158,8 +142,6 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
 
     private fun publishLiveText(paused: Boolean) {
         val text = liveText()
-        if (text.length < lastDisplayLen) Log.w(LOG, "ANZEIGE GESCHRUMPFT von $lastDisplayLen auf ${text.length} Zeichen")
-        lastDisplayLen = text.length
         _state.value = when (val s = _state.value) {
             is VoiceUiState.Recording -> VoiceUiState.Recording(text, paused)
             is VoiceUiState.Pinned -> VoiceUiState.Pinned(text)
@@ -185,11 +167,11 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
         if (adopted.isEmpty()) return
         if (committed.endsWith(adopted, ignoreCase = true)) {
             // Schon übernommen (Teiltext wurde vor dem Segment-Ergebnis zurückgesetzt): nicht doppelt.
-            Log.i(LOG, "$kind schon im Puffer, nicht doppelt übernommen")
+            Log.d(LOG, "$kind schon im Puffer, nicht doppelt übernommen")
             return
         }
         committed = join(committed, adopted)
-        Log.i(LOG, "$kind übernommen ${adopted.length} Zeichen")
+        Log.d(LOG, "$kind übernommen ${adopted.length} Zeichen")
     }
 
     /** Beendet die laufende Sitzung: das Beste (final, sonst letzter Teiltext) kommt in den Puffer. */
@@ -208,7 +190,6 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
     }
 
     private fun scheduleRestart(delayMs: Long) {
-        Log.i(LOG, "NEUSTART nach $delayMs ms")
         val mySession = session
         val myToken = ++restartToken
         viewModelScope.launch {
@@ -260,7 +241,6 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
     fun startRecording() {
         Log.i(LOG, "AUFNAHME START")
         sessionNo = 0
-        lastDisplayLen = 0
         session++
         stopping = false
         committed = ""
@@ -280,7 +260,6 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
     /** Bricht eine laufende Aufnahme ab (ohne Ergebnis) und geht zurück auf Idle. */
     fun cancelRecording() {
         if (isRecordingState()) Log.i(LOG, "AUFNAHME ENDE (abgebrochen)")
-        lastDisplayLen = 0
         session++
         stopping = true
         committed = ""
