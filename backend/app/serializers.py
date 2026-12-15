@@ -32,6 +32,7 @@ def to_read(todo: Todo, today: date, day_start: datetime) -> schemas.TodoRead:
     data = {name: getattr(todo, name) for name in schemas.TodoRead.model_fields if hasattr(todo, name)}
     # Ein Plan in der Vergangenheit gilt als nicht geplant (beim Lesen berechnet, kein Reset-Job).
     planned = todo.planned_for if todo.recurrence == Recurrence.NONE else None
+    data["carried_over"] = planned is not None and planned < today and todo.completed_at is None
     if planned is not None and planned < today:
         planned = None
     data["planned_for"] = planned

@@ -225,8 +225,13 @@ class FocusViewModel(
                 .sortedWith(todoDisplayOrder),
             tomorrow = (s.tomorrow.filterNot { it.id == todo.id } + if (day == PlanDay.TOMORROW && !todo.isDone) listOf(updated) else emptyList())
                 .sortedWith(todoDisplayOrder),
-            suggestions = s.suggestions.swap(),
-            open = s.open.swap(),
+            // Für heute Geplante gehören zu Heute und fehlen in Vorschlägen/"Alle offenen" (wie im Backend).
+            suggestions = if (day == PlanDay.TODAY) s.suggestions.filterNot { it.id == todo.id } else s.suggestions.swap(),
+            open = when {
+                day == PlanDay.TODAY -> s.open.filterNot { it.id == todo.id }
+                s.openLoaded && !todo.isDone && s.open.none { it.id == todo.id } -> s.open + updated
+                else -> s.open.swap()
+            },
         )
     }
 }

@@ -92,6 +92,7 @@ import com.twaldow.koe.viewmodel.MainViewModel
 import com.twaldow.koe.viewmodel.ServerStatus
 import com.twaldow.koe.viewmodel.SettingsViewModel
 import com.twaldow.koe.widget.RecordWidgetReceiver
+import com.twaldow.koe.widget.FocusWidgetReceiver
 import com.twaldow.koe.widget.ListWidgetReceiver
 import com.twaldow.koe.widget.UrgentWidgetReceiver
 import java.time.LocalDate
@@ -460,6 +461,12 @@ private fun WidgetSheet(onDismiss: () -> Unit, onPick: (Class<*>) -> Unit) {
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 leadingContent = { Icon(Icons.AutoMirrored.Filled.List, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                 headlineContent = { Text("Liste", style = MaterialTheme.typography.titleMedium) },
+            )
+            ListItem(
+                modifier = Modifier.clickable { onPick(FocusWidgetReceiver::class.java) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                leadingContent = { Icon(Icons.Filled.Star, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                headlineContent = { Text("Heute", style = MaterialTheme.typography.titleMedium) },
             )
         }
     }

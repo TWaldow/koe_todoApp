@@ -91,15 +91,6 @@
                 android:resource="@xml/record_widget_info" />
         </receiver>
 
-        <activity
-            android:name=".widget.config.ListWidgetConfigActivity"
-            android:exported="true"
-            android:label="Listen-Widget">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-            </intent-filter>
-        </activity>
-
         <receiver
             android:name=".widget.UrgentWidgetReceiver"
             android:exported="true"
@@ -123,6 +114,27 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/list_widget_info" />
         </receiver>
+        <activity
+            android:name=".widget.config.FocusWidgetConfigActivity"
+            android:exported="true"
+            android:label="Fokus-Widget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".widget.FocusWidgetReceiver"
+            android:exported="true"
+            android:label="Heute">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/focus_widget_info" />
+        </receiver>
+
         <!-- Button "Erledigt" der Dringend-Benachrichtigungen (spec-v1.md §4 "Benachrichtigungen"). -->
         <receiver
             android:name=".notifications.NotificationActionReceiver"

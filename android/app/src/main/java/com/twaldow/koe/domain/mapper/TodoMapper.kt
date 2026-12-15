@@ -15,4 +15,5 @@ fun TodoDto.toDomain(): Todo = Todo(
     isDone = isDone,
     daysUntilDue = daysUntilDue,
     plannedDay = plannedDay,
+    carriedOver = carriedOver,
 )
