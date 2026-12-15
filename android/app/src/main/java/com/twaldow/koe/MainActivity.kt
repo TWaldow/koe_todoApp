@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
 import com.twaldow.koe.notifications.NotificationScheduler
+import com.twaldow.koe.widget.FocusRollover
 import com.twaldow.koe.widget.WidgetRefresh
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -74,6 +75,8 @@ class MainActivity : ComponentActivity() {
         RecordShortcut.sync(this, ShortcutSettings.isRecordShortcutEnabled(this))
         // Benachrichtigungen nach den Einstellungen (neu) planen; idempotent.
         NotificationScheduler.scheduleAll(this)
+        // Tageswechsel-Update des Fokus-Widgets (nach reset_hour); idempotent.
+        FocusRollover.schedule(this)
         // Synchron gelesen, bevor der erste Frame komponiert wird, damit das Theme nicht
         // kurz im falschen Theme/hell aufblitzt (siehe ThemeSettings).
         val initialDarkTheme = ThemeSettings.isDarkThemeBlocking(this)

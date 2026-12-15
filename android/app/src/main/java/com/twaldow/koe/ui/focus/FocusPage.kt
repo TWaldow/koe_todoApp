@@ -384,8 +384,10 @@ private fun TomorrowContent(
 ) {
     val placementSpec = listPlacementSpec()
     var allExpanded by remember { mutableStateOf(false) }
+    var todayExpanded by remember { mutableStateOf(false) }
     var collapsed by remember { mutableStateOf(emptySet<Int>()) }
     val groups = remember(state.open, folders) { groupByFolder(state.open, folders) }
+    val plannedToday = remember(state.today) { state.today.filter { !it.isDone } }
 
     LaunchedEffect(allExpanded) { if (allExpanded) viewModel.loadOpen() }
 
@@ -396,7 +398,11 @@ private fun TomorrowContent(
             folder = folderById[todo.folderId],
             selectMode = true,
             checked = todo.plannedDay == PlanDay.TOMORROW,
-            hint = if (todo.plannedDay == PlanDay.TODAY) "für heute geplant" else null,
+            hint = when {
+                todo.plannedDay == PlanDay.TODAY -> "für heute geplant"
+                todo.carriedOver -> "gestern geplant"
+                else -> null
+            },
             onTap = { viewModel.toggleTomorrow(todo) },
             onEdit = { onEdit(todo) },
             modifier = modifier,
@@ -456,6 +462,23 @@ private fun TomorrowContent(
                 keyPrefix = "all",
                 onToggleGroup = { id -> collapsed = if (id in collapsed) collapsed - id else collapsed + id },
             ) { todo, _, modifier -> selectRow(todo, modifier) }
+        }
+
+        // Nur die OFFENEN für heute Geplanten (Erledigte sind hier nicht wählbar); Antippen verschiebt auf morgen.
+        if (plannedToday.isNotEmpty()) {
+            item(key = "today-header") {
+                CollapsibleHeader(
+                    title = "Schon für heute geplant (${plannedToday.size})",
+                    expanded = todayExpanded,
+                    onToggle = { todayExpanded = !todayExpanded },
+                    modifier = Modifier.padding(top = 4.dp).animateItem(placementSpec = placementSpec),
+                )
+            }
+            if (todayExpanded) {
+                items(plannedToday, key = { "planned-today-${it.id}" }) { todo ->
+                    selectRow(todo, Modifier.animateItem(placementSpec = placementSpec))
+                }
+            }
         }
     }
 }

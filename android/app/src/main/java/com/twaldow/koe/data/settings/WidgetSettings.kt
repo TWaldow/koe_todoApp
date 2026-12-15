@@ -85,6 +85,13 @@ object WidgetSettings {
         prefs(context).edit().putInt(listPageKey(appWidgetId), page.coerceIn(0, 1)).apply()
     }
 
+    /** Zuletzt bekannte `reset_hour` des Servers (Fokus-Widget: logischer Tag, Tageswechsel-Update). */
+    fun resetHour(context: Context): Int = prefs(context).getInt("reset_hour", 4).coerceIn(0, 23)
+
+    fun setResetHour(context: Context, hour: Int) {
+        prefs(context).edit().putInt("reset_hour", hour).apply()
+    }
+
     fun clearInstance(context: Context, appWidgetId: Int) {
         prefs(context).edit().remove(instanceKey(appWidgetId)).remove(urgentFolderKey(appWidgetId))
             .remove(listFolderKey(appWidgetId)).remove(listPageKey(appWidgetId)).apply()

@@ -96,6 +96,8 @@ class TodoRead(BaseModel):
     # (ein vergangener Plan zählt als nicht geplant, siehe serializers.to_read).
     planned_for: date | None = None
     planned_day: Literal["today", "tomorrow"] | None = None
+    # Gestern (oder früher) geplant, nicht geschafft und noch offen (Kennzeichen in den Vorschlägen).
+    carried_over: bool = False
     # Berechnete Felder: stehen nicht in der DB, werden beim Lesen ergänzt
     # (Logik kommt später nach recurrence.py).
     is_done: bool

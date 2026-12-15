@@ -43,6 +43,7 @@ import androidx.glance.unit.ColorProvider
 import com.twaldow.koe.MainActivity
 import com.twaldow.koe.data.settings.WidgetGlassStyle
 import com.twaldow.koe.domain.model.Folder
+import com.twaldow.koe.domain.model.PlanDay
 import com.twaldow.koe.ui.theme.KoeThemeDefinition
 import com.twaldow.koe.util.contrastRatio
 import com.twaldow.koe.util.needsDarkText
@@ -84,6 +85,14 @@ internal fun openApp(context: Context, folderId: Int?): Action {
         intent.putExtra(MainActivity.EXTRA_FOLDER_ID, folderId)
         intent.data = Uri.parse("koe://folder/$folderId")
     }
+    return actionStartActivity(intent)
+}
+
+/** Öffnet die App auf der Fokus-Seite im Modus [day] (siehe MainActivity.EXTRA_FOCUS). */
+internal fun openFocus(context: Context, day: PlanDay): Action {
+    val intent = Intent(context, MainActivity::class.java)
+        .putExtra(MainActivity.EXTRA_FOCUS, day.key)
+    intent.data = Uri.parse("koe://focus/${day.key}")
     return actionStartActivity(intent)
 }
 

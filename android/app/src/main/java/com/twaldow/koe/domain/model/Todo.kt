@@ -19,4 +19,6 @@ data class Todo(
     val daysUntilDue: Int?,
     /** Fokus-Ansicht: heute/morgen eingeplant (vom Backend aus `planned_for` berechnet). */
     val plannedDay: PlanDay? = null,
+    /** Gestern (oder früher) geplant, nicht geschafft, noch offen (Kennzeichen in den Vorschlägen). */
+    val carriedOver: Boolean = false,
 )

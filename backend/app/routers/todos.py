@@ -161,37 +161,68 @@ SUGGESTION_LIMIT = 10
 
 @router.get("/suggestions", response_model=list[schemas.TodoRead])
 def list_suggestions(db: Session = Depends(get_db)):
-    """Vorschläge für Morgen: offene einmalige Todos aller Ordner mit Deadline in den nächsten
-    7 Tagen (inkl. überfällig), max. 10. Dringend+wichtig, dringend, wichtig, normal; innerhalb
-    nach `due_date`. Enthält auch bereits Eingeplante (`planned_for` zeigt das)."""
+    """Vorschläge für Morgen: erst „gestern geplant, nicht geschafft“ (`planned_for` < heute, offen,
+    auch ohne Deadline; `carried_over = true`), dann offene einmalige Todos aller Ordner mit
+    Deadline in den nächsten 7 Tagen (inkl. überfällig); zusammen max. 10. Dringend+wichtig,
+    dringend, wichtig, normal; innerhalb nach `due_date`. Für HEUTE Geplante fehlen (sie stehen
+    in `/todos/planned?day=today`); für morgen Geplante sind enthalten (`planned_day` zeigt das)."""
     today, day_start = logical_now(db)
     urgent_days = db.get(ServerSettings, 1).urgent_days
-    todos = db.scalars(
-        select(Todo).where(
-            Todo.recurrence == Recurrence.NONE,
-            Todo.completed_at.is_(None),
-            Todo.due_type == DueType.DEADLINE,
-            Todo.due_date <= today + timedelta(days=SUGGESTION_DAYS),
-        )
-    ).all()
+    not_planned_today = or_(Todo.planned_for.is_(None), Todo.planned_for != today)
 
     def rank(t: Todo) -> int:
+        if t.due_date is None:
+            return 4
         urgent = t.due_date <= today + timedelta(days=urgent_days)
         return 0 if urgent and t.important else 1 if urgent else 2 if t.important else 3
 
-    todos = sorted(todos, key=lambda t: (rank(t), t.due_date, t.created_at, t.id))[:SUGGESTION_LIMIT]
+    def order(t: Todo):
+        return (rank(t), t.due_date or date.max, t.created_at, t.id)
+
+    carried = sorted(
+        db.scalars(
+            select(Todo).where(
+                Todo.recurrence == Recurrence.NONE,
+                Todo.completed_at.is_(None),
+                Todo.planned_for < today,
+            )
+        ).all(),
+        key=order,
+    )
+    carried_ids = {t.id for t in carried}
+    by_deadline = sorted(
+        (
+            t
+            for t in db.scalars(
+                select(Todo).where(
+                    Todo.recurrence == Recurrence.NONE,
+                    Todo.completed_at.is_(None),
+                    Todo.due_type == DueType.DEADLINE,
+                    Todo.due_date <= today + timedelta(days=SUGGESTION_DAYS),
+                    not_planned_today,
+                )
+            ).all()
+            if t.id not in carried_ids
+        ),
+        key=order,
+    )
+    todos = (carried + by_deadline)[:SUGGESTION_LIMIT]
     return [to_read(t, today, day_start) for t in todos]
 
 
 @router.get("/open", response_model=list[schemas.TodoRead])
 def list_open(db: Session = Depends(get_db)):
     """Alle offenen einmaligen Todos aller Ordner („Alle offenen“), nach Ordner-`position`,
-    dann Standardsortierung."""
+    dann Standardsortierung. Ohne die für HEUTE Geplanten (die gehören zu Heute)."""
     today, day_start = logical_now(db)
     rows = db.execute(
         select(Todo, Folder.position)
         .join(Folder, Folder.id == Todo.folder_id)
-        .where(Todo.recurrence == Recurrence.NONE, Todo.completed_at.is_(None))
+        .where(
+            Todo.recurrence == Recurrence.NONE,
+            Todo.completed_at.is_(None),
+            or_(Todo.planned_for.is_(None), Todo.planned_for != today),
+        )
     ).all()
     position = {t.id: p for t, p in rows}
     todos = _sorted_open_first([t for t, _ in rows], today, day_start)
