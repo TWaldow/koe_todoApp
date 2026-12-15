@@ -48,7 +48,21 @@
             android:theme="@style/Theme.Koe.Record"
             android:excludeFromRecents="true"
             android:taskAffinity=""
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
             android:launchMode="singleInstance" />
+
+        <!-- Schnelleinstellungs-Kachel "Koe Aufnahme" (auch über dem Sperrbildschirm). -->
+        <service
+            android:name=".widget.RecordTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_koe"
+            android:label="Koe Aufnahme"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <!-- Optionale Widget-Konfiguration (spec-v1.md §4 "Widget-Konfiguration"): kein Dialog beim
              Hinzufügen, nur über "Widget lange drücken → Einstellungen". -->

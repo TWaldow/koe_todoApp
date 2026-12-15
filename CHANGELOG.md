@@ -4,6 +4,13 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe docs/CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.4.5
+
+### Neu
+- **Aufnahme vom Sperrbildschirm:** Neue Quick-Panel-Kachel „Koe Aufnahme“ (Einstellungen → Widgets → „Kachel zum Quick Panel hinzufügen“). Tippen öffnet den Aufnahme-Screen über dem gesperrten Gerät, ohne Entsperren. Der Screen erscheint jetzt bei allen Einstiegen (Kachel, Widget, Shortcut, Benachrichtigung) über dem Sperrbildschirm.
+- **Ergebnis-Benachrichtigung** (nur bei Start vom Sperrbildschirm, Kanal „Aufnahme“): „N Todos angelegt“ (+ „M Termine übersprungen“); gesperrt nur die Anzahl, entsperrt mit den Texten; verschwindet nach ca. 1 min.
+- **Nichts geht verloren:** Wird der Aufnahme-Screen verlassen, ohne zu senden, sichert die App den Text lokal und meldet „Nicht gesendet – tippen zum erneut Senden“; Tippen stellt den Text wieder her.
+
 ## v0.4.4
 
 ### Behoben

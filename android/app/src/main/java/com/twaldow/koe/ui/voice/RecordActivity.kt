@@ -2,6 +2,10 @@ package com.twaldow.koe.ui.voice
 
 import android.Manifest
 import android.app.Activity
+import android.app.KeyguardManager
+import androidx.activity.viewModels
+import com.twaldow.koe.notifications.NotificationBuilder
+import com.twaldow.koe.util.UnsentRecording
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -84,10 +88,47 @@ class RecordActivity : ComponentActivity() {
 
         /** "today" | "tomorrow": angelegte Todos direkt einplanen (Planen-Benachrichtigung). */
         const val EXTRA_PLAN = "plan"
+
+        /** Gesicherten, nicht gesendeten Text wiederherstellen ("Nicht gesendet"-Benachrichtigung). */
+        const val EXTRA_RESTORE = "restore"
+    }
+
+    private val voiceViewModel: VoiceRecordingViewModel by viewModels()
+
+    /** Wurde der Screen über dem gesperrten Gerät gestartet (Kachel, Widget, Shortcut, ...)? */
+    var startedLocked = false
+        private set
+
+    /** Bewusst beendet (Senden fertig, Verwerfen, Abbrechen): dann nichts sichern. */
+    private var closing = false
+
+    fun closeScreen() {
+        closing = true
+        UnsentRecording.clear(this)
+        NotificationBuilder.cancelRecordUnsent(this)
+        finish()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        NotificationBuilder.cancelRecordUnsent(this)
+    }
+
+    // Verlässt der Nutzer den Screen, ohne dass gesendet oder verworfen wurde (Bildschirm aus,
+    // Home, System beendet die Activity): Text lokal sichern und "Nicht gesendet" melden.
+    override fun onStop() {
+        super.onStop()
+        if (closing) return
+        voiceViewModel.unsentText()?.let { text ->
+            UnsentRecording.save(this, text)
+            NotificationBuilder.postRecordUnsent(this)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        startedLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        voiceViewModel.setNotifyResult(startedLocked)
 
         // Hintergrund (Homescreen/App dahinter) abdunkeln, ab Android 12 zusätzlich
         // weichgezeichnet (spec: Design "Glass"). Fällt das Gerät durch, bleibt nur die
@@ -103,7 +144,7 @@ class RecordActivity : ComponentActivity() {
         val initialTheme = ThemeSettings.selectedThemeBlocking(this)
         setContent {
             KoeTheme(theme = initialTheme, darkTheme = initialDarkTheme) {
-                RecordScreen(onClose = { finish() })
+                RecordScreen(viewModel = voiceViewModel, onClose = { closeScreen() })
             }
         }
     }
@@ -144,7 +185,11 @@ private fun RecordScreen(
         val requested = activity.intent.getIntExtra(RecordActivity.EXTRA_FOLDER_ID, -1)
         viewModel.setFolderId(requested.takeIf { it >= 0 })
         viewModel.setPlan(com.twaldow.koe.domain.model.PlanDay.fromKey(activity.intent.getStringExtra(RecordActivity.EXTRA_PLAN)))
-        if (permissionState == MicPermissionState.Granted) {
+        val saved = if (activity.intent.getBooleanExtra(RecordActivity.EXTRA_RESTORE, false)) UnsentRecording.load(context) else null
+        if (saved != null) {
+            // Gesicherter Text aus einer früheren Aufnahme: nicht neu aufnehmen, "Erneut senden" anbieten.
+            if (state is VoiceUiState.Idle) viewModel.restoreUnsent(saved)
+        } else if (permissionState == MicPermissionState.Granted) {
             if (viewModel.isAvailable) viewModel.startRecording() else viewModel.reportUnavailable()
         } else {
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -198,7 +243,8 @@ private fun RecordScreen(
                 )
                 MicPermissionState.PermanentlyDenied -> PermissionBody(
                     message = "Die Mikrofon-Berechtigung wurde dauerhaft abgelehnt.",
-                    buttonLabel = "Einstellungen öffnen",
+                    // Gesperrt kein Button: die System-Einstellungen würden zum Entsperren zwingen.
+                    buttonLabel = if ((activity as RecordActivity).startedLocked) null else "Einstellungen öffnen",
                     onClick = {
                         context.startActivity(
                             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
@@ -401,10 +447,10 @@ private fun ResultBody(result: VoiceResult) {
 }
 
 @Composable
-private fun PermissionBody(message: String, buttonLabel: String, onClick: () -> Unit) {
+private fun PermissionBody(message: String, buttonLabel: String?, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 12.dp))
-        Button(onClick = onClick) { Text(buttonLabel) }
+        if (buttonLabel != null) Button(onClick = onClick) { Text(buttonLabel) }
     }
 }
 

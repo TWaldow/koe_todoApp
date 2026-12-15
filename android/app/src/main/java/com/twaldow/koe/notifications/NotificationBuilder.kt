@@ -22,6 +22,12 @@ internal object NotificationBuilder {
     const val CHANNEL_URGENT = "urgent"
     const val CHANNEL_PLAN = "plan"
     const val CHANNEL_SUMMARY = "summary"
+    const val CHANNEL_RECORD = "record"
+
+    /** Ergebnis-/Fehler-Benachrichtigung der Aufnahme (feste IDs, jede ersetzt die vorige). */
+    const val ID_RECORD_RESULT = 1100
+    const val ID_RECORD_UNSENT = 1101
+    private const val RESULT_TIMEOUT_MS = 60_000L
 
     fun notificationId(type: NotificationType) = 1000 + type.ordinal
 
@@ -38,6 +44,10 @@ internal object NotificationBuilder {
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_SUMMARY, "Zusammenfassung", NotificationManager.IMPORTANCE_LOW)
                 .apply { description = "Was morgen ansteht" },
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_RECORD, "Aufnahme", NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { description = "Ergebnis einer Aufnahme vom Sperrbildschirm" },
         )
     }
 
@@ -120,6 +130,62 @@ internal object NotificationBuilder {
             .setStyle(style)
             .build()
         post(context, id, n)
+    }
+
+    /**
+     * Ergebnis einer Aufnahme, die vom Sperrbildschirm gestartet wurde: gesperrt nur die Anzahl
+     * (öffentliche Version ohne Todo-Texte), entsperrt mit Texten. Verschwindet nach ca. 1 min.
+     */
+    fun postRecordResult(context: Context, created: List<String>, skipped: Int) {
+        ensureChannels(context)
+        val title = when (created.size) {
+            0 -> "Nichts angelegt"
+            1 -> "1 Todo angelegt"
+            else -> "${created.size} Todos angelegt"
+        }
+        val skippedText = when (skipped) {
+            0 -> null
+            1 -> "1 Termin übersprungen"
+            else -> "$skipped Termine übersprungen"
+        }
+        val body = (created + listOfNotNull(skippedText)).joinToString("\n")
+        val public = NotificationCompat.Builder(context, CHANNEL_RECORD)
+            .setSmallIcon(R.drawable.ic_stat_koe)
+            .setContentTitle(title)
+            .setContentText(skippedText)
+            .build()
+        val n = base(context, CHANNEL_RECORD, ID_RECORD_RESULT, openApp(context, null, ID_RECORD_RESULT))
+            .setContentTitle(title)
+            .setContentText(body.lineSequence().firstOrNull().orEmpty())
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(public)
+            .setTimeoutAfter(RESULT_TIMEOUT_MS)
+            .build()
+        post(context, ID_RECORD_RESULT, n)
+    }
+
+    /** Aufnahme nicht gesendet: Tippen öffnet den Aufnahme-Screen mit dem gesicherten Text. */
+    fun postRecordUnsent(context: Context) {
+        ensureChannels(context)
+        val intent = Intent(context, RecordActivity::class.java).putExtra(RecordActivity.EXTRA_RESTORE, true)
+        intent.data = Uri.parse("koe://record/restore")
+        val pending = PendingIntent.getActivity(context, ID_RECORD_UNSENT, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val public = NotificationCompat.Builder(context, CHANNEL_RECORD)
+            .setSmallIcon(R.drawable.ic_stat_koe)
+            .setContentTitle("Nicht gesendet")
+            .build()
+        val n = base(context, CHANNEL_RECORD, ID_RECORD_UNSENT, pending)
+            .setContentTitle("Nicht gesendet")
+            .setContentText("Tippen zum erneut Senden")
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(public)
+            .build()
+        post(context, ID_RECORD_UNSENT, n)
+    }
+
+    fun cancelRecordUnsent(context: Context) {
+        NotificationManagerCompat.from(context).cancel(ID_RECORD_UNSENT)
     }
 
     private const val MAX_LINES = 5
