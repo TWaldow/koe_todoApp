@@ -41,11 +41,13 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.twaldow.koe.data.repository.TodoRepository
+import com.twaldow.koe.domain.model.PlanDay
 import com.twaldow.koe.domain.model.Recurrence
 import com.twaldow.koe.domain.model.Todo
 import com.twaldow.koe.ui.common.SystemBarIcons
 import com.twaldow.koe.util.describeError
 import com.twaldow.koe.util.needsDarkText
+import com.twaldow.koe.viewmodel.FocusViewModel
 import com.twaldow.koe.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -73,6 +75,7 @@ private val RECURRENCE_LABELS = mapOf(
 fun EditTodoScreen(
     navController: NavHostController,
     mainViewModel: MainViewModel,
+    focusViewModel: FocusViewModel,
     todoRepository: TodoRepository = TodoRepository(),
 ) {
     val initial = remember { mainViewModel.pendingEditTodo }
@@ -81,9 +84,17 @@ fun EditTodoScreen(
     val scope = rememberCoroutineScope()
 
     var text by remember { mutableStateOf(initial?.text ?: "") }
+    // Neu angelegt von der Fokus-Seite (pendingPlan gesetzt): wie bei der Aufnahme direkt einplanen,
+    // Ordner = System-Ordner.
+    val initialPlan = remember { initial?.plannedDay ?: mainViewModel.pendingPlan }
     var folderId by remember {
-        mutableStateOf(initial?.folderId ?: uiState.currentFolder?.id ?: folders.firstOrNull()?.id ?: 0)
+        mutableStateOf(
+            initial?.folderId
+                ?: (if (mainViewModel.pendingPlan != null) folders.firstOrNull { it.isSystem }?.id else null)
+                ?: uiState.currentFolder?.id ?: folders.firstOrNull()?.id ?: 0,
+        )
     }
+    var plan by remember { mutableStateOf(initialPlan) }
     var important by remember { mutableStateOf(initial?.important ?: false) }
     var recurrence by remember { mutableStateOf(initial?.recurrence ?: Recurrence.NONE) }
     var hasDeadline by remember { mutableStateOf(initial?.dueDate != null) }
@@ -108,7 +119,7 @@ fun EditTodoScreen(
             try {
                 val effectiveDueDate = if (recurrence == Recurrence.NONE && hasDeadline) dueDate else null
                 val effectiveDueType = if (effectiveDueDate != null) com.twaldow.koe.domain.model.DueType.DEADLINE else null
-                if (initial == null) {
+                val saved = if (initial == null) {
                     todoRepository.createTodo(
                         text = text,
                         folderId = folderId,
@@ -128,8 +139,13 @@ fun EditTodoScreen(
                         dueDate = effectiveDueDate,
                     )
                 }
+                // Einplanen gilt nur für einmalige Todos (Routinen laufen von selbst).
+                val effectivePlan = if (recurrence == Recurrence.NONE) plan else null
+                if (effectivePlan != saved.plannedDay) todoRepository.planTodo(saved.id, effectivePlan)
                 mainViewModel.pendingEditTodo = null
+                mainViewModel.pendingPlan = null
                 mainViewModel.refresh()
+                focusViewModel.refresh()
                 navController.popBackStack()
             } catch (e: Exception) {
                 error = describeError(TAG, e)
@@ -146,7 +162,9 @@ fun EditTodoScreen(
             try {
                 todoRepository.deleteTodo(id)
                 mainViewModel.pendingEditTodo = null
+                mainViewModel.pendingPlan = null
                 mainViewModel.refresh()
+                focusViewModel.refresh()
                 navController.popBackStack()
             } catch (e: Exception) {
                 error = describeError(TAG, e)
@@ -232,7 +250,10 @@ fun EditTodoScreen(
                         selected = recurrence == value,
                         onClick = {
                             recurrence = value
-                            if (value != Recurrence.NONE) hasDeadline = false
+                            if (value != Recurrence.NONE) {
+                                hasDeadline = false
+                                plan = null
+                            }
                         },
                         label = { Text(label) },
                     )
@@ -248,6 +269,16 @@ fun EditTodoScreen(
                     OutlinedButton(onClick = { showDatePicker = true }) {
                         Text(dueDate?.toString() ?: "Datum wählen")
                     }
+                }
+            }
+
+            if (recurrence == Recurrence.NONE) {
+                Text("Einplanen", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf<Pair<PlanDay?, String>>(null to "–", PlanDay.TODAY to "Heute", PlanDay.TOMORROW to "Morgen")
+                        .forEach { (value, label) ->
+                            FilterChip(selected = plan == value, onClick = { plan = value }, label = { Text(label) })
+                        }
                 }
             }
 

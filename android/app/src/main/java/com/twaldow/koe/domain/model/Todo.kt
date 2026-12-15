@@ -17,4 +17,6 @@ data class Todo(
     val dueDate: LocalDate?,
     val isDone: Boolean,
     val daysUntilDue: Int?,
+    /** Fokus-Ansicht: heute/morgen eingeplant (vom Backend aus `planned_for` berechnet). */
+    val plannedDay: PlanDay? = null,
 )

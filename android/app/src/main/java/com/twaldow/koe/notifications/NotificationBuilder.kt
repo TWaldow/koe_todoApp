@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import com.twaldow.koe.MainActivity
 import com.twaldow.koe.R
 import com.twaldow.koe.data.settings.NotificationType
+import com.twaldow.koe.domain.model.PlanDay
 import com.twaldow.koe.ui.voice.RecordActivity
 
 /** Kanäle, Benachrichtigungs-IDs und das Bauen/Senden der vier Benachrichtigungen. */
@@ -44,10 +45,14 @@ internal object NotificationBuilder {
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED &&
             NotificationManagerCompat.from(context).areNotificationsEnabled()
 
-    /** Öffnet die App, wenn möglich im Ordner; die data-Uri macht jeden PendingIntent eindeutig. */
-    private fun openApp(context: Context, folderId: Int?, requestCode: Int): PendingIntent {
+    /** Öffnet die App, wenn möglich im Ordner bzw. auf der Fokus-Seite im Modus [focus]; die
+     * data-Uri macht jeden PendingIntent eindeutig. */
+    private fun openApp(context: Context, folderId: Int?, requestCode: Int, focus: PlanDay? = null): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)
-        if (folderId != null) {
+        if (focus != null) {
+            intent.putExtra(MainActivity.EXTRA_FOCUS, focus.key)
+            intent.data = Uri.parse("koe://focus/${focus.key}")
+        } else if (folderId != null) {
             intent.putExtra(MainActivity.EXTRA_FOLDER_ID, folderId)
             intent.data = Uri.parse("koe://folder/$folderId")
         }
@@ -84,13 +89,14 @@ internal object NotificationBuilder {
         post(context, id, n)
     }
 
-    /** "Planen": Frage; Tippen öffnet den Ordner, "Aufnehmen" die Aufnahme in diesem Ordner. */
-    fun postPlan(context: Context, question: String, folderId: Int) {
+    /** "Planen": Frage; Tippen öffnet die Fokus-Seite im Modus Morgen, "Aufnehmen" die Aufnahme, die
+     * angelegte Todos direkt für morgen einplant. */
+    fun postPlan(context: Context, question: String) {
         val id = notificationId(NotificationType.PLAN)
-        val record = Intent(context, RecordActivity::class.java).putExtra(RecordActivity.EXTRA_FOLDER_ID, folderId)
-        record.data = Uri.parse("koe://record/$folderId")
+        val record = Intent(context, RecordActivity::class.java).putExtra(RecordActivity.EXTRA_PLAN, PlanDay.TOMORROW.key)
+        record.data = Uri.parse("koe://record/tomorrow")
         val recordPending = PendingIntent.getActivity(context, id, record, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = base(context, CHANNEL_PLAN, id, openApp(context, folderId, id))
+        val n = base(context, CHANNEL_PLAN, id, openApp(context, null, id, PlanDay.TOMORROW))
             .setContentTitle("Planen")
             .setContentText(question)
             .setStyle(NotificationCompat.BigTextStyle().bigText(question))
@@ -100,7 +106,7 @@ internal object NotificationBuilder {
     }
 
     /** "Morgen steht an": höchstens 5 Zeilen (InboxStyle), Rest als "und N weitere". */
-    fun postTomorrow(context: Context, title: String, items: List<String>, folderId: Int) {
+    fun postTomorrow(context: Context, title: String, items: List<String>) {
         val id = notificationId(NotificationType.TOMORROW)
         val shown = items.take(MAX_LINES)
         val more = items.size - shown.size
@@ -108,7 +114,7 @@ internal object NotificationBuilder {
             shown.forEach { s.addLine(it) }
             if (more > 0) s.setSummaryText("und $more weitere")
         }
-        val n = base(context, CHANNEL_SUMMARY, id, openApp(context, folderId, id))
+        val n = base(context, CHANNEL_SUMMARY, id, openApp(context, null, id, PlanDay.TOMORROW))
             .setContentTitle(title)
             .setContentText(if (more > 0) "${shown.first()} und ${items.size - 1} weitere" else shown.joinToString(", "))
             .setStyle(style)

@@ -14,4 +14,5 @@ fun TodoDto.toDomain(): Todo = Todo(
     dueDate = dueDate?.let { LocalDate.parse(it) },
     isDone = isDone,
     daysUntilDue = daysUntilDue,
+    plannedDay = plannedDay,
 )

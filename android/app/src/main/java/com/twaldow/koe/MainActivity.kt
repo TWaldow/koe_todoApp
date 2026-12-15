@@ -28,6 +28,8 @@ import com.twaldow.koe.ui.main.MainScreen
 import com.twaldow.koe.ui.settings.SettingsScreen
 import com.twaldow.koe.ui.theme.KoeTheme
 import com.twaldow.koe.util.RecordShortcut
+import com.twaldow.koe.domain.model.PlanDay
+import com.twaldow.koe.viewmodel.FocusViewModel
 import com.twaldow.koe.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 import android.Manifest
@@ -39,10 +41,14 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Ordner, in dem die App geöffnet werden soll (gesetzt von den Widgets). */
         const val EXTRA_FOLDER_ID = "folder_id"
+
+        /** "today" | "tomorrow": Fokus-Seite im gewünschten Modus öffnen (Benachrichtigungen). */
+        const val EXTRA_FOCUS = "focus"
     }
 
     // Dieselbe Instanz wie viewModel() im Compose-Inhalt (gleicher Store, gleicher Schlüssel).
     private val mainViewModel: MainViewModel by viewModels()
+    private val focusViewModel: FocusViewModel by viewModels()
 
     private val localNetLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     override fun onNewIntent(intent: Intent) {
@@ -54,12 +60,14 @@ class MainActivity : ComponentActivity() {
     private fun handleWidgetIntent(intent: Intent?) {
         val folderId = intent?.getIntExtra(EXTRA_FOLDER_ID, -1) ?: -1
         if (folderId >= 0) mainViewModel.requestFolder(folderId)
+        PlanDay.fromKey(intent?.getStringExtra(EXTRA_FOCUS))?.let { focusViewModel.requestFocus(it) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         mainViewModel.onTodosChanged = { WidgetRefresh.all(applicationContext) }
+        focusViewModel.onTodosChanged = { WidgetRefresh.all(applicationContext) }
         handleWidgetIntent(intent)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) localNetLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
         // Zustand des App-Shortcuts "Aufnahme" mit der Einstellung abgleichen (spec-v1.md §4).
@@ -80,14 +88,15 @@ class MainActivity : ComponentActivity() {
                 // Eine MainViewModel-Instanz fuer die ganze Activity, damit    Edit-/Ordner-Screen
                 // denselben Zustand sehen und per refresh() aktualisieren koennen.
                 val mainViewModel: MainViewModel = viewModel()
+                val focusViewModel: FocusViewModel = viewModel()
                 val navController = rememberNavController()
 
                 NavHost(navController = navController, startDestination = "main", modifier = Modifier.fillMaxSize()) {
                     composable("main") {
-                        MainScreen(navController = navController, viewModel = mainViewModel)
+                        MainScreen(navController = navController, viewModel = mainViewModel, focusViewModel = focusViewModel)
                     }
                     composable("edit_todo") {
-                        EditTodoScreen(navController = navController, mainViewModel = mainViewModel)
+                        EditTodoScreen(navController = navController, mainViewModel = mainViewModel, focusViewModel = focusViewModel)
                     }
                     composable("folders") {
                         FolderManagementScreen(navController = navController, mainViewModel = mainViewModel)

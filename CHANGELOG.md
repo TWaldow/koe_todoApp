@@ -4,6 +4,17 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.4.0
+
+### Neu
+- **Fokus-Ansicht „Heute | Morgen“:** eigene Seite links vom ersten Ordner (neutrale Kapsel, Stern im Punkte-Indikator, Chip „Heute“ im Hub). **Heute** zeigt nur, was für heute eingeplant ist: Antippen hakt ab, zur Seite wischen entfernt aus Heute (mit „Rückgängig“), Routinen eingeklappt oben, „+ Aus Ordnern hinzufügen“ per Bottom Sheet. **Morgen** ist der Planungsmodus: Antippen wählt aus oder ab, mit Vorschlägen (Deadline in den nächsten 7 Tagen) und „Alle offenen“ nach Ordner; beim 6. gewählten Todo einmal eine sanfte Rückfrage.
+- **Einplanen überall:** Der Hinzufügen-Button auf der Fokus-Seite plant Sprach- und manuell angelegte Todos direkt für den aktiven Modus ein; das Bearbeiten-Formular hat „Einplanen: – | Heute | Morgen“.
+- **Benachrichtigungen:** „Planen“ und „Morgen steht an“ öffnen die Fokus-Seite im Modus Morgen; „Aufnehmen“ plant direkt für morgen ein; „Morgen steht an“ nennt zuerst Dringende, dann die für morgen Geplanten (ohne Duplikate).
+- **Backend:** neues Feld `planned_for` am Todo (Spalte wird beim Start angelegt), `POST /todos/{id}/plan`, `GET /todos/planned`, `/todos/suggestions`, `/todos/open`, optionales `plan` bei `POST /voice-todos`. Nicht Geschafftes gilt automatisch wieder als nicht geplant (beim Lesen berechnet).
+
+### Hinweis
+- Backend muss auf dem Pi neu deployt werden (`git pull`, `./scripts/deploy.sh`).
+
 ## v0.3.6
 
 ### Neu

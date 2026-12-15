@@ -1,6 +1,7 @@
 package com.twaldow.koe.data.remote.dto
 
 import com.twaldow.koe.domain.model.DueType
+import com.twaldow.koe.domain.model.PlanDay
 import com.twaldow.koe.domain.model.Recurrence
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -24,6 +25,7 @@ data class TodoDto(
     @SerialName("updated_at") val updatedAt: String,
     @SerialName("is_done") val isDone: Boolean,
     @SerialName("days_until_due") val daysUntilDue: Int? = null,
+    @SerialName("planned_day") val plannedDay: PlanDay? = null,
 )
 
 @Serializable
@@ -52,3 +54,7 @@ data class TodoUpdateRequest(
     @SerialName("due_type") val dueType: DueType?,
     @SerialName("due_date") val dueDate: String?,
 )
+
+/** `POST /todos/{id}/plan`. Kein Default: `day = null` (austragen) muss als `null` mitgeschickt werden. */
+@Serializable
+data class PlanRequest(val day: PlanDay?)

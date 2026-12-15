@@ -51,6 +51,8 @@ class Todo(Base):
         SAEnum(DueType, name="due_type", values_callable=lambda e: [m.value for m in e]))
     due_date: Mapped[date | None]
     due_time: Mapped[time | None]  # erst mit Kalender-Feature
+    # Fokus-Ansicht: logischer Tag, für den das Todo eingeplant ist (nur einmalige Todos).
+    planned_for: Mapped[date | None]
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

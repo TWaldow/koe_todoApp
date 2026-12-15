@@ -111,6 +111,8 @@ fun VoiceAddButton(
     folderColorHex: String,
     onManualAdd: () -> Unit,
     onCreated: () -> Unit,
+    /** Fokus-Seite: Todos direkt für diesen Tag einplanen (sonst null). */
+    plan: com.twaldow.koe.domain.model.PlanDay? = null,
     viewModel: VoiceRecordingViewModel = viewModel(),
 ) {
     val context = LocalContext.current
@@ -119,6 +121,7 @@ fun VoiceAddButton(
     val state by viewModel.state.collectAsState()
 
     LaunchedEffect(folderId) { viewModel.setFolderId(folderId) }
+    LaunchedEffect(plan) { viewModel.setPlan(plan) }
     // Aufnahme-/Korrektur-/Sende-Logik lebt im gemeinsamen VoiceRecordingViewModel (siehe dort),
     // damit der Hinzufügen-Button und der Aufnahme-Screen (Widget/App-Shortcut) denselben Ablauf
     // durchlaufen. onCreated() wird hier ausgelöst, statt im ViewModel, damit dieses keine

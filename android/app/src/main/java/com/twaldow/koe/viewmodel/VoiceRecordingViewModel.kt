@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.twaldow.koe.data.repository.VoiceRepository
 import com.twaldow.koe.data.settings.VoiceSettings
+import com.twaldow.koe.domain.model.PlanDay
 import com.twaldow.koe.ui.voice.SpeechRecognizerController
 import com.twaldow.koe.ui.voice.VoiceUiState
 import com.twaldow.koe.util.describeError
@@ -32,6 +33,8 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
 
     private val voiceRepository = VoiceRepository()
     private var folderId: Int? = null
+    /** Fokus-Ansicht: angelegte Todos direkt für heute/morgen einplanen (null = nicht einplanen). */
+    private var plan: PlanDay? = null
     private var lastPartialText = ""
 
     // Button-Modus (Hinzufügen-Button in der App): Eine Sprechpause beendet die Aufnahme NICHT.
@@ -96,6 +99,10 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
 
     fun setFolderId(id: Int?) {
         folderId = id
+    }
+
+    fun setPlan(day: PlanDay?) {
+        plan = day
     }
 
     private fun isRecordingState() = _state.value is VoiceUiState.Recording || _state.value is VoiceUiState.Pinned
@@ -175,7 +182,7 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
         _state.value = VoiceUiState.Sending(text)
         viewModelScope.launch {
             try {
-                val result = voiceRepository.send(text = text, folderId = folderId)
+                val result = voiceRepository.send(text = text, folderId = folderId, plan = plan)
                 if (result.question != null) {
                     // question-Rückfrage ist im Backend noch nicht implementiert (TODO in voice.py);
                     // wir zeigen sie trotzdem an, statt sie zu verschlucken.

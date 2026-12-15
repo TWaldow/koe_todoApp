@@ -1,5 +1,6 @@
 package com.twaldow.koe.data.remote.dto
 
+import com.twaldow.koe.domain.model.PlanDay
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -8,6 +9,8 @@ data class VoiceRequest(
     val text: String,
     @SerialName("folder_id") val folderId: Int? = null,
     val answer: String? = null,
+    /** Fokus-Ansicht: angelegte einmalige Todos direkt einplanen. */
+    val plan: PlanDay? = null,
 )
 
 @Serializable

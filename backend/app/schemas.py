@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -92,10 +92,18 @@ class TodoRead(BaseModel):
     completed_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    # Fokus-Ansicht: nur gesetzt, solange der Plantag heute oder in der Zukunft liegt
+    # (ein vergangener Plan zählt als nicht geplant, siehe serializers.to_read).
+    planned_for: date | None = None
+    planned_day: Literal["today", "tomorrow"] | None = None
     # Berechnete Felder: stehen nicht in der DB, werden beim Lesen ergänzt
     # (Logik kommt später nach recurrence.py).
     is_done: bool
     days_until_due: int | None
+
+
+class PlanRequest(BaseModel):
+    day: Literal["today", "tomorrow"] | None
 
 
 # ---------- Voice ----------
@@ -104,6 +112,7 @@ class TodoRead(BaseModel):
 class VoiceRequest(BaseModel):
     text: str = Field(min_length=1)
     folder_id: int | None = None
+    plan: Literal["today", "tomorrow"] | None = None  # angelegte einmalige Todos direkt einplanen
     answer: str | None = None  # Antwort auf eine Rückfrage von Haiku
 
 

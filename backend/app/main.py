@@ -42,6 +42,8 @@ async def lifespan(app: FastAPI):
                 f"NOT NULL DEFAULT {DEFAULT_COLOR_SHADE}"
             )
         )
+        # Fokus-Ansicht (v0.4.0): Plantag am Todo.
+        connection.execute(text("ALTER TABLE todos ADD COLUMN IF NOT EXISTS planned_for DATE"))
 
     with SessionLocal() as database:
         folder = database.scalar(select(models.Folder).where(models.Folder.is_system))
