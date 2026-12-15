@@ -312,6 +312,13 @@ private fun RecordingBody(
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(bottom = 16.dp),
             )
+            if (state.paused && state.partialText.isNotBlank()) {
+                Text(
+                    "Ich höre weiter zu …",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
             LevelMeter(rmsLevel)
             Row(modifier = Modifier.padding(top = 20.dp).fillMaxWidth()) {
                 OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("Abbrechen") }

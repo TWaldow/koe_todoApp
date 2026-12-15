@@ -184,8 +184,8 @@ fun VoiceAddButton(
                         viewModel.reportUnavailable()
                         false
                     } else {
-                        // continuous: Sprechpausen beenden die Aufnahme nicht (nur Button-Modus).
-                        viewModel.startRecording(continuous = true)
+                        // Sprechpausen beenden die Aufnahme nie (siehe VoiceRecordingViewModel).
+                        viewModel.startRecording()
                         true
                     }
                 },

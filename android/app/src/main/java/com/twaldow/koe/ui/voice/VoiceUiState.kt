@@ -5,7 +5,8 @@ import com.twaldow.koe.domain.model.VoiceResult
 /** Zustandsautomat für den Hinzufügen-Button (spec-v1.md Abschnitt 4). */
 sealed interface VoiceUiState {
     data object Idle : VoiceUiState
-    data class Recording(val partialText: String) : VoiceUiState
+    /** [paused]: gerade Sprechpause, die Erkennung startet neu (Text bleibt erhalten). */
+    data class Recording(val partialText: String, val paused: Boolean = false) : VoiceUiState
     /** Hochgeschoben: Aufnahme läuft weiter, Button ist in Senden/Abbrechen geteilt. */
     data class Pinned(val text: String) : VoiceUiState
     /** Ruft /voice-todos/correct auf, bevor die Bestätigung (oder das Senden) folgt. */
