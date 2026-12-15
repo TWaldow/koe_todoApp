@@ -11,7 +11,7 @@ nicht erkennbar, also werden beide unterstützt):
 In beiden Fällen bekommt "Allgemein" (is_system) den aktuellen Default
 (DEFAULT_COLOR_FAMILY/DEFAULT_COLOR_SHADE), unabhängig vom bisherigen Wert.
 
-Ohne Flag: nur anzeigen, was passieren würde (Trockenlauf, siehe PLAN.md/CLAUDE.md).
+Ohne Flag: nur anzeigen, was passieren würde (Trockenlauf, siehe docs/PLAN.md und docs/CLAUDE.md).
 Mit --apply: Änderungen wirklich schreiben.
 
     docker compose exec backend python -m app.migrate_folder_colors          # zeigt Zuordnung

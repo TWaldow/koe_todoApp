@@ -1,7 +1,7 @@
 # Changelog
 
 Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versionierung nach
-[Semantic Versioning](https://semver.org/). Siehe CLAUDE.md "Versionierung" für die Regel,
+[Semantic Versioning](https://semver.org/). Siehe docs/CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
 ## v0.4.1
