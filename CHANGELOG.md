@@ -4,6 +4,12 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe docs/CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.4.3
+
+### Behoben
+- **Aufnahme ohne Textverlust:** Bei Sprechpausen ging gesprochener Text verloren (z. B. beim Diktieren einer langen Liste). Ursache: Endete eine Erkennungs-Sitzung bei Stille nur mit Teiltext, wurde dieser nicht übernommen und die nächste Sitzung überschrieb ihn; nach mehreren Pausen endete die Aufnahme ganz. Jetzt sammelt eine Aufnahme alles Gesagte (Puffer + aktueller Teiltext), startet bei Pausen automatisch neu und endet nur durch Senden, Abbrechen oder Loslassen. Gilt für den Hinzufügen-Button und den Aufnahme-Screen (Widget, App-Shortcut, Benachrichtigung „Aufnehmen“). Bei echten Fehlern bleibt der Text erhalten und kann gesendet werden.
+- Aufnahme-Screen zeigt in Sprechpausen „Ich höre weiter zu …“.
+
 ## v0.4.2
 
 ### Geändert
