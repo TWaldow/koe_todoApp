@@ -52,6 +52,13 @@ class MainActivity : ComponentActivity() {
     private val focusViewModel: FocusViewModel by viewModels()
 
     private val localNetLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    override fun onStart() {
+        super.onStart()
+        // Zurück im Vordergrund: Änderungen außerhalb der App (Kachel, Widget, Benachrichtigung) nachladen.
+        mainViewModel.refreshOnResume()
+        focusViewModel.refreshOnResume()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

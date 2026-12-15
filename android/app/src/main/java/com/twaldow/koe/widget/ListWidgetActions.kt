@@ -10,6 +10,7 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 import com.twaldow.koe.data.repository.TodoRepository
 import com.twaldow.koe.data.settings.WidgetSettings
 import com.twaldow.koe.domain.model.Folder
+import com.twaldow.koe.util.TodoChanges
 import com.twaldow.koe.util.describeError
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.ConcurrentHashMap
@@ -119,7 +120,7 @@ internal suspend fun completeFromWidget(
     }
     // Bestätigt: bleibt ausgeblendet, bis der frische Ladevorgang es ohnehin nicht mehr liefert.
     ListWidgetTransient.pendingDone[todoId] = true
-    WidgetRefresh.all(context)
+    TodoChanges.changedOutsideApp(context)
 }
 
 /** Parameter-Schlüssel der Callbacks oben und Glance-State-Schlüssel des Listen-Widgets. */

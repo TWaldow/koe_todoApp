@@ -246,6 +246,7 @@ Bekannte Ursachen und Lehren, damit sie nicht noch einmal passieren.
 - **Stundenauswahl:** 24er-Raster statt Material-`TimePicker`, der immer Minuten anbietet.
 - **App-Icon:** Hintergrund vorgerendert statt `layer-list`; Bitmap-Layer schneiden nicht zuverlässig mittig zu und das Foto würde voll dekodiert.
 - **Benachrichtigungen:** WorkManager mit zwei Slots je Typ, weil sich ein Worker unter seinem Namen nicht selbst ersetzen kann. Genauigkeit ±15 min, keine Exact-Alarm-Berechtigung nötig.
+- **Liste veraltet nach Änderungen außerhalb der App:** Aufnahme-Screen, Widget und Benachrichtigung ändern Todos am `MainViewModel` vorbei. Sie rufen `TodoChanges.changedOutsideApp()`; Main- und Fokus-ViewModel laden daraufhin still neu (`refresh(quiet = true)`), zusätzlich bei `onStart` (gedrosselt auf 2 s). Die ViewModels rufen selbst nur `WidgetRefresh`, sonst entstünde eine Schleife.
 
 **Widgets**
 - **Zustand und Laden:** Seite/Ordner stehen im Glance-State, die Daten werden in der Komposition geladen. Ablauf: Zustand schreiben → Daten laden → rendern.

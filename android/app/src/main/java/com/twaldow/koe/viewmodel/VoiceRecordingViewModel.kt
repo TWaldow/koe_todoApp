@@ -1,6 +1,5 @@
 package com.twaldow.koe.viewmodel
 
-import com.twaldow.koe.widget.WidgetRefresh
 import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
@@ -11,6 +10,7 @@ import com.twaldow.koe.domain.model.PlanDay
 import com.twaldow.koe.ui.voice.SpeechRecognizerController
 import com.twaldow.koe.ui.voice.VoiceUiState
 import com.twaldow.koe.notifications.NotificationBuilder
+import com.twaldow.koe.util.TodoChanges
 import com.twaldow.koe.util.UnsentRecording
 import com.twaldow.koe.util.describeError
 import kotlinx.coroutines.delay
@@ -349,7 +349,7 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
                     _state.value = VoiceUiState.Error(text, "Rückfrage: ${result.question}")
                 } else {
                     _state.value = VoiceUiState.Result(result)
-                    WidgetRefresh.all(getApplication())
+                    TodoChanges.changedOutsideApp(getApplication())
                     // Gesendet: gesicherter Text und "Nicht gesendet"-Hinweis sind erledigt.
                     UnsentRecording.clear(getApplication())
                     NotificationBuilder.cancelRecordUnsent(getApplication())
