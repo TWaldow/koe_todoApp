@@ -1,7 +1,8 @@
-# --- Private Projektdokumente: alle Markdown-Dateien außer README/CHANGELOG ---
+# --- Markdown: nur README, CHANGELOG und docs/ sind versioniert ---
 *.md
 !README.md
 !CHANGELOG.md
+!docs/**/*.md
 
 # --- Claude Code ---
 .claude/
