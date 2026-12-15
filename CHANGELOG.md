@@ -4,6 +4,11 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe docs/CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.4.6
+
+### Behoben
+- **Liste aktualisiert sich selbst:** Todos, die außerhalb der App entstehen oder sich ändern (Aufnahme über Kachel, Widget oder Shortcut, Abhaken im Widget, „Erledigt“ in Benachrichtigungen), erschienen erst nach Pull-to-Refresh. Jetzt lädt die App still neu (ohne Spinner, die Liste bleibt stehen), sobald so eine Änderung passiert, und beim Zurückkehren in den Vordergrund.
+
 ## v0.4.5
 
 ### Neu

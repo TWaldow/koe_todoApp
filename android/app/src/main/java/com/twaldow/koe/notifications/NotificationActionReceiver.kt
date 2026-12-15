@@ -7,7 +7,7 @@ import android.content.Intent
 import android.util.Log
 import android.widget.Toast
 import com.twaldow.koe.data.repository.TodoRepository
-import com.twaldow.koe.widget.WidgetRefresh
+import com.twaldow.koe.util.TodoChanges
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -31,7 +31,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
             try {
                 TodoRepository().completeTodo(todoId)
                 app.getSystemService(NotificationManager::class.java).cancel(notificationId)
-                WidgetRefresh.all(app)
+                TodoChanges.changedOutsideApp(app)
             } catch (e: Exception) {
                 // Benachrichtigung bleibt, nur ein kurzer Hinweis.
                 Log.e("Notifications", "Erledigt fehlgeschlagen", e)

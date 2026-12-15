@@ -21,7 +21,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
+import com.twaldow.koe.util.TodoChanges
 import kotlinx.coroutines.launch
 
 /** Zuletzt geladene Daten eines Ordners - zum ruhigen Wiederanzeigen beim Ordnerwechsel. */
@@ -65,6 +67,7 @@ data class MainUiState(
  * Zustand sehen und nach Rückkehr per [refresh] aktualisieren können.
  */
 private const val TAG = "MainViewModel"
+private const val RESUME_THROTTLE_MS = 2_000L
 
 class MainViewModel(
     private val folderRepository: FolderRepository = FolderRepository(),
@@ -93,12 +96,32 @@ class MainViewModel(
     /** Fokus-Seite: Tag, für den ein neu angelegtes Todo gleich eingeplant wird (Zwischenspeicher wie oben). */
     var pendingPlan: com.twaldow.koe.domain.model.PlanDay? = null
 
+    /** Zeitpunkt des letzten Ladens (Drosselung des stillen Neuladens beim Zurückkehren in die App). */
+    private var lastLoadAt = 0L
+
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    private fun observeExternalChanges() {
+        // Todos außerhalb der App geändert (Aufnahme-Screen, Widget, Benachrichtigung): still neu laden.
+        viewModelScope.launch {
+            TodoChanges.events.debounce(300).collect { refresh(quiet = true) }
+        }
+    }
+
     init {
         loadFolders()
         loadUrgentDays()
+        observeExternalChanges()
+    }
+
+    /** Beim Zurückkehren in den Vordergrund: still neu laden, höchstens alle 2 s (fängt alles ab,
+     * was das Signal verpasst hat). Beim allerersten Start lädt schon [init]. */
+    fun refreshOnResume() {
+        if (System.currentTimeMillis() - lastLoadAt < RESUME_THROTTLE_MS) return
+        refresh(quiet = true)
     }
 
     fun loadFolders() {
+        lastLoadAt = System.currentTimeMillis()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             try {
@@ -158,40 +181,42 @@ class MainViewModel(
      * statt [isLoading], damit die bisherige Liste sichtbar bleibt statt zu leeren
      * (spec-v1.md "Polish" Punkt 4). Nur beim allerersten Laden (noch keine Ordner da) nutzt
      * [loadFolders] stattdessen den Vollbild-Spinner. */
-    fun refresh() {
+    fun refresh(quiet: Boolean = false) {
         if (_uiState.value.folders.isEmpty()) {
-            loadFolders()
+            if (!quiet || !_uiState.value.isLoading) loadFolders()
             return
         }
+        lastLoadAt = System.currentTimeMillis()
         viewModelScope.launch {
-            _uiState.update { it.copy(isRefreshing = true) }
+            // "Still": ohne Pull-to-Refresh-Anzeige; Fehler lassen die vorhandene Liste unverändert stehen.
+            if (!quiet) _uiState.update { it.copy(isRefreshing = true) }
             try {
                 val folders = folderRepository.getFolders()
                 val index = _uiState.value.currentFolder?.let { current ->
                     folders.indexOfFirst { it.id == current.id }.takeIf { it >= 0 }
                 } ?: 0
-                _uiState.update { it.copy(folders = folders, currentFolderIndex = index, error = null) }
-                refreshTodosForCurrentFolder()
+                _uiState.update { it.copy(folders = folders, currentFolderIndex = index, error = if (quiet) it.error else null) }
+                refreshTodosForCurrentFolder(quiet)
             } catch (e: Exception) {
-                _uiState.update { it.copy(error = describeError(TAG, e)) }
+                if (!quiet) _uiState.update { it.copy(error = describeError(TAG, e)) }
             } finally {
-                _uiState.update { it.copy(isRefreshing = false) }
+                if (!quiet) _uiState.update { it.copy(isRefreshing = false) }
                 onTodosChanged?.invoke()
             }
         }
     }
 
-    private suspend fun refreshTodosForCurrentFolder() {
+    private suspend fun refreshTodosForCurrentFolder(quiet: Boolean = false) {
         val folder = _uiState.value.currentFolder ?: return
         try {
             val urgent = todoRepository.getUrgentTodos(folder.id)
             val todos = todoRepository.getTodosForFolder(folder.id)
             _uiState.update {
                 if (it.currentFolder?.id != folder.id) it
-                else it.copy(urgentTodos = urgent, sections = todos.toSections(), loadedFolderId = folder.id, error = null)
+                else it.copy(urgentTodos = urgent, sections = todos.toSections(), loadedFolderId = folder.id, error = if (quiet) it.error else null)
             }
         } catch (e: Exception) {
-            _uiState.update { it.copy(error = describeError(TAG, e)) }
+            if (!quiet) _uiState.update { it.copy(error = describeError(TAG, e)) }
         }
     }
 

@@ -13,7 +13,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
+import com.twaldow.koe.util.TodoChanges
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -89,8 +91,29 @@ class FocusViewModel(
 
     // ---------- Laden ----------
 
+    private var lastLoadAt = 0L
+
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    private fun observeExternalChanges() {
+        // Todos außerhalb der App geändert: still neu laden, sobald die Seite einmal geladen war.
+        viewModelScope.launch {
+            TodoChanges.events.debounce(300).collect { if (lastLoadAt != 0L) refresh() }
+        }
+    }
+
+    init {
+        observeExternalChanges()
+    }
+
+    /** Beim Zurückkehren in den Vordergrund: still neu laden (höchstens alle 2 s, nicht vor dem ersten Laden). */
+    fun refreshOnResume() {
+        if (lastLoadAt == 0L || System.currentTimeMillis() - lastLoadAt < 2_000L) return
+        refresh()
+    }
+
     /** Lädt Heute, Morgen, Routinen und Vorschläge neu - still, die bisherige Anzeige bleibt stehen. */
     fun refresh() {
+        lastLoadAt = System.currentTimeMillis()
         viewModelScope.launch {
             try {
                 coroutineScope {
