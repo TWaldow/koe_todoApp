@@ -2,6 +2,8 @@ package com.twaldow.koe.viewmodel
 
 import com.twaldow.koe.widget.WidgetRefresh
 import android.app.Application
+import android.os.SystemClock
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.twaldow.koe.data.repository.VoiceRepository
@@ -61,8 +63,29 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
     private var errorStreak = 0
     private var lastAbortAt = 0L
 
+    private var t0 = SystemClock.elapsedRealtime()
+    private fun vlog(msg: String) =
+        Log.d("KoeVoice", "[vm t=${SystemClock.elapsedRealtime() - t0}ms s=$session] $msg | committed=${committed.length} partial=${currentPartial.length} listening=$listening stopping=$stopping")
+
     private val _state = MutableStateFlow<VoiceUiState>(VoiceUiState.Idle)
     val state: StateFlow<VoiceUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            _state.collect { s ->
+                val len = when (s) {
+                    is VoiceUiState.Recording -> s.partialText.length
+                    is VoiceUiState.Pinned -> s.text.length
+                    is VoiceUiState.Correcting -> s.text.length
+                    is VoiceUiState.Confirming -> s.text.length
+                    is VoiceUiState.Sending -> s.text.length
+                    is VoiceUiState.Error -> s.transcript.length
+                    else -> -1
+                }
+                vlog("STATE -> ${s::class.simpleName} textLen=$len")
+            }
+        }
+    }
 
     private val _rmsLevel = MutableStateFlow(0f)
     val rmsLevel: StateFlow<Float> = _rmsLevel.asStateFlow()
@@ -73,11 +96,13 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
             if (isRecordingState() && listening) {
                 silenceStreak = 0
                 errorStreak = 0
+                vlog("partial len=${text.length} startsWithCommitted=${committed.isNotEmpty() && text.startsWith(committed.take(12))}")
                 currentPartial = text
                 publishLiveText(paused = false)
             }
         },
         onFinalResult = { text ->
+            vlog("onFinalResult len=${text.length} recordingState=${isRecordingState()}")
             if (isRecordingState()) {
                 silenceStreak = 0
                 errorStreak = 0
@@ -86,6 +111,7 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
             }
         },
         onError = { message, code ->
+            vlog("onError code=$code recordingState=${isRecordingState()}")
             if (isRecordingState()) handleError(message, code)
         },
         onRmsChanged = { rms -> _rmsLevel.value = rms },
@@ -120,9 +146,11 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
 
     /** Beendet die laufende Sitzung: das Beste (final, sonst letzter Teiltext) kommt in den Puffer. */
     private fun endSession(finalText: String?) {
+        vlog("endSession BEFORE finalLen=${finalText?.length}")
         committed = join(committed, finalText?.takeIf { it.isNotBlank() } ?: currentPartial)
         currentPartial = ""
         listening = false
+        vlog("endSession AFTER")
     }
 
     /** Nach einer Pause (Ergebnis oder Stille): Text zeigen und die nächste Sitzung starten. */
@@ -132,11 +160,13 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
     }
 
     private fun scheduleRestart(delayMs: Long) {
+        vlog("scheduleRestart in ${delayMs}ms")
         val mySession = session
         val myToken = ++restartToken
         viewModelScope.launch {
             delay(delayMs)
             if (mySession == session && myToken == restartToken && !stopping && isRecordingState()) {
+                vlog("restart fires -> controller.start()")
                 listening = true
                 controller.start()
             }
@@ -147,6 +177,7 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
         // Ein späteres ERROR_CLIENT nach unserem eigenen stop()/cancel() ist kein echter Fehler.
         if (code == ERROR_CLIENT && System.currentTimeMillis() - lastAbortAt < ABORT_GRACE_MS) return
         val silence = code == ERROR_SPEECH_TIMEOUT || code == ERROR_NO_MATCH
+        vlog("handleError code=$code silence=$silence")
         endSession(null)
         when {
             stopping -> {
@@ -173,6 +204,8 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
 
     /** Startet eine neue Aufnahme. Sprechpausen beenden sie nie (siehe Kommentar oben). */
     fun startRecording() {
+        t0 = SystemClock.elapsedRealtime()
+        vlog("startRecording() RESETS committed; caller=" + Throwable().stackTrace.drop(1).take(3).joinToString(" <- ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" })
         session++
         stopping = false
         committed = ""
@@ -190,6 +223,7 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
 
     /** Bricht eine laufende Aufnahme ab (ohne Ergebnis) und geht zurück auf Idle. */
     fun cancelRecording() {
+        vlog("cancelRecording() RESETS committed; caller=" + Throwable().stackTrace.drop(1).take(3).joinToString(" <- ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" })
         session++
         stopping = true
         committed = ""
@@ -209,6 +243,7 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
     // danach nie onResults, deshalb fällt es nach kurzer Wartezeit auf Puffer + letzten Teiltext
     // zurück, damit das Gesagte nie verloren geht (siehe spec-v1.md Fehlerfall).
     fun stopAndSend() {
+        vlog("stopAndSend()")
         if (!isRecordingState() || stopping) return
         stopping = true
         restartToken++
@@ -272,6 +307,7 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
     // spec-v1.md Abschnitt 3 "/voice-todos/correct"). Schlägt der Call fehl, bleibt das
     // Originaltranskript erhalten (Error-Zustand wie bisher, nie verloren).
     private fun finishRecording(text: String) {
+        vlog("finishRecording textLen=${text.length}")
         _state.value = VoiceUiState.Correcting(text)
         viewModelScope.launch {
             try {
