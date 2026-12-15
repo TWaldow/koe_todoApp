@@ -101,8 +101,27 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
                 if (text.length < currentPartial.length) {
                     Log.w(LOG, "TEILTEXT GESCHRUMPFT von ${currentPartial.length} auf ${text.length} Zeichen")
                 }
+                // Der Recognizer setzt den Teiltext nach einer Pause innerhalb derselben Sitzung
+                // zurück (Samsung): den bisherigen Abschnitt vorher in den Puffer retten.
+                if (partialWasReset(currentPartial, text)) commitSegment("ABSCHNITT", currentPartial)
                 currentPartial = text
                 publishLiveText(paused = false)
+            }
+        },
+        onSegmentResult = { text ->
+            if (isRecordingState() && listening) {
+                // Segmentierte Sitzung: der Abschnitt ist fertig, der nächste beginnt leer.
+                commitSegment("SEGMENT", text.takeIf { it.isNotBlank() } ?: currentPartial)
+                currentPartial = ""
+                publishLiveText(paused = true)
+            }
+        },
+        onEndOfSegmentedSession = {
+            if (isRecordingState()) {
+                silenceStreak = 0
+                errorStreak = 0
+                endSession("onEndOfSegmentedSession", null)
+                if (stopping) sendCollected() else resumeAfterSession()
             }
         },
         onFinalResult = { text ->
@@ -146,6 +165,31 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
             is VoiceUiState.Pinned -> VoiceUiState.Pinned(text)
             else -> s
         }
+    }
+
+    /**
+     * Hat der Recognizer den Teiltext zurückgesetzt? Ja, wenn der neue leer ist oder kürzer wird
+     * und nicht mehr mit dem Anfang des vorherigen beginnt. Gewöhnliche Korrekturen mitten im
+     * Satz (gleicher Anfang, Groß-/Kleinschreibung) zählen nicht.
+     */
+    private fun partialWasReset(previous: String, new: String): Boolean {
+        if (previous.isBlank()) return false
+        if (new.isBlank()) return true
+        return new.length < previous.length &&
+            !new.startsWith(previous.take(minOf(5, previous.length)), ignoreCase = true)
+    }
+
+    /** Hängt einen fertigen Abschnitt an den Puffer (Segment oder weggerollter Teiltext). */
+    private fun commitSegment(kind: String, text: String) {
+        val adopted = text.trim()
+        if (adopted.isEmpty()) return
+        if (committed.endsWith(adopted, ignoreCase = true)) {
+            // Schon übernommen (Teiltext wurde vor dem Segment-Ergebnis zurückgesetzt): nicht doppelt.
+            Log.i(LOG, "$kind schon im Puffer, nicht doppelt übernommen")
+            return
+        }
+        committed = join(committed, adopted)
+        Log.i(LOG, "$kind übernommen ${adopted.length} Zeichen")
     }
 
     /** Beendet die laufende Sitzung: das Beste (final, sonst letzter Teiltext) kommt in den Puffer. */

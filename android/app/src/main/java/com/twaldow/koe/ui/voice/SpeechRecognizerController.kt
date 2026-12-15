@@ -16,6 +16,10 @@ class SpeechRecognizerController(
     context: Context,
     private val onPartialResult: (String) -> Unit,
     private val onFinalResult: (String) -> Unit,
+    /** Segmentierte Sitzung: ein Abschnitt (nach Pause) ist fertig. */
+    private val onSegmentResult: (String) -> Unit = {},
+    /** Segmentierte Sitzung beendet (nach stop()). Ersetzt dort onResults. */
+    private val onEndOfSegmentedSession: () -> Unit = {},
     private val onError: (message: String, code: Int) -> Unit,
     private val onRmsChanged: (Float) -> Unit = {},
 ) {
@@ -30,6 +34,8 @@ class SpeechRecognizerController(
         recognizer?.setRecognitionListener(object : RecognitionListener {
             override fun onPartialResults(bundle: Bundle) = emit(bundle, onPartialResult)
             override fun onResults(bundle: Bundle) = emit(bundle, onFinalResult)
+            override fun onSegmentResults(segmentResults: Bundle) = emit(segmentResults, onSegmentResult)
+            override fun onEndOfSegmentedSession() = onEndOfSegmentedSession.invoke()
             override fun onError(error: Int) {
                 // KEIN Fehler, wenn wir selbst stop()/cancel() ausgelöst haben - das kommt als
                 // ERROR_NO_MATCH/ERROR_CLIENT, aber onFinalResult wurde dann meist schon vorher
@@ -53,6 +59,8 @@ class SpeechRecognizerController(
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "de-DE")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            // Abschnitte statt eines Teiltexts, der nach Pausen zurückgesetzt wird (minSdk 34 ≥ API 33).
+            putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, true)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 60_000)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 60_000)
         }
