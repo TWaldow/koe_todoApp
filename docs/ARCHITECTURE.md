@@ -1,0 +1,379 @@
+# Koe – Architektur
+
+Stand: v0.4.1. Fachbegriffe stehen in [Begriffe](#7-begriffe). Verhalten und Regeln: [spec-v1.md](spec-v1.md).
+
+## 1. Überblick
+
+```mermaid
+flowchart LR
+  subgraph Handy["Android-Handy (Samsung S23+)"]
+    App["Koe-App<br/>Compose + ViewModels"]
+    STT["SpeechRecognizer<br/>(Sprache → Text, auf dem Gerät)"]
+    W["Widgets (Glance)<br/>Aufnahme · Liste · Dringend · Heute|Morgen"]
+    N["Lokale Benachrichtigungen<br/>(WorkManager)"]
+    TS["Tailscale-App<br/>(Always-on-VPN)"]
+    STT --> App
+    W --> App
+    N --> App
+  end
+  subgraph Pi["Raspberry Pi 5 – Docker Compose"]
+    API["FastAPI :8000"]
+    DB[("PostgreSQL 17")]
+    DZ["Dozzle :8080<br/>(Logs)"]
+    API --> DB
+  end
+  CL["Claude Haiku<br/>(Anthropic API)"]
+  App -- "HTTP + Bearer-Token" --> TS
+  W -- "HTTP + Bearer-Token" --> TS
+  N -- "HTTP + Bearer-Token" --> TS
+  TS -- "Tailscale (MagicDNS)" --> API
+  API -- "Text → Todos, Korrektur" --> CL
+  DZ -. "liest Container-Logs" .-> API
+```
+
+- Die App ist ein **Thin Client**: kein lokaler Speicher, jede Ansicht lädt frisch vom Backend.
+- Nur das Backend kennt den Anthropic-Schlüssel. Audio bleibt auf dem Handy, nur Text geht ans Backend.
+- Benachrichtigungen sind **lokal** (die App plant sie selbst), kein Push-Dienst.
+
+## 2. Infrastruktur
+
+**Raspberry Pi 5** (Docker Compose, `backend/docker-compose.yml`):
+
+| Dienst | Image | Port | Zweck |
+|---|---|---|---|
+| `db` | `postgres:17` | `127.0.0.1:5432` (nur lokal) | Daten im Volume `pgdata` |
+| `backend` | `koe-backend:vX.Y.Z` (Build aus `backend/Dockerfile`, Python 3.12) | `8000` | FastAPI per uvicorn |
+| `dozzle` | `amir20/dozzle` | `8080` | Log-Ansicht im Browser (liest `docker.sock` nur lesend) |
+
+- `backend` startet erst, wenn `db` gesund ist (Healthcheck `pg_isready`). Alle Dienste: `restart: unless-stopped`.
+- Konfiguration in `backend/.env` (nicht im Repo): `API_TOKEN`, `ANTHROPIC_API_KEY`, Postgres-Zugang. Das Compose setzt `DATABASE_URL` selbst auf den Host `db`.
+
+**Tailscale**
+- Pi und Handy sind im selben Tailnet. Das Handy hat Tailscale als Always-on-VPN, die App enthält keine VPN-Logik.
+- Die App nutzt immer den MagicDNS-Namen des Pis (`http://<pi>.<tailnet>.ts.net:8000/`), auch zu Hause.
+- Unverschlüsseltes HTTP erlaubt `network_security_config.xml` nur für `ts.net` (der VPN-Tunnel ist verschlüsselt).
+- ACL: eingehend nur Port 8000 auf dem Pi (Tag `tag:koe-server`). *Aus der Setup-Anleitung übernommen, im Repo nicht belegt.*
+
+**Deploy** (auf dem Pi):
+1. `git pull` auf `main`.
+2. `bash scripts/deploy.sh`: liest `VERSION`, setzt `KOE_VERSION` und `KOE_IMAGE_TAG=vX.Y.Z` und startet `docker compose up -d --build`.
+3. Prüfen: `GET /health` liefert `{"status":"ok","version":"X.Y.Z"}`, außerdem die Startzeile „Koe Backend vX.Y.Z“ in Dozzle.
+
+Neue Spalten legt das Backend beim Start selbst an (`ALTER TABLE … ADD COLUMN IF NOT EXISTS`), ein separater Migrationsschritt ist nur für `migrate_folder_colors.py` nötig (einmalig).
+
+**Logging**
+- Eine Zeile pro Request (Methode, Pfad, Status, Dauer) auf stdout; Docker rotiert (`json-file`, 3 × 10 MB). Ansehen per Dozzle.
+- `LOG_LEVEL` per Umgebungsvariable (Standard INFO). Texte aus der Spracheingabe nur auf DEBUG. Bibliotheken (`anthropic`, `httpx`) sind gedämpft, damit keine Header/Schlüssel erscheinen.
+
+**Versionierung**
+- Einzige Quelle: Datei `VERSION` im Repo-Root (SemVer, ohne „v“).
+- Android liest sie in `build.gradle.kts` (`versionName`; `versionCode` = MAJOR·10000 + MINOR·100 + PATCH).
+- Backend bekommt sie als Build-Arg `KOE_VERSION` (`app/version.py`, Fallback `dev`).
+- Release-Regel: [CLAUDE.md](CLAUDE.md). Änderungen je Version: [CHANGELOG.md](../CHANGELOG.md).
+
+## 3. Architektur der App
+
+Kotlin, Jetpack Compose, `minSdk` 34. Pakete unter `android/app/src/main/java/com/twaldow/koe/`.
+
+| Schicht | Paket | Aufgabe |
+|---|---|---|
+| UI | `ui/` | Compose-Screens: Haupt-Pager (Fokus-Seite + Ordner), Bearbeiten, Ordner, Einstellungen, Aufnahme |
+| ViewModel | `viewmodel/` | Zustand und Aktionen: `MainViewModel`, `FocusViewModel`, `SettingsViewModel`, `VoiceRecordingViewModel` |
+| Repository | `data/repository/` | Ein Repository je Bereich (Ordner, Todos, Voice, Settings), wandelt DTOs in Modelle |
+| Remote | `data/remote/` | Retrofit-Interface `KoeApi`, `NetworkModule` (Basis-URL und Token aus `local.properties`), DTOs |
+| Domain | `domain/` | Modelle (`Todo`, `Folder`), Mapper, Enums |
+| Einstellungen | `data/settings/` | Nur lokal: Theme (DataStore), Widget, Benachrichtigungen, Aufnahme, Labor (SharedPreferences) |
+| Hilfen | `util/` | Fehlertexte (`NetworkErrors`), Netz-Status, Kontrast, Gruppierung, App-Shortcut |
+
+- **Datenfluss:** UI → ViewModel → Repository → `KoeApi` → Backend. Die Reihenfolge der Todos bestimmt das Backend, die App sortiert nicht.
+- **Optimistic Update:** Abhaken und Einplanen ändern erst die lokale Liste, dann den Server; bei Fehler Rollback plus kurze Snackbar.
+- **Fehler:** Eine zentrale Stelle (`describeError`) macht aus Exceptions feste Texte. Hostname, URL oder rohe Fehlertexte erscheinen nie in der UI.
+- **Theme:** `ui/theme/` baut aus einer Themedefinition das Material-ColorScheme. Screens nutzen nie Hex-Werte direkt.
+- **Animation:** Zentral in `ui/common/Motion.kt`; bei „Animationen entfernen“ im System werden Springs zu kurzen Fades.
+
+**Widgets** (`widget/`, Jetpack Glance)
+- Vier Widgets, je ein `GlanceAppWidget` plus Receiver: Aufnahme, Liste, Dringend, Heute|Morgen. Gemeinsame Basis: `WidgetGlass` (Glas-Look), `WidgetCommon`, `WidgetConfigScaffold` (Konfiguration in `widget/config/`).
+- Einstellungen je Widget-Instanz (`appWidgetId`) liegen in `WidgetSettings`.
+- Aktualisierung: `WidgetRefresh.all` nach jeder Änderung in der App, dazu `updatePeriodMillis` = 30 min. Das Fokus-Widget wechselt kurz nach dem Tageswechsel per WorkManager von „Morgen“ auf „Heute“.
+- Widgets laden selbst vom Backend (kein gemeinsamer Cache mit der App).
+
+**Benachrichtigungen** (`notifications/`)
+- `NotificationScheduler` plant je Typ ein WorkManager-OneTimeWork bis zur nächsten Uhrzeit; `NotificationWorker` → `NotificationRunner` holt Daten vom Backend und baut die Nachricht (`NotificationBuilder`, Sprüche in `NotificationPhrases`).
+- Der Button „Erledigt“ läuft über `NotificationActionReceiver`.
+- Vier Typen: Dringend morgens (09:00) und mittags (13:00), Planen (20:00), Morgen steht an (21:30). Uhrzeiten einstellbar.
+
+**Aufnahme-Ablauf** (gleich für Hinzufügen-Button und `RecordActivity` von Widget/Shortcut, gemeinsames `VoiceRecordingViewModel`):
+
+```mermaid
+sequenceDiagram
+  actor U as Nutzer
+  participant A as App
+  participant S as SpeechRecognizer
+  participant B as Backend (FastAPI)
+  participant H as Claude Haiku
+  U->>A: Button halten / Widget tippen
+  A->>S: Aufnahme starten
+  S-->>A: Text (live, auf dem Gerät)
+  U->>A: Loslassen / Senden
+  A->>B: POST /voice-todos/correct
+  B->>H: Text korrigieren (+ Ordner, letzte Todos)
+  H-->>B: korrigierter Text
+  B-->>A: corrected_text, changed
+  A->>U: Bestätigung (Text editierbar)
+  U->>A: Bestätigen
+  A->>B: POST /voice-todos
+  B->>H: Text → Todos (JSON)
+  H-->>B: Liste von Todos
+  B-->>A: created, skipped, created_folders
+  A->>U: Ergebnis („2 Todos angelegt“)
+```
+
+Bei jedem Fehler bleibt das Transkript erhalten („Erneut senden“).
+
+## 4. Architektur des Backends
+
+FastAPI + SQLAlchemy 2 + PostgreSQL (Python 3.12). Code in `backend/app/`.
+
+| Baustein | Datei | Aufgabe |
+|---|---|---|
+| Einstieg | `main.py` | App `koe`, Request-Log, `/health`, Start: Tabellen anlegen, fehlende Spalten ergänzen, Ordner „Allgemein“ und Settings-Zeile seeden |
+| Router | `routers/` | `folders`, `todos`, `voice`, `settings`, `calender` (Stub, 501). Jeder Router verlangt den Bearer-Token (`auth.py`) |
+| Models | `models.py` | Tabellen `Folder`, `Todo`, `ServerSettings` |
+| Schemas | `schemas.py` | Pydantic-Ein-/Ausgabeformate (Validierung) |
+| Logik Erledigt | `recurrence.py` | Periodenbeginn und `is_done` (wird beim Lesen berechnet, nichts wird zurückgesetzt) |
+| Logik Dringend/Planung | `routers/todos.py`, `serializers.py` | Dringend-Filter, Vorschläge, logischer Tag, `planned_day`, `carried_over` |
+| Haiku | `claude_client.py` | `parse_transcript` (Text → Todos) und `correct_transcript` (Korrektur), Modell `claude-haiku-5-5` |
+| Sonstiges | `color_palette.py`, `migrate_folder_colors.py`, `version.py`, `logging_setup.py`, `config.py` | Palette (Spiegel der App), einmalige Farbmigration, Version, Logging, `.env`-Einlesen |
+
+- **Berechnet statt gespeichert:** `is_done`, `days_until_due`, `planned_day`, `carried_over` entstehen beim Lesen aus `completed_at`, Datum und Settings (Zeitzone, `reset_hour`). Es gibt keinen Reset-Job.
+- **Haiku-Aufrufe:** genau zwei Stellen. `/voice-todos` gibt Datum, Ordnernamen und aktuellen Ordner mit und erwartet nur JSON. `/voice-todos/correct` fällt bei Fehler oder Timeout auf den Originaltext zurück.
+- **Tests:** `backend/tests/` (pytest, eigene Test-Datenbank über `TEST_DATABASE_URL`); Android: Unit-Tests unter `android/app/src/test/`.
+
+## 5. Projektstruktur
+
+```
+Koe - Todo/
+├── VERSION                  einzige Versionsquelle
+├── CHANGELOG.md             Änderungen je Version
+├── README.md                Einstieg, Setup, Deploy
+├── scripts/
+│   └── deploy.sh            Backend mit aktueller Version bauen und starten (Pi)
+├── docs/
+│   ├── CLAUDE.md            Arbeitsregeln für Agenten
+│   ├── spec-v1.md           gültige Regeln (Datenmodell, API, UI)
+│   ├── ARCHITECTURE.md      diese Datei
+│   ├── CONTEXT.md           Vision und Entscheidungen
+│   ├── PLAN.md              Stand, Nächstes, Geparktes
+│   ├── research-android.md  Recherche Seitentaste/Widgets
+│   ├── adr/                 Architekturentscheidungen
+│   ├── diagrams/            SVG-Diagramme
+│   └── refs/                Farb- und Design-Referenzen
+├── backend/
+│   ├── Dockerfile, docker-compose.yml, requirements.txt
+│   ├── app/                 FastAPI-Code (siehe Abschnitt 4)
+│   └── tests/               pytest
+└── android/
+    └── app/src/main/
+        ├── AndroidManifest.xml
+        ├── res/             Layouts, Icons, Widget-Infos, network_security_config
+        └── java/com/twaldow/koe/
+            ├── MainActivity.kt       Einstieg, Navigation, Deep Links
+            ├── ui/                   main, focus, edit, folders, settings, voice, theme, common
+            ├── viewmodel/            Zustand je Bereich
+            ├── data/                 remote (Retrofit), repository, settings
+            ├── domain/               Modelle, Mapper
+            ├── widget/               Glance-Widgets (+ config/)
+            ├── notifications/        Planung, Worker, Nachrichten
+            └── util/                 Fehler, Netz, Kontrast, Shortcut
+```
+
+## 6. Diagramme
+
+![Benachrichtigungs-Datenfluss](diagrams/system_infrastructure/notification-data-flow.svg)
+
+Zeigt, wie eine Benachrichtigung entsteht. **Achtung, veraltet:** Das Bild zeigt den ersten Entwurf mit Push über FCM und Scheduler um 8:00 Uhr. Umgesetzt sind lokale Benachrichtigungen (Abschnitt 3), die die App selbst plant.
+
+![Benachrichtigung: Backend-Aufruf und Test](diagrams/system_infrastructure/notification-backend-call-and-test-flow.svg)
+
+Zeigt oben den Backend-Aufruf des Workers (`GET /todos/urgent`) und unten, wie pytest dieselbe Route mit einer Test-Datenbank prüft.
+
+## Stolpersteine
+
+Bekannte Ursachen und Lehren, damit sie nicht noch einmal passieren.
+
+**Backend**
+- **Todo ohne Datum unsichtbar:** `NOT is_urgent(...)` ergibt bei Todos ohne Deadline `NULL`, nicht `FALSE`, und der Filter wirft sie raus. Lösung: `.is_not(True)`.
+- **Schema ohne Alembic:** neue Spalten per `ALTER TABLE … ADD COLUMN IF NOT EXISTS` im Start. Datenmigrationen nur als einmaliges Skript (`migrate_folder_colors.py`, Trockenlauf ist Standard, `--apply` schreibt).
+- **Build-Kontext:** `VERSION` liegt außerhalb von `backend/` (Docker-Kontext). Deshalb reicht `deploy.sh` sie als Build-Arg weiter.
+- **Spracheingabe:** Ein Sprachwechsel der Spracherkennung (de/en) brachte nichts. Falsch verstandene Titel korrigiert Haiku mit Kontext (Ordner, letzte Todos), ohne Glossar.
+- **Sprach-Todo ohne erkennbaren Ordner:** landet im aktuellen Ordner, sonst im System-Ordner; nie in einem von Haiku geratenen Ordner (Schutz vor Fehlhörern).
+
+**App**
+- **Doppelte Navigation → weißer Screen:** schnelles Mehrfachtippen navigierte doppelt. Lösung: Debounce (`NAV_DEBOUNCE_MS`), gilt für Kapsel und Hub.
+- **Flackernde Liste:** `onCapabilitiesChanged` feuert bei aktivem VPN ständig. Neu geladen wird nur noch bei `onAvailable`, einmal, nur im Fehlerzustand.
+- **Flackern beim Ordnerwechsel:** `isLoading` bei jedem Wechsel zeigte Spinner und alte Liste. Lösung: Cache je Ordner, Ladekreis erst nach 300 ms.
+- **Gesten auf der Kapsel:** Tippen, Ziehen und Halten brauchen einen gemeinsamen Pointer-Event-Loop; getrennte Erkenner kollidieren.
+- **Zeile ziehen ließ sich nicht begrenzen:** Der Long-Press-Drag auf Todo-Zeilen wurde entfernt; übrig ist nur ein kleiner Press-Effekt.
+- **Gesperrte Farbfelder:** Die Kontrastprüfung diente versehentlich als Sperre in der Farbauswahl. Kontrast bestimmt nur noch die Text-/Icon-Farbe, alle 25 Farben sind wählbar.
+- **Theme verschob sich mit der Palette:** Theme-Rollen nutzen feste Hex-Werte, nicht die Ordner-Palette.
+- **Material3 1.4.0:** Expressive-APIs (`MotionScheme.expressive`, `LoadingIndicator`) sind dort noch `internal`. Eigene Werte in `Motion.kt`, Umstieg ab 1.5.0-alpha prüfen.
+- **Hub:** `SharedTransitionLayout`/`sharedBounds` ist experimentell und ohne visuelle Prüfung zu riskant. Stattdessen `AnimatedVisibility` (wächst aus der Kapsel).
+- **Wellen-Rand:** ohne Bibliothek `graphics-shapes` (keine neue Abhängigkeit). Der Schatten braucht pro Update eine neue `WavyShape`, sonst wird der Outline-Cache nicht neu berechnet.
+- **Stundenauswahl:** 24er-Raster statt Material-`TimePicker`, der immer Minuten anbietet.
+- **App-Icon:** Hintergrund vorgerendert statt `layer-list`; Bitmap-Layer schneiden nicht zuverlässig mittig zu und das Foto würde voll dekodiert.
+- **Benachrichtigungen:** WorkManager mit zwei Slots je Typ, weil sich ein Worker unter seinem Namen nicht selbst ersetzen kann. Genauigkeit ±15 min, keine Exact-Alarm-Berechtigung nötig.
+
+**Widgets**
+- **Zustand und Laden:** Seite/Ordner stehen im Glance-State, die Daten werden in der Komposition geladen. Ablauf: Zustand schreiben → Daten laden → rendern.
+- **Kein echter Blur oder Schatten in Widgets:** Der Glas-Look ist eine einfarbige transparente Fläche (Verläufe und Kreisform wurden wieder entfernt, sie wirkten bläulich und wurden auf hohen Zellen oval).
+- **Vorschau in der Widget-Auswahl ist statisch:** zeigt nie das gewählte Glas oder Theme.
+- **Glance-`LazyColumn`** hat dieselben Grenzen wie `RemoteViews`-Listen (Elementzahl, Flackern beim Umschalten).
+- **Widget ohne Gedrückthalten:** Widgets kennen nur Klicks. Aufnahme per Tippen auf das Widget, nicht per Halten.
+- **Aktualisierung ohne WorkManager** (außer Tageswechsel im Fokus-Widget): `updatePeriodMillis` 30 min reicht als Netz für Änderungen außerhalb der App.
+- **Lock-Screen-Trigger:** Es gibt keine allgemeine Hardware-Tasten-API; die Samsung-Seitentaste wurde als Auslöser verworfen ([ADR-0001](adr/0001-trigger-method.md)).
+
+## 7. Begriffe
+
+**Thin Client**
+Eine App, die selbst nichts speichert und alle Daten bei jeder Ansicht frisch vom Server holt.
+
+**Optimistic Update**
+Die Oberfläche ändert sich sofort, bevor der Server geantwortet hat, und wird bei einem Fehler zurückgesetzt.
+
+**REST**
+Ein Schnittstellenstil, bei dem man per HTTP (GET, POST, PATCH, DELETE) auf Adressen wie `/todos` zugreift.
+
+**API / Endpunkt**
+Die Schnittstelle, über die die App mit dem Backend spricht; ein Endpunkt ist eine einzelne Adresse darin.
+
+**Bearer Token**
+Ein geheimer Schlüssel, den die App bei jeder Anfrage im Header mitschickt, damit das Backend sie erkennt.
+
+**FastAPI**
+Ein Python-Framework, mit dem das Backend seine Endpunkte bereitstellt.
+
+**ORM / SQLAlchemy**
+Eine Bibliothek, die Python-Klassen auf Datenbanktabellen abbildet, damit man kein rohes SQL schreiben muss.
+
+**Pydantic / Schema**
+Beschreibt, wie Ein- und Ausgabedaten aussehen müssen, und prüft sie automatisch.
+
+**Migration**
+Eine Änderung am Aufbau der Datenbank, zum Beispiel eine neue Spalte.
+
+**Docker Image**
+Ein fertig gebautes Paket aus Programm und Umgebung, aus dem Container gestartet werden.
+
+**Docker Container**
+Eine laufende, abgeschottete Instanz eines Images.
+
+**Docker Compose**
+Startet mehrere Container (hier Datenbank, Backend, Dozzle) gemeinsam aus einer Konfigurationsdatei.
+
+**Build-Arg**
+Ein Wert, der beim Bauen eines Docker-Images hineingereicht wird, zum Beispiel die Versionsnummer.
+
+**Dozzle**
+Ein kleines Web-Werkzeug, das die Logs der Docker-Container im Browser anzeigt.
+
+**Healthcheck (`/health`)**
+Eine Adresse, die nur „ich lebe“ und die Version zurückgibt.
+
+**Tailscale**
+Ein VPN-Dienst, der Handy und Pi in ein privates Netz verbindet, ohne dass der Pi im Internet offen sein muss.
+
+**Tailnet**
+Das private Netz aller Geräte, die zu deinem Tailscale-Konto gehören.
+
+**MagicDNS**
+Tailscale vergibt Geräten feste Namen, sodass man den Pi per Namen statt per IP erreicht.
+
+**ACL**
+Eine Zugriffsregel in Tailscale, die festlegt, wer auf welchen Port welches Geräts zugreifen darf.
+
+**Tag (Tailscale)**
+Ein Etikett wie `tag:koe-server`, mit dem man Geräte in ACL-Regeln anspricht.
+
+**Always-on-VPN**
+Eine Android-Einstellung, die ein VPN dauerhaft verbunden hält.
+
+**Cleartext (HTTP)**
+Unverschlüsselter Verkehr; hier erlaubt, weil Tailscale den Tunnel schon verschlüsselt.
+
+**STT (Speech-to-Text)**
+Umwandlung von gesprochener Sprache in Text, hier durch Androids `SpeechRecognizer` auf dem Gerät.
+
+**LLM**
+Ein großes Sprachmodell; hier Claude Haiku, das Text in Todos umwandelt.
+
+**Claude Haiku**
+Das kleine, schnelle und günstige Claude-Modell, das Koe für Korrektur und Todo-Erkennung nutzt.
+
+**Transkript**
+Der erkannte Text einer Sprachaufnahme.
+
+**Jetpack Compose**
+Androids modernes Werkzeug, um Oberflächen als Code zu beschreiben.
+
+**ViewModel**
+Hält den Zustand eines Bildschirms und überlebt zum Beispiel das Drehen des Geräts.
+
+**Repository**
+Eine Klasse, die den Zugriff auf eine Datenquelle (hier das Backend) kapselt.
+
+**Retrofit**
+Eine Android-Bibliothek, die aus einer Schnittstellenbeschreibung fertige HTTP-Aufrufe macht.
+
+**DTO**
+Ein einfaches Datenobjekt, genau so geformt wie die Antwort des Servers.
+
+**DataStore / SharedPreferences**
+Zwei Arten, kleine Einstellungen lokal auf dem Handy zu speichern.
+
+**Glance**
+Googles Compose-ähnliche Bibliothek zum Bauen von Home-Screen-Widgets.
+
+**Widget**
+Ein kleines Fenster auf dem Startbildschirm, das Daten zeigt oder Aktionen auslöst.
+
+**WorkManager**
+Androids System, um Aufgaben zuverlässig zu einem späteren Zeitpunkt auszuführen, auch nach einem Neustart.
+
+**Deep Link**
+Ein Absprung, der die App direkt an einer bestimmten Stelle öffnet, zum Beispiel die Morgen-Ansicht.
+
+**Intent (Extra)**
+Eine Nachricht zwischen Android-Komponenten; Extras sind mitgegebene Werte.
+
+**App-Shortcut**
+Ein Eintrag im Menü, das beim Gedrückthalten des App-Icons erscheint.
+
+**Adaptive Icon**
+Ein App-Icon aus Vorder- und Hintergrundebene, das Android je nach Launcher zuschneidet.
+
+**Edge-to-Edge**
+Die App zeichnet bis unter Status- und Navigationsleiste.
+
+**Spring (Animation)**
+Eine Animation, die wie eine Feder federt und überschwingt statt linear zu laufen.
+
+**Logischer Tag**
+Ein Tag, der erst um die `reset_hour` (Standard 04:00) beginnt, damit 02:30 Uhr noch zum Vortag zählt.
+
+**Routine**
+Ein wiederkehrendes Todo (täglich, wöchentlich, monatlich).
+
+**Kapsel / Hub**
+Die Kopfzeile mit Ordnernamen (Kapsel) und das daraus aufklappende Menü mit Ordnern und Einstellungen (Hub).
+
+**SemVer (Semantic Versioning)**
+Versionsnummern der Form MAJOR.MINOR.PATCH, bei denen jede Stelle für eine Art von Änderung steht.
+
+**Git-Tag**
+Eine feste Markierung auf einem Commit, hier für jede Version (`v0.4.1`).
+
+**ADR**
+Ein kurzes Dokument, das eine Architekturentscheidung samt Begründung festhält.
+
+**Mermaid**
+Eine Textsprache, aus der Diagramme in Markdown gezeichnet werden.

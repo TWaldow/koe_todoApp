@@ -1,7 +1,6 @@
 # ADR-0001: Lock-screen voice-recording trigger
 
-**Status**: Proposed — to be settled by the Slice 0 spike (see PLAN.md),
-not by this document.
+**Status**: Verworfen für v1 (Spike gestrichen). Die Aufnahme startet stattdessen über das Aufnahme-Widget und den App-Shortcut, siehe [spec-v1.md](../spec-v1.md). Bleibt als Hintergrund für „Aufnahme per Geste“ in [PLAN.md](../PLAN.md).
 
 ## Context
 
