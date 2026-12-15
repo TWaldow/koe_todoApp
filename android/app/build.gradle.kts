@@ -15,7 +15,7 @@ val localProperties = Properties().apply {
     }
 }
 
-// Einzige Versionsquelle ist VERSION im Repo-Root (siehe CLAUDE.md "Versionierung"), nicht
+// Einzige Versionsquelle ist VERSION im Repo-Root (siehe docs/CLAUDE.md "Versionierung"), nicht
 // hier im Gradle-Skript - so lesen Android und Backend denselben Wert.
 val appVersion = rootProject.file("../VERSION").readText().trim()
 val (verMajor, verMinor, verPatch) = appVersion.split(".").map { it.toInt() }

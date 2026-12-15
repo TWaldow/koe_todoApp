@@ -52,6 +52,7 @@ flowchart LR
 - Pi und Handy sind im selben Tailnet. Das Handy hat Tailscale als Always-on-VPN, die App enthält keine VPN-Logik.
 - Die App nutzt immer den MagicDNS-Namen des Pis (`http://<pi>.<tailnet>.ts.net:8000/`), auch zu Hause.
 - Unverschlüsseltes HTTP erlaubt `network_security_config.xml` nur für `ts.net` (der VPN-Tunnel ist verschlüsselt).
+- Die Berechtigung `ACCESS_LOCAL_NETWORK` (Android 16 schützt Zugriffe auf Geräte im lokalen Netz) steht im Manifest, `MainActivity` fragt sie beim Start an, falls sie fehlt. Ein Kommentar zum Zweck fehlt im Code; vermutlich gedacht für den LAN-Fallback (`koe.baseUrl` mit LAN-IP). Über Tailscale (MagicDNS) wird sie voraussichtlich nicht gebraucht, das ist nicht geprüft.
 - ACL: eingehend nur Port 8000 auf dem Pi (Tag `tag:koe-server`). *Aus der Setup-Anleitung übernommen, im Repo nicht belegt.*
 
 **Deploy** (auf dem Pi):
@@ -189,9 +190,30 @@ Koe - Todo/
 
 ## 6. Diagramme
 
-![Benachrichtigungs-Datenfluss](diagrams/system_infrastructure/notification-data-flow.svg)
+Ablauf einer Benachrichtigung (lokal, ohne Push-Dienst):
 
-Zeigt, wie eine Benachrichtigung entsteht. **Achtung, veraltet:** Das Bild zeigt den ersten Entwurf mit Push über FCM und Scheduler um 8:00 Uhr. Umgesetzt sind lokale Benachrichtigungen (Abschnitt 3), die die App selbst plant.
+```mermaid
+sequenceDiagram
+  participant WM as WorkManager (Handy)
+  participant R as NotificationRunner
+  participant B as Backend (über Tailscale)
+  participant U as Nutzer
+  Note over WM: je Typ ein OneTimeWork bis zur nächsten Uhrzeit<br/>09:00 / 13:00 Dringend · 20:00 Planen · 21:30 Morgen steht an
+  WM->>R: Worker läuft zur Uhrzeit
+  alt Dringend (09:00, 13:00)
+    R->>B: GET /todos/urgent?within_days=14
+  else Morgen steht an (21:30)
+    R->>B: GET /todos/urgent?within_days=1
+    R->>B: GET /todos/planned?day=tomorrow
+  else Planen (20:00)
+    Note over R: keine Abfrage, Frage aus dem Spruch-Pool
+  end
+  B-->>R: Todos (JSON)
+  R->>U: Benachrichtigung (nichts offen → keine)
+  U->>R: Tippen: Fokus-Seite Morgen · „Erledigt“: POST /todos/{id}/complete
+  R->>WM: nächsten Lauf für diesen Typ planen
+```
+
 
 ![Benachrichtigung: Backend-Aufruf und Test](diagrams/system_infrastructure/notification-backend-call-and-test-flow.svg)
 
