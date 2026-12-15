@@ -266,7 +266,7 @@ Kollabierende Titelleiste, Zurück-Pfeil, edge-to-edge. Zeilen mit einem Icon, T
 2. **Aufnahme:** „Text vor dem Speichern prüfen“, „Aufnahme im App-Icon-Menü“.
 3. **Tag & Fristen** („auf dem Server“): „Dringend ab N Tagen“ (−/+, 0–14, Live-Vorschau mit Datum); „Neuer Tag beginnt um“ (Stundenauswahl 0–23); „Zeitzone“ nur als Anzeige („Europe/Berlin (automatisch)“). Änderungen gelten sofort (Stepper nach kurzer Ruhe, ein Request) und werden bei Fehler zurückgesetzt, Meldung per Snackbar.
 4. **Benachrichtigungen** („nur auf diesem Gerät“): je Typ Schalter + Uhrzeit (24 h), „Ordner für die Planung“. `POST_NOTIFICATIONS` wird beim Einschalten angefragt; bei Ablehnung ein Dialog mit Weg in die Systemeinstellungen.
-5. **Widgets:** „Widget hinzufügen ›“ öffnet ein Sheet (Aufnahme, Dringend, Liste, Heute) und ruft `requestPinAppWidget()` auf; ohne Launcher-Unterstützung ein Hinweis zum manuellen Hinzufügen.
+5. **Widgets:** „Kachel zum Quick Panel hinzufügen“ (`requestAddTileService`; bei Ablehnung oder Fehler ein Hinweis zum manuellen Hinzufügen). „Widget hinzufügen ›“ öffnet ein Sheet (Aufnahme, Dringend, Liste, Heute) und ruft `requestPinAppWidget()` auf; ohne Launcher-Unterstützung ein Hinweis zum manuellen Hinzufügen.
 6. **Verbindung & Info:** „Server“ (`GET /health`): „Erreichbar“ oder „Nicht erreichbar – Tailscale aktiv?“, Tippen prüft erneut, kein Hostname. „Version“: „App X · Server Y“ (alter Server ohne Versionsfeld: nur App).
 7. **Labor** (versteckt): 7× auf die Versionszeile tippen (Pause > 2 s setzt zurück). Enthält „Hintergrund weichzeichnen“, „Benachrichtigungen jetzt testen“ (sendet alle vier sofort) und „Labor ausblenden“; in Debug-Builds den Debug-Hinweis.
 
@@ -284,15 +284,19 @@ Gemeinsam: Jede Info erscheint nur in einem Widget, keine Routinen-Ansicht, Glas
 
 **Konfiguration:** Optional (`configuration_optional`, `reconfigurable`): Beim Hinzufügen kommt kein Dialog, das Widget startet mit dem Standard. Über „Widget lange drücken → Einstellungen“ öffnet sich die Konfiguration mit zwei Vorschaukarten (Weißes/Schwarzes Glas) und „Fertig“; Dringend zusätzlich Ordnerauswahl, Liste Startordner. Beim Entfernen des Widgets wird sein Eintrag gelöscht.
 
-### Aufnahme-Screen (Widget und App-Shortcut)
+### Aufnahme-Screen (Widget, App-Shortcut, Kachel)
 - Eigene transparente Activity (`RecordActivity`), eigener Task, nicht in den Recents. Startet sofort die Aufnahme, gleiche Logik wie der Hinzufügen-Button (gemeinsames ViewModel). Ordner immer „Allgemein“; Haiku ordnet über die Ordnernamen zu.
 - **App-Shortcut „Aufnahme“** (Gedrückthalten des App-Icons) öffnet denselben Screen; der Schalter in den Einstellungen fügt ihn hinzu oder entfernt ihn und wird beim Start abgeglichen.
 - Ablauf: Live-Teiltext und Pegel (in Sprechpausen dezent „Ich höre weiter zu …“), Buttons „Senden“/„Abbrechen“ sind die einzigen Wege, die Aufnahme zu beenden → `/voice-todos/correct` → Bestätigung → `/voice-todos` → kurzes Ergebnis („2 Todos angelegt“, `skipped` wird gezeigt) → schließt nach ca. 2 s. Bei Fehler bleibt das Transkript („Erneut senden“) und der Screen schließt nicht von selbst.
 - **Design „Glass“:** schwebende, abgerundete Karte unten mittig in der Glas-Variante des auslösenden Widgets (Shortcut: Weißes Glas), Text/Icons/Pegel passen sich der Variante an. Dahinter abgedunkelt, ab Android 12 weichgezeichnet (abschaltbar im Labor). Senden gefüllt in Themen-Akzentfarbe, Abbrechen als Umriss. Tippen neben die Karte bricht ab (mit Rückfrage, wenn schon ein Transkript da ist).
+- **Kachel „Koe Aufnahme“** (Quick Panel, immer verfügbar, Icon 声): Tippen klappt das Panel ein und öffnet den Aufnahme-Screen, auch über dem Sperrbildschirm, ohne Entsperren.
+- **Über dem Sperrbildschirm:** Der Screen erscheint bei allen Einstiegen über dem gesperrten Gerät (Display geht an). Mikrofon, Spracherkennung und Backend-Calls laufen gesperrt. Gesperrt zeigt er nur die eigene Aufnahme (keine Todo-Listen, keine Ordnerauswahl; ohne Mikrofon-Berechtigung kein Button zu den System-Einstellungen).
+- **Ergebnis-Benachrichtigung (nur wenn gesperrt gestartet, Kanal „Aufnahme“):** Erfolg „N Todos angelegt“ (+ „M Termine übersprungen“); auf dem Sperrbildschirm nur diese Zeile, entsperrt mit den Todo-Texten; Tippen öffnet die App; verschwindet nach ca. 1 min. Entsperrt gestartet: nur das kurze Ergebnis im Screen.
+- **Nichts geht verloren:** Bei Fehler bleibt der Screen offen (Text, „Erneut senden“). Verlässt der Nutzer den Screen, ohne zu senden oder bewusst zu verwerfen (Bildschirm aus, Home, System beendet ihn), sichert die App den Text lokal und zeigt „Nicht gesendet – tippen zum erneut Senden“; Tippen öffnet den Screen mit dem Text, bis er gesendet oder verworfen ist.
 - Fehlt die Mikrofon-Berechtigung, fragt der Screen selbst; bei dauerhafter Ablehnung ein Hinweis mit Button zu den App-Einstellungen.
 
 ### Benachrichtigungen
-Vier lokale Benachrichtigungen, von der App selbst geplant (kein Push). Ton freundlich ohne Schuldgefühle; Sprüche aus Pools (je 6), nie zweimal derselbe hintereinander. Kanäle: „Dringend“, „Planen“, „Zusammenfassung“.
+Vier lokale Benachrichtigungen (plus die Aufnahme-Ergebnisse vom Sperrbildschirm, siehe oben), von der App selbst geplant (kein Push). Ton freundlich ohne Schuldgefühle; Sprüche aus Pools (je 6), nie zweimal derselbe hintereinander. Kanäle: „Dringend“, „Planen“, „Zusammenfassung“, „Aufnahme“.
 
 | Typ | Standard | Inhalt |
 |---|---|---|

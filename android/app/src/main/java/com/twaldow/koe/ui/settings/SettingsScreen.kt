@@ -1,5 +1,6 @@
 package com.twaldow.koe.ui.settings
 
+import android.app.StatusBarManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.widget.Toast
@@ -91,6 +92,8 @@ import com.twaldow.koe.util.needsDarkText
 import com.twaldow.koe.viewmodel.MainViewModel
 import com.twaldow.koe.viewmodel.ServerStatus
 import com.twaldow.koe.viewmodel.SettingsViewModel
+import androidx.core.content.ContextCompat
+import com.twaldow.koe.widget.RecordTileService
 import com.twaldow.koe.widget.RecordWidgetReceiver
 import com.twaldow.koe.widget.FocusWidgetReceiver
 import com.twaldow.koe.widget.ListWidgetReceiver
@@ -259,6 +262,39 @@ fun SettingsScreen(
                     icon = Icons.Filled.Add,
                     title = "Widget hinzufügen",
                     onClick = { showWidgetSheet = true },
+                )
+                ValueRow(
+                    icon = Icons.Filled.Add,
+                    title = "Kachel zum Quick Panel hinzufügen",
+                    subtitle = "Aufnahme auch vom Sperrbildschirm",
+                    onClick = {
+                        val manager = context.getSystemService(StatusBarManager::class.java)
+                        val hint = {
+                            scope.launch {
+                                snackbarHostState.showSnackbar(
+                                    "Das ging nicht automatisch. Ziehe das Quick Panel herunter, tippe auf „Bearbeiten“ " +
+                                        "und ziehe „Koe Aufnahme“ in die Kacheln.",
+                                    duration = SnackbarDuration.Long,
+                                )
+                            }
+                        }
+                        if (manager == null) {
+                            hint()
+                        } else {
+                            manager.requestAddTileService(
+                                ComponentName(context, RecordTileService::class.java),
+                                "Koe Aufnahme",
+                                android.graphics.drawable.Icon.createWithResource(context, com.twaldow.koe.R.drawable.ic_stat_koe),
+                                ContextCompat.getMainExecutor(context),
+                            ) { result ->
+                                // Fehlercodes (nicht öffentlich benannt) -> Hinweis; "abgelehnt" ist eine bewusste Entscheidung.
+                                if (result != StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED &&
+                                    result != StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED &&
+                                    result != StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED
+                                ) hint()
+                            }
+                        }
+                    },
                 )
             }
 

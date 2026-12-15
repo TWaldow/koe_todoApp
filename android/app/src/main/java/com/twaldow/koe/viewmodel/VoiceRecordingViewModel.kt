@@ -10,6 +10,8 @@ import com.twaldow.koe.data.settings.VoiceSettings
 import com.twaldow.koe.domain.model.PlanDay
 import com.twaldow.koe.ui.voice.SpeechRecognizerController
 import com.twaldow.koe.ui.voice.VoiceUiState
+import com.twaldow.koe.notifications.NotificationBuilder
+import com.twaldow.koe.util.UnsentRecording
 import com.twaldow.koe.util.describeError
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +55,7 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
     private var folderId: Int? = null
     /** Fokus-Ansicht: angelegte Todos direkt für heute/morgen einplanen (null = nicht einplanen). */
     private var plan: PlanDay? = null
+    private var notifyResult = false
 
     // Eine Aufnahme sammelt ALLEN Text, bis Senden/Abbrechen/Loslassen (spec-v1.md §4):
     // [committed] = bestätigter Text aus beendeten Erkennungs-Sitzungen, [currentPartial] =
@@ -131,6 +134,22 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
     fun setPlan(day: PlanDay?) {
         plan = day
     }
+
+    /** Vom Sperrbildschirm gestartet: Ergebnis zusätzlich als Benachrichtigung melden. */
+    fun setNotifyResult(enabled: Boolean) {
+        notifyResult = enabled
+    }
+
+    /** Text, der gerade noch nicht gesendet ist (für die lokale Sicherung), sonst null. */
+    fun unsentText(): String? = when (val s = _state.value) {
+        is VoiceUiState.Recording -> s.partialText
+        is VoiceUiState.Pinned -> s.text
+        is VoiceUiState.Correcting -> s.text
+        is VoiceUiState.Confirming -> s.text
+        is VoiceUiState.Sending -> s.text
+        is VoiceUiState.Error -> s.transcript
+        else -> null
+    }?.takeIf { it.isNotBlank() }
 
     private fun isRecordingState() = _state.value is VoiceUiState.Recording || _state.value is VoiceUiState.Pinned
 
@@ -270,6 +289,11 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
         _state.value = VoiceUiState.Idle
     }
 
+    /** Gesicherten, nicht gesendeten Text wiederherstellen: Fehlerzustand mit "Erneut senden". */
+    fun restoreUnsent(text: String) {
+        _state.value = VoiceUiState.Error(text, "Nicht gesendet")
+    }
+
     fun reportUnavailable() {
         _state.value = VoiceUiState.Error("", "Spracherkennung auf diesem Gerät nicht verfügbar")
     }
@@ -326,6 +350,12 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
                 } else {
                     _state.value = VoiceUiState.Result(result)
                     WidgetRefresh.all(getApplication())
+                    // Gesendet: gesicherter Text und "Nicht gesendet"-Hinweis sind erledigt.
+                    UnsentRecording.clear(getApplication())
+                    NotificationBuilder.cancelRecordUnsent(getApplication())
+                    if (notifyResult) {
+                        NotificationBuilder.postRecordResult(getApplication(), result.created.map { it.text }, result.skipped.size)
+                    }
                 }
             } catch (e: Exception) {
                 _state.value = VoiceUiState.Error(text, describeError(TAG, e))

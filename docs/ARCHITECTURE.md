@@ -94,6 +94,7 @@ Kotlin, Jetpack Compose, `minSdk` 34. Pakete unter `android/app/src/main/java/co
 
 **Widgets** (`widget/`, Jetpack Glance)
 - Vier Widgets, je ein `GlanceAppWidget` plus Receiver: Aufnahme, Liste, Dringend, Heute|Morgen. Gemeinsame Basis: `WidgetGlass` (Glas-Look), `WidgetCommon`, `WidgetConfigScaffold` (Konfiguration in `widget/config/`).
+- `RecordTileService`: Quick-Panel-Kachel „Koe Aufnahme“, startet `RecordActivity` per `startActivityAndCollapse(PendingIntent)` (kein `unlockAndRun`). `RecordActivity` ist `showWhenLocked`/`turnScreenOn`; gesperrt gestartet meldet das `VoiceRecordingViewModel` das Ergebnis über `NotificationBuilder` (Kanal „Aufnahme“, privat mit öffentlicher Kurzversion). Nicht gesendeter Text wird in `UnsentRecording` (SharedPreferences) gesichert und über `EXTRA_RESTORE` wiederhergestellt.
 - Einstellungen je Widget-Instanz (`appWidgetId`) liegen in `WidgetSettings`.
 - Aktualisierung: `WidgetRefresh.all` nach jeder Änderung in der App, dazu `updatePeriodMillis` = 30 min. Das Fokus-Widget wechselt kurz nach dem Tageswechsel per WorkManager von „Morgen“ auf „Heute“.
 - Widgets laden selbst vom Backend (kein gemeinsamer Cache mit der App).

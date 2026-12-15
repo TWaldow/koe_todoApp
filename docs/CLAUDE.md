@@ -11,8 +11,8 @@ Persönliche, ADHS-freundliche Sprach-Todo-App für Android (Kotlin + Jetpack Co
 
 ## Aktueller Stand
 
-- Version v0.4.4 (released, Tag `v0.4.4`). Nächster Standardschritt: v0.4.5.
-- Fertig: Backend, App (Ordner, Todos, Sprache), Widgets (Aufnahme, Liste, Dringend, Heute|Morgen), lokale Benachrichtigungen, Fokus-Ansicht Heute/Morgen.
+- Version v0.4.5 (released, Tag `v0.4.5`). Nächster Standardschritt: v0.4.6.
+- Fertig: Backend, App (Ordner, Todos, Sprache), Widgets (Aufnahme, Liste, Dringend, Heute|Morgen), Quick-Panel-Kachel (Aufnahme vom Sperrbildschirm), lokale Benachrichtigungen, Fokus-Ansicht Heute/Morgen.
 - Pi-Deploy nötig, wenn das Backend geändert wurde (v0.4.1: `/todos/suggestions`, `/todos/open`, `carried_over`).
 - Offen: Überfällig-Label noch Rot statt Warnfarbe; `question`-Rückfrage von Haiku nicht umgesetzt; Ordnerfarben-Migration auf dem Pi prüfen (`migrate_folder_colors.py`).
 - Als Nächstes: siehe [PLAN.md](PLAN.md).
