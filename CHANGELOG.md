@@ -4,6 +4,16 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe docs/CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.4.2
+
+### Geändert
+- **Doku aufgeräumt:** `docs/` ist jetzt im Repo. `CLAUDE.md`, `spec-v1.md`, `CONTEXT.md`, `PLAN.md` und `README.md` gekürzt und an den Code angepasst; `idea.md` aufgelöst; ADR-0001 als verworfen markiert.
+- **Neu:** `docs/ARCHITECTURE.md` mit Systemüberblick, Infrastruktur, App- und Backend-Aufbau, Projektstruktur, Stolpersteinen und Begriffen (Mermaid-Diagramme).
+- Kommentare im Code verweisen auf `docs/CLAUDE.md` (kein geändertes Verhalten).
+
+### Hinweis
+- Kein Backend-Deploy nötig (keine Code-Änderung am Verhalten).
+
 ## v0.4.1
 
 ### Neu
