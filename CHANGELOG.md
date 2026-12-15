@@ -4,6 +4,21 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.4.1
+
+### Neu
+- **Fokus-Widget „Heute | Morgen“:** zeigt die für heute bzw. morgen eingeplanten, offenen Todos (keine Routinen, keine Vorschläge). Kopfzeile mit Datum des logischen Tages (bei Heute zusätzlich „2 von 5“), Umschalten per Chevron unten mittig, Abhaken per Kreis, Tippen auf Zeile/Kopfzeile öffnet die Fokus-Seite im passenden Modus. Größen 3x2 bis 4x4, Glas-Stil pro Instanz, Aktualisierung nach jeder Änderung, alle 30 min und kurz nach dem Tageswechsel. Eintrag „Heute“ im „Widget hinzufügen“-Sheet.
+
+### Geändert
+- **Morgen-Ansicht:** Was für heute geplant ist, taucht in Vorschlägen und „Alle offenen“ nicht mehr auf, sondern nur im neuen einklappbaren Abschnitt „Schon für heute geplant“ (nur offene; Antippen verschiebt auf morgen). Gestern Geplantes, das nicht geschafft wurde, steht zuerst in den Vorschlägen (Hinweis „gestern geplant“, zählt zu den max. 10).
+- **Backend:** `GET /todos/suggestions` und `/todos/open` schließen für heute Geplante aus; neues Feld `carried_over` in Todo-Antworten.
+
+### Behoben
+- Doppelter Manifest-Eintrag der Listen-Widget-Konfiguration entfernt.
+
+### Hinweis
+- Backend muss auf dem Pi neu deployt werden (`git pull`, `./scripts/deploy.sh`).
+
 ## v0.4.0
 
 ### Neu
