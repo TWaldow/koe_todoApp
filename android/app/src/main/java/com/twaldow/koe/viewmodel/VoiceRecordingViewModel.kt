@@ -2,6 +2,7 @@ package com.twaldow.koe.viewmodel
 
 import com.twaldow.koe.widget.WidgetRefresh
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.twaldow.koe.data.repository.VoiceRepository
@@ -19,6 +20,15 @@ import kotlinx.coroutines.launch
 private const val TAG = "VoiceRecordingViewModel"
 private const val MAX_ERROR_RETRIES = 5
 private const val ABORT_GRACE_MS = 1_000L
+private const val LOG = "KoeVoice"
+
+private fun errorName(code: Int): String = when (code) {
+    1 -> "NETWORK_TIMEOUT"; 2 -> "NETWORK"; 3 -> "AUDIO"; 4 -> "SERVER"; 5 -> "CLIENT"
+    6 -> "SPEECH_TIMEOUT"; 7 -> "NO_MATCH"; 8 -> "RECOGNIZER_BUSY"; 9 -> "INSUFFICIENT_PERMISSIONS"
+    10 -> "TOO_MANY_REQUESTS"; 11 -> "SERVER_DISCONNECTED"; 12 -> "LANGUAGE_NOT_SUPPORTED"
+    13 -> "LANGUAGE_UNAVAILABLE"; 14 -> "CANNOT_CHECK_SUPPORT"; else -> "UNBEKANNT"
+}
+
 private const val ERROR_SPEECH_TIMEOUT = android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT
 private const val ERROR_NO_MATCH = android.speech.SpeechRecognizer.ERROR_NO_MATCH
 private const val ERROR_CLIENT = android.speech.SpeechRecognizer.ERROR_CLIENT
@@ -56,6 +66,8 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
     /** Läuft gerade eine Erkennungs-Sitzung (false in Pausen zwischen zwei Sitzungen)? */
     private var listening = false
     private var session = 0
+    /** Nur fürs Logging: laufende Nummer der Erkennungs-Sitzungen dieser Aufnahme. */
+    private var sessionNo = 0
     private var restartToken = 0
     private var silenceStreak = 0
     private var errorStreak = 0
@@ -73,15 +85,34 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
             if (isRecordingState() && listening) {
                 silenceStreak = 0
                 errorStreak = 0
+                // Der Recognizer setzt den Teiltext nach einer Pause innerhalb derselben Sitzung
+                // zurück (Samsung): den bisherigen Abschnitt vorher in den Puffer retten.
+                if (partialWasReset(currentPartial, text)) commitSegment("ABSCHNITT", currentPartial)
                 currentPartial = text
                 publishLiveText(paused = false)
+            }
+        },
+        onSegmentResult = { text ->
+            if (isRecordingState() && listening) {
+                // Segmentierte Sitzung: der Abschnitt ist fertig, der nächste beginnt leer.
+                commitSegment("SEGMENT", text.takeIf { it.isNotBlank() } ?: currentPartial)
+                currentPartial = ""
+                publishLiveText(paused = true)
+            }
+        },
+        onEndOfSegmentedSession = {
+            if (isRecordingState()) {
+                silenceStreak = 0
+                errorStreak = 0
+                endSession("onEndOfSegmentedSession", null)
+                if (stopping) sendCollected() else resumeAfterSession()
             }
         },
         onFinalResult = { text ->
             if (isRecordingState()) {
                 silenceStreak = 0
                 errorStreak = 0
-                endSession(text)
+                endSession("onResults", text)
                 if (stopping) sendCollected() else resumeAfterSession()
             }
         },
@@ -118,9 +149,36 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
         }
     }
 
+    /**
+     * Hat der Recognizer den Teiltext zurückgesetzt? Ja, wenn der neue leer ist oder kürzer wird
+     * und nicht mehr mit dem Anfang des vorherigen beginnt. Gewöhnliche Korrekturen mitten im
+     * Satz (gleicher Anfang, Groß-/Kleinschreibung) zählen nicht.
+     */
+    private fun partialWasReset(previous: String, new: String): Boolean {
+        if (previous.isBlank()) return false
+        if (new.isBlank()) return true
+        return new.length < previous.length &&
+            !new.startsWith(previous.take(minOf(5, previous.length)), ignoreCase = true)
+    }
+
+    /** Hängt einen fertigen Abschnitt an den Puffer (Segment oder weggerollter Teiltext). */
+    private fun commitSegment(kind: String, text: String) {
+        val adopted = text.trim()
+        if (adopted.isEmpty()) return
+        if (committed.endsWith(adopted, ignoreCase = true)) {
+            // Schon übernommen (Teiltext wurde vor dem Segment-Ergebnis zurückgesetzt): nicht doppelt.
+            Log.d(LOG, "$kind schon im Puffer, nicht doppelt übernommen")
+            return
+        }
+        committed = join(committed, adopted)
+        Log.d(LOG, "$kind übernommen ${adopted.length} Zeichen")
+    }
+
     /** Beendet die laufende Sitzung: das Beste (final, sonst letzter Teiltext) kommt in den Puffer. */
-    private fun endSession(finalText: String?) {
-        committed = join(committed, finalText?.takeIf { it.isNotBlank() } ?: currentPartial)
+    private fun endSession(reason: String, finalText: String?) {
+        val adopted = finalText?.takeIf { it.isNotBlank() } ?: currentPartial
+        Log.i(LOG, "SITZUNG #$sessionNo ENDE: $reason, übernommen ${adopted.trim().length} Zeichen")
+        committed = join(committed, adopted)
         currentPartial = ""
         listening = false
     }
@@ -138,6 +196,7 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
             delay(delayMs)
             if (mySession == session && myToken == restartToken && !stopping && isRecordingState()) {
                 listening = true
+                Log.i(LOG, "SITZUNG #${++sessionNo} START")
                 controller.start()
             }
         }
@@ -145,14 +204,20 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
 
     private fun handleError(message: String, code: Int) {
         // Ein späteres ERROR_CLIENT nach unserem eigenen stop()/cancel() ist kein echter Fehler.
-        if (code == ERROR_CLIENT && System.currentTimeMillis() - lastAbortAt < ABORT_GRACE_MS) return
+        if (code == ERROR_CLIENT && System.currentTimeMillis() - lastAbortAt < ABORT_GRACE_MS) {
+            Log.i(LOG, "ERROR_CLIENT nach eigenem Stopp ignoriert")
+            return
+        }
         val silence = code == ERROR_SPEECH_TIMEOUT || code == ERROR_NO_MATCH
-        endSession(null)
+        endSession("Fehler code=$code ${errorName(code)}", null)
         when {
             stopping -> {
                 // Loslassen/Senden: das bisher Gesagte senden, nicht verwerfen.
                 if (committed.isNotBlank()) finishRecording(committed)
-                else _state.value = if (silence) VoiceUiState.Idle else VoiceUiState.Error("", message)
+                else {
+                    if (!silence) Log.e(LOG, "Fehler beim Beenden code=$code ${errorName(code)}: $message")
+                    _state.value = if (silence) VoiceUiState.Idle else VoiceUiState.Error("", message)
+                }
             }
             silence -> {
                 // Pause: weiter zuhören, Text bleibt erhalten.
@@ -166,6 +231,7 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
             }
             else -> {
                 // Echter Fehler: Text behalten, Hinweis zeigen; Senden bleibt möglich.
+                Log.e(LOG, "Echter Fehler code=$code ${errorName(code)}: $message (Puffer ${committed.length} Zeichen bleibt erhalten)")
                 _state.value = VoiceUiState.Error(committed, message)
             }
         }
@@ -173,6 +239,8 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
 
     /** Startet eine neue Aufnahme. Sprechpausen beenden sie nie (siehe Kommentar oben). */
     fun startRecording() {
+        Log.i(LOG, "AUFNAHME START")
+        sessionNo = 0
         session++
         stopping = false
         committed = ""
@@ -181,6 +249,7 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
         errorStreak = 0
         listening = true
         _state.value = VoiceUiState.Recording("")
+        Log.i(LOG, "SITZUNG #${++sessionNo} START")
         controller.start()
     }
 
@@ -190,6 +259,7 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
 
     /** Bricht eine laufende Aufnahme ab (ohne Ergebnis) und geht zurück auf Idle. */
     fun cancelRecording() {
+        if (isRecordingState()) Log.i(LOG, "AUFNAHME ENDE (abgebrochen)")
         session++
         stopping = true
         committed = ""
@@ -221,14 +291,19 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
         viewModelScope.launch {
             delay(1500)
             if (isRecordingState()) {
-                endSession(null)
+                endSession("kein Ergebnis nach stop()", null)
                 sendCollected()
             }
         }
     }
 
     private fun sendCollected() {
-        if (committed.isNotBlank()) finishRecording(committed) else _state.value = VoiceUiState.Idle
+        if (committed.isNotBlank()) {
+            finishRecording(committed)
+        } else {
+            Log.i(LOG, "AUFNAHME ENDE (leer, nichts gesendet)")
+            _state.value = VoiceUiState.Idle
+        }
     }
 
     fun dismiss() {
@@ -272,6 +347,7 @@ class VoiceRecordingViewModel(application: Application) : AndroidViewModel(appli
     // spec-v1.md Abschnitt 3 "/voice-todos/correct"). Schlägt der Call fehl, bleibt das
     // Originaltranskript erhalten (Error-Zustand wie bisher, nie verloren).
     private fun finishRecording(text: String) {
+        Log.i(LOG, "AUFNAHME ENDE (gesendet), ${text.length} Zeichen")
         _state.value = VoiceUiState.Correcting(text)
         viewModelScope.launch {
             try {

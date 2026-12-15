@@ -231,6 +231,7 @@ Bekannte Ursachen und Lehren, damit sie nicht noch einmal passieren.
 - **Sprach-Todo ohne erkennbaren Ordner:** landet im aktuellen Ordner, sonst im System-Ordner; nie in einem von Haiku geratenen Ordner (Schutz vor Fehlhörern).
 
 **App**
+- **Spracherkennung setzt den Teiltext nach Pausen zurück:** Samsungs Recognizer lässt die Sitzung bei langen Pausen offen und leert den Teiltext (37 → 0 Zeichen); nur der letzte Abschnitt blieb übrig. Lösung: segmentierte Sitzung (`EXTRA_SEGMENTED_SESSION`) und Rückfall, der den Teiltext bei einem Reset vorher in den Puffer hängt. Debug-Logs unter dem Tag `KoeVoice`.
 - **Doppelte Navigation → weißer Screen:** schnelles Mehrfachtippen navigierte doppelt. Lösung: Debounce (`NAV_DEBOUNCE_MS`), gilt für Kapsel und Hub.
 - **Flackernde Liste:** `onCapabilitiesChanged` feuert bei aktivem VPN ständig. Neu geladen wird nur noch bei `onAvailable`, einmal, nur im Fehlerzustand.
 - **Flackern beim Ordnerwechsel:** `isLoading` bei jedem Wechsel zeigte Spinner und alte Liste. Lösung: Cache je Ordner, Ladekreis erst nach 300 ms.
