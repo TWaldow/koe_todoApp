@@ -6,6 +6,11 @@ from app.config import env
 
 _client: Anthropic | None = None
 
+# Obergrenzen je Haiku-Aufruf (Sekunden). Timeout -> 504 (parse) bzw. Rückfall auf den Originaltext (correct).
+PARSE_TIMEOUT_S = 20.0
+CORRECT_TIMEOUT_S = 8.0
+MODEL = "claude-haiku-5-5"
+
 SYSTEM_PROMPT = """\
 Du zerlegst ein gesprochenes Transkript in ein oder mehrere Todos.
 Antworte NUR mit einem JSON-Array, kein Fließtext, keine Markdown-Fences.
@@ -50,8 +55,8 @@ def parse_transcript(text: str, today_iso: str, weekday: str, folder_names: list
         f"Transkript: {text}"
     )
 
-    response = _get_client().messages.create(
-        model="claude-haiku-5-5",
+    response = _get_client().with_options(timeout=PARSE_TIMEOUT_S, max_retries=0).messages.create(
+        model=MODEL,
         max_tokens=4096,
         system=SYSTEM_PROMPT,
         messages=[{"role": "user", "content": user_message}],
@@ -78,8 +83,8 @@ def correct_transcript(
         + f"\n\nTranskript: {text}"
     )
 
-    response = _get_client().with_options(timeout=8.0).messages.create(
-        model="claude-haiku-5-5",
+    response = _get_client().with_options(timeout=CORRECT_TIMEOUT_S).messages.create(
+        model=MODEL,
         max_tokens=1024,
         system=CORRECT_SYSTEM_PROMPT,
         messages=[{"role": "user", "content": user_message}],

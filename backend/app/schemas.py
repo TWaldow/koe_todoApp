@@ -111,6 +111,51 @@ class PlanRequest(BaseModel):
 # ---------- Voice ----------
 
 
+class HaikuTodo(BaseModel):
+    """Ein Eintrag aus der Haiku-Antwort (`/voice-todos`). Die Antwort ist externe, unsichere
+    Eingabe: Sie wird hier geprüft, bevor etwas in die Datenbank geht. Unbekannte Felder
+    werden ignoriert; `null` bei optionalen Feldern zählt als Standardwert."""
+
+    text: str = Field(min_length=1, max_length=2000)
+    folder: str | None = Field(default=None, max_length=100)
+    new_folder: bool = False
+    important: bool = False
+    recurrence: Recurrence = Recurrence.NONE
+    due_type: DueType | None = None
+    due_date: date | None = None
+
+    @field_validator("text", "folder", mode="before")
+    @classmethod
+    def strip_text(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+            return v
+        return v
+
+    @field_validator("new_folder", "important", mode="before")
+    @classmethod
+    def none_is_false(cls, v):
+        return False if v is None else v
+
+    @field_validator("recurrence", mode="before")
+    @classmethod
+    def none_is_no_recurrence(cls, v):
+        return Recurrence.NONE if v is None else v
+
+    @field_validator("folder", mode="after")
+    @classmethod
+    def empty_folder_is_none(cls, v):
+        return v or None
+
+    @model_validator(mode="after")
+    def check_due_rules(self):
+        if (self.due_type is None) != (self.due_date is None):
+            raise ValueError("due_type und due_date müssen beide gesetzt oder beide leer sein")
+        if self.recurrence != Recurrence.NONE and self.due_type is not None:
+            raise ValueError("Wiederkehrende Todos haben in v1 keine Deadline")
+        return self
+
+
 class VoiceRequest(BaseModel):
     text: str = Field(min_length=1)
     folder_id: int | None = None
@@ -164,4 +209,4 @@ class SettingsUpdate(BaseModel):
                 ZoneInfo(v)
             except Exception:
                 raise ValueError(f"Unbekannte Zeitzone: {v}")
-        return v
+        return v
