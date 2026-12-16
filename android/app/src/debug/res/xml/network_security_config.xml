@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Nur Debug-Build (Spike LAN-Fallback): Klartext-HTTP generell erlaubt, damit die LAN-IP des
-     Pis (aus local.properties, nicht im Repo) ohne feste IP in dieser Datei funktioniert.
-     Die Release-Config in src/main bleibt ts.net-only. -->
-<network-security-config>
-    <base-config cleartextTrafficPermitted="true" />
-</network-security-config>

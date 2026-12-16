@@ -13,9 +13,3 @@ koe.baseUrl=http://<pi-name>.<tailnet>.ts.net:8000/
 
 # Muss zu API_TOKEN in backend/.env passen.
 koe.apiToken=
-
-# Nur Debug-Build (Spike LAN-Fallback): beim Start wird /health erst auf der Tailscale-URL,
-# dann auf der LAN-URL geprueft; die erste erreichbare wird genutzt. Fehlt koe.baseUrl.tailscale,
-# gilt koe.baseUrl. Release nutzt immer nur koe.baseUrl.
-# koe.baseUrl.tailscale=http://<pi-name>.<tailnet>.ts.net:8000/
-# koe.baseUrl.lan=http://192.168.178.201:8000/

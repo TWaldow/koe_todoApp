@@ -33,13 +33,12 @@ object NetworkModule {
     }
 
     private val okHttpClient = OkHttpClient.Builder()
-        .apply { if (BuildConfig.DEBUG) addInterceptor(HostInterceptor()) } // Spike: Tailscale/LAN
         .addInterceptor(AuthInterceptor())
         .addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC })
         .build()
 
     val api: KoeApi = Retrofit.Builder()
-        .baseUrl(BuildConfig.BASE_URL_TAILSCALE)
+        .baseUrl(BuildConfig.BASE_URL)
         .client(okHttpClient)
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()

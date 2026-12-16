@@ -43,13 +43,6 @@ android {
             "BASE_URL",
             "\"${localProperties.getProperty("koe.baseUrl", "http://10.0.2.2:8000/")}\""
         )
-        // Spike LAN-Fallback: Release nutzt nur Tailscale (= BASE_URL), LAN bleibt leer.
-        buildConfigField(
-            "String",
-            "BASE_URL_TAILSCALE",
-            "\"${localProperties.getProperty("koe.baseUrl", "http://10.0.2.2:8000/")}\""
-        )
-        buildConfigField("String", "BASE_URL_LAN", "\"\"")
         buildConfigField(
             "String",
             "API_TOKEN",
@@ -58,19 +51,6 @@ android {
     }
 
     buildTypes {
-        debug {
-            val baseDefault = localProperties.getProperty("koe.baseUrl", "http://10.0.2.2:8000/")
-            buildConfigField(
-                "String",
-                "BASE_URL_TAILSCALE",
-                "\"${localProperties.getProperty("koe.baseUrl.tailscale", baseDefault)}\""
-            )
-            buildConfigField(
-                "String",
-                "BASE_URL_LAN",
-                "\"${localProperties.getProperty("koe.baseUrl.lan", "")}\""
-            )
-        }
         release {
             optimization {
                 enable = true

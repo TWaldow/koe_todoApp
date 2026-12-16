@@ -80,7 +80,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.twaldow.koe.BuildConfig
-import com.twaldow.koe.data.remote.ServerSelector
 import com.twaldow.koe.data.settings.LabSettings
 import com.twaldow.koe.data.settings.ShortcutSettings
 import com.twaldow.koe.data.settings.VoiceSettings
@@ -372,23 +371,6 @@ fun SettingsScreen(
                     )
                     if (BuildConfig.DEBUG) {
                         ValueRow(icon = Icons.Filled.Info, title = "Debug-Build")
-                        val activeServer by ServerSelector.active.collectAsState()
-                        var forceLan by remember { mutableStateOf(ServerSelector.isForceLan()) }
-                        ValueRow(
-                            icon = Icons.Filled.Info,
-                            title = "Server-Verbindung",
-                            value = activeServer?.label ?: "nicht geprüft",
-                        )
-                        SwitchRow(
-                            icon = Icons.Filled.Build,
-                            title = "Heimnetz erzwingen",
-                            subtitle = "Nur zum Testen, überspringt Tailscale",
-                            checked = forceLan,
-                            onCheckedChange = {
-                                forceLan = it
-                                ServerSelector.setForceLan(context, it)
-                            },
-                        )
                     }
                     ValueRow(
                         icon = Icons.Filled.Check,
