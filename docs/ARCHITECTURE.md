@@ -43,7 +43,7 @@ flowchart LR
 |---|---|---|---|
 | `db` | `postgres:17` | `127.0.0.1:5432` (nur lokal) | Daten im Volume `pgdata` |
 | `backend` | `koe-backend:vX.Y.Z` (Build aus `backend/Dockerfile`, Python 3.12) | `8000` | FastAPI per uvicorn |
-| `dozzle` | `amir20/dozzle` | `8080` | Log-Ansicht im Browser (liest `docker.sock` nur lesend) |
+| `dozzle` | `amir20/dozzle` | `127.0.0.1:8080` (nur lokal) | Log-Ansicht im Browser. Im Tailnet per `tailscale serve` (HTTPS, Port 443) veröffentlicht, siehe unten. Socket `:ro`, Aktionen und Shell aus (`DOZZLE_ENABLE_ACTIONS/SHELL=false`); `:ro` am Mount allein beschränkt die Docker-API nicht |
 
 - `backend` startet erst, wenn `db` gesund ist (Healthcheck `pg_isready`). Alle Dienste: `restart: unless-stopped`.
 - Konfiguration in `backend/.env` (nicht im Repo): `API_TOKEN`, `ANTHROPIC_API_KEY`, Postgres-Zugang. Das Compose setzt `DATABASE_URL` selbst auf den Host `db`.
@@ -53,7 +53,8 @@ flowchart LR
 - Die App nutzt immer den MagicDNS-Namen des Pis (`http://<pi>.<tailnet>.ts.net:8000/`), auch zu Hause.
 - Unverschlüsseltes HTTP erlaubt `network_security_config.xml` nur für `ts.net` (der VPN-Tunnel ist verschlüsselt).
 - Die Berechtigung `ACCESS_LOCAL_NETWORK` (Android 16 schützt Zugriffe auf Geräte im lokalen Netz) steht im Manifest, `MainActivity` fragt sie beim Start an, falls sie fehlt. Ein Kommentar zum Zweck fehlt im Code; vermutlich gedacht für den LAN-Fallback (`koe.baseUrl` mit LAN-IP). Über Tailscale (MagicDNS) wird sie voraussichtlich nicht gebraucht, das ist nicht geprüft.
-- ACL: eingehend nur Port 8000 auf dem Pi (Tag `tag:koe-server`). *Aus der Setup-Anleitung übernommen, im Repo nicht belegt.*
+- ACL: eingehend Port 8000 auf dem Pi (Tag `tag:koe-server`) für die App; Port 443 (Dozzle) nur für das Gerät, mit dem man Logs ansieht. *Aus der Setup-Anleitung übernommen, im Repo nicht belegt.*
+- **Dozzle im Tailnet:** Der Container bindet nur `127.0.0.1:8080`. Veröffentlicht wird er auf dem Pi mit `sudo tailscale serve --bg --https=443 http://127.0.0.1:8080` (ab Tailscale 1.52, HTTPS über MagicDNS; erreichbar unter `https://<magicdns-name>/`). Prüfen: `tailscale serve status`. Entfernen: `sudo tailscale serve --https=443 off`. Dozzle hat keine eigene Anmeldung, der Schutz ist die ACL.
 
 **Deploy** (auf dem Pi):
 1. `git pull` auf `main`.
