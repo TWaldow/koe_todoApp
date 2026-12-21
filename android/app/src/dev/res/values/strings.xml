@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dev-Flavor: überschreibt die Strings aus src/main, damit beide Apps unterscheidbar sind. -->
+<resources>
+    <string name="app_name">Koe Dev</string>
+    <string name="tile_label">Koe Dev Aufnahme</string>
+</resources>

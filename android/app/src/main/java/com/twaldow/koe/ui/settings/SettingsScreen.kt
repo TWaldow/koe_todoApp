@@ -84,6 +84,8 @@ import com.twaldow.koe.data.settings.LabSettings
 import com.twaldow.koe.data.settings.ShortcutSettings
 import com.twaldow.koe.data.settings.VoiceSettings
 import com.twaldow.koe.data.settings.WidgetSettings
+import com.twaldow.koe.ui.common.DevBadge
+import com.twaldow.koe.ui.common.IS_DEV_ENV
 import com.twaldow.koe.ui.common.SystemBarIcons
 import com.twaldow.koe.ui.theme.KoeThemeDefinition
 import com.twaldow.koe.ui.theme.KoeThemes
@@ -329,6 +331,7 @@ fun SettingsScreen(
                         append("App ${BuildConfig.VERSION_NAME}")
                         if (serverVersion != null) append(" · Server $serverVersion")
                     },
+                    trailingExtra = if (IS_DEV_ENV) ({ DevBadge() }) else null,
                     onClick = {
                         val now = System.currentTimeMillis()
                         versionTaps = if (now - lastVersionTap > LAB_TAP_GAP_MS) 1 else versionTaps + 1

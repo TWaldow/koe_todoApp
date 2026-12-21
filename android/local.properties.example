@@ -13,3 +13,8 @@ koe.baseUrl=http://<pi-name>.<tailnet>.ts.net:8000/
 
 # Muss zu API_TOKEN in backend/.env passen.
 koe.apiToken=
+
+# --- Dev-Flavor (App "Koe Dev", Backend im ~/koe-dev-Checkout auf Port 8001) ---------------
+koe.devBaseUrl=http://<pi-name>.<tailnet>.ts.net:8001/
+# Muss zum API_TOKEN in ~/koe-dev/backend/.env passen (nicht derselbe wie prod).
+koe.devApiToken=

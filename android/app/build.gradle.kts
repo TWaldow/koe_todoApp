@@ -37,17 +37,45 @@ android {
         versionName = appVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
 
-        buildConfigField(
-            "String",
-            "BASE_URL",
-            "\"${localProperties.getProperty("koe.baseUrl", "http://10.0.2.2:8000/")}\""
-        )
-        buildConfigField(
-            "String",
-            "API_TOKEN",
-            "\"${localProperties.getProperty("koe.apiToken", "")}\""
-        )
+    // Zwei Umgebungen (docs/ARCHITECTURE.md "Umgebungen"): prod = main, dev = Branch dev.
+    // Beide Apps sind parallel installierbar (dev: applicationIdSuffix ".dev"). Der Code-Namespace
+    // bleibt com.twaldow.koe; das Manifest nutzt nur relative Klassennamen und keine Authorities.
+    flavorDimensions += "env"
+    productFlavors {
+        create("prod") {
+            dimension = "env"
+            buildConfigField("String", "KOE_ENV", "\"prod\"")
+            buildConfigField(
+                "String",
+                "BASE_URL",
+                "\"${localProperties.getProperty("koe.baseUrl", "http://10.0.2.2:8000/")}\""
+            )
+            buildConfigField(
+                "String",
+                "API_TOKEN",
+                "\"${localProperties.getProperty("koe.apiToken", "")}\""
+            )
+        }
+        create("dev") {
+            dimension = "env"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            // App-Name "Koe Dev": src/dev/res/values/strings.xml
+            buildConfigField("String", "KOE_ENV", "\"dev\"")
+            // Dev-Backend: Port 8001 und eigener Token (backend/.env im ~/koe-dev-Checkout).
+            buildConfigField(
+                "String",
+                "BASE_URL",
+                "\"${localProperties.getProperty("koe.devBaseUrl", "http://10.0.2.2:8001/")}\""
+            )
+            buildConfigField(
+                "String",
+                "API_TOKEN",
+                "\"${localProperties.getProperty("koe.devApiToken", "")}\""
+            )
+        }
     }
 
     buildTypes {

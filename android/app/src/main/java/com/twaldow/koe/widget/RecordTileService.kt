@@ -18,7 +18,7 @@ class RecordTileService : TileService() {
     override fun onStartListening() {
         qsTile?.apply {
             state = Tile.STATE_ACTIVE
-            label = "Koe Aufnahme"
+            label = getString(R.string.tile_label)
             icon = Icon.createWithResource(this@RecordTileService, R.drawable.ic_stat_koe)
             updateTile()
         }
