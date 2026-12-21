@@ -4,7 +4,7 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe docs/CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
-## v0.4.7 (in Arbeit)
+## v0.4.7
 
 ### Behoben
 - **Sprach-Todos nutzen den logischen Tag:** Zwischen 00:00 und der Reset-Stunde (Standard 04:00) bekamen per Sprache angelegte Wiederholungen einen um einen Tag zu späten Anker (bei wöchentlichen der falsche Wochentag). Anker, Datum im Haiku-Prompt und Einplanen nutzen jetzt überall `logical_now`. (Review B1)
