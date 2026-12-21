@@ -4,6 +4,18 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe docs/CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.5.0 (in Arbeit)
+
+### Hinzugefügt
+- **Umgebungen prod/dev und Alembic (Infrastruktur, keine neuen Features):**
+  - Zwei Umgebungen auf dem Pi (`~/koe-prod` auf `main`, `~/koe-dev` auf `dev`) mit eigener `.env`, eigenem Port (8000/8001), eigener Datenbank und eigenem Token. `KOE_ENV` (`prod|dev`), `/health` liefert `env`, Startlog „Koe Backend vX (env)“.
+  - Datenbank-Schema per Alembic: Baseline `0001` bildet das bisherige Schema ab, `app/db_migrate.py` läuft vor uvicorn (stempelt eine bestehende Datenbank auf `0001`, danach `upgrade head`). `create_all` und die `ALTER … IF NOT EXISTS` im Backend sind entfernt.
+  - `docker-compose.yml` parametrisiert (`BACKEND_PORT`, `DB_PORT`, `PGDATA_VOLUME`, Dozzle nur mit Profil `logs`), neue `backend/.env.example`, `scripts/copy_prod_to_dev.sh` (Prod-DB nach Dev kopieren).
+  - Android: Product Flavors `prod` und `dev` („Koe Dev“, parallel installierbar, Port 8001), „DEV“-Badge in Einstellungen und Hub.
+  - Docs: Branch- und Migrationsregeln in `docs/CLAUDE.md`, Umgebungen in `ARCHITECTURE.md` und README, v0.5.0 in `PLAN.md`.
+
+Pi-Umbau nötig, siehe README („Backend“). Gradle-Tasks heißen jetzt `assembleProdDebug`/`assembleDevDebug`.
+
 ## v0.4.7
 
 ### Behoben

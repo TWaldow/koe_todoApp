@@ -41,9 +41,9 @@ flowchart LR
 
 | Dienst | Image | Port | Zweck |
 |---|---|---|---|
-| `db` | `postgres:17` | `127.0.0.1:5432` (nur lokal) | Daten im Volume `pgdata` |
-| `backend` | `koe-backend:vX.Y.Z` (Build aus `backend/Dockerfile`, Python 3.12) | `8000` | FastAPI per uvicorn |
-| `dozzle` | `amir20/dozzle` | `127.0.0.1:8080` (nur lokal) | Log-Ansicht im Browser. Im Tailnet per `tailscale serve` (HTTPS, Port 443) veröffentlicht, siehe unten. Socket `:ro`, Aktionen und Shell aus (`DOZZLE_ENABLE_ACTIONS/SHELL=false`); `:ro` am Mount allein beschränkt die Docker-API nicht |
+| `db` | `postgres:17` | `127.0.0.1:${DB_PORT}` (nur lokal, Default 5432) | Daten im Volume `${PGDATA_VOLUME}` (Prod: `backend_pgdata`) |
+| `backend` | `koe-backend-<env>:vX.Y.Z` (Build aus `backend/Dockerfile`, Python 3.12) | `${BACKEND_PORT}` (Default 8000) | `app/db_migrate.py` (Alembic), dann FastAPI per uvicorn |
+| `dozzle` (nur Profil `logs`, nur Prod) | `amir20/dozzle` | `127.0.0.1:8080` (nur lokal) | Log-Ansicht im Browser. Im Tailnet per `tailscale serve` (HTTPS, Port 443) veröffentlicht, siehe unten. Socket `:ro`, Aktionen und Shell aus (`DOZZLE_ENABLE_ACTIONS/SHELL=false`); `:ro` am Mount allein beschränkt die Docker-API nicht |
 
 - `backend` startet erst, wenn `db` gesund ist (Healthcheck `pg_isready`). Alle Dienste: `restart: unless-stopped`.
 - Konfiguration in `backend/.env` (nicht im Repo): `API_TOKEN`, `ANTHROPIC_API_KEY`, Postgres-Zugang. Das Compose setzt `DATABASE_URL` selbst auf den Host `db`.
@@ -57,11 +57,29 @@ flowchart LR
 - **Dozzle im Tailnet:** Der Container bindet nur `127.0.0.1:8080`. Veröffentlicht wird er auf dem Pi mit `sudo tailscale serve --bg --https=443 http://127.0.0.1:8080` (ab Tailscale 1.52, HTTPS über MagicDNS; erreichbar unter `https://<magicdns-name>/`). Prüfen: `tailscale serve status`. Entfernen: `sudo tailscale serve --https=443 off`. Dozzle hat keine eigene Anmeldung, der Schutz ist die ACL.
 
 **Deploy** (auf dem Pi):
-1. `git pull` auf `main`.
-2. `bash scripts/deploy.sh`: liest `VERSION`, setzt `KOE_VERSION` und `KOE_IMAGE_TAG=vX.Y.Z` und startet `docker compose up -d --build`.
-3. Prüfen: `GET /health` liefert `{"status":"ok","version":"X.Y.Z"}`, außerdem die Startzeile „Koe Backend vX.Y.Z“ in Dozzle.
+1. `git pull` (Prod: `main`, Dev: `dev`).
+2. `bash scripts/deploy.sh` (pro Checkout, gibt `KOE_ENV` aus): liest `VERSION`, setzt `KOE_VERSION` und `KOE_IMAGE_TAG=vX.Y.Z` und startet `docker compose up -d --build`.
+3. Prüfen: `GET /health` liefert `{"status":"ok","version":"X.Y.Z","env":"prod"}`, außerdem die Startzeile „Koe Backend vX.Y.Z“ in Dozzle.
 
-Neue Spalten legt das Backend beim Start selbst an (`ALTER TABLE … ADD COLUMN IF NOT EXISTS`), ein separater Migrationsschritt ist nur für `migrate_folder_colors.py` nötig (einmalig).
+Das Schema verwaltet Alembic (siehe Absatz „Umgebungen“ unten); das Backend legt keine Tabellen oder Spalten mehr selbst an. Ein separater Migrationsschritt ist nur für `migrate_folder_colors.py` nötig (einmalig).
+
+**Umgebungen** (seit v0.5.0)
+- Zwei Umgebungen auf demselben Pi, jeweils ein eigener Checkout mit eigener `backend/.env`: **prod** (`~/koe-prod`, Branch `main`) und **dev** (`~/koe-dev`, Branch `dev`). Alles Unterscheidende steht in der `.env` (Vorlage `backend/.env.example`), das Compose und die Skripte sind in beiden Checkouts gleich.
+
+  | | prod | dev |
+  |---|---|---|
+  | `KOE_ENV` | `prod` | `dev` |
+  | `COMPOSE_PROJECT_NAME` | `backend` | `koe-dev` |
+  | `BACKEND_PORT` | 8000 | 8001 |
+  | `DB_PORT` (nur 127.0.0.1) | 5432 | 5433 |
+  | `PGDATA_VOLUME` | `backend_pgdata` (bestehendes Volume) | `koe-dev_pgdata` |
+  | `COMPOSE_PROFILES` | `logs` (Dozzle) | leer |
+  | `API_TOKEN` | eigener | eigener, anderer Wert |
+
+- `KOE_ENV` (`prod|dev`, Default `prod`) liest `app/config.py`. `/health` liefert zusätzlich `env`, der Startlog lautet „Koe Backend vX (env)“. Das Image heißt `koe-backend-<env>:vX.Y.Z`, damit sich beide Checkouts nicht das Image überschreiben.
+- **Datenbank-Schema (Alembic):** `backend/alembic/` (Konfiguration `alembic.ini`, URL und Metadaten kommen aus `app.config`/`app.database`). Die Baseline `0001` bildet das Schema von v0.4.7 ab. `app/db_migrate.py` läuft im Container vor uvicorn: existieren Tabellen, aber keine `alembic_version` (bestehende Prod-DB), wird auf `0001` gestempelt; danach immer `upgrade head`. `lifespan` in `main.py` macht nur noch das Seeding (Ordner „Allgemein“, settings-Zeile).
+- **Android:** Product Flavors `prod` und `dev` (`build.gradle.kts`). Dev: `applicationIdSuffix ".dev"`, App-Name „Koe Dev“ (`src/dev/res/values/strings.xml`), `BuildConfig.BASE_URL` auf Port 8001 mit eigenem Token (`koe.devBaseUrl`, `koe.devApiToken` in `local.properties`), `BuildConfig.KOE_ENV`. Beide Apps sind parallel installierbar: das Manifest hat nur relative Klassennamen und keine Provider/Authorities, Widgets und Kachel sind je App eigene Komponenten. In Dev zeigen Einstellungen (neben der Version) und Hub ein „DEV“-Badge (`ui/common/DevBadge.kt`).
+- **Daten:** `scripts/copy_prod_to_dev.sh` kopiert Prod nach Dev (Prod nur gelesen, Rückfrage vor dem Überschreiben, danach Dev-Backend-Neustart mit Migration). Workflow und Regeln: [CLAUDE.md](CLAUDE.md).
 
 **Logging**
 - Eine Zeile pro Request (Methode, Pfad, Status, Dauer) auf stdout; Docker rotiert (`json-file`, 3 × 10 MB). Ansehen per Dozzle.
