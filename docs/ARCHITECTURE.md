@@ -43,7 +43,7 @@ flowchart LR
 |---|---|---|---|
 | `db` | `postgres:17` | `127.0.0.1:5432` (nur lokal) | Daten im Volume `pgdata` |
 | `backend` | `koe-backend:vX.Y.Z` (Build aus `backend/Dockerfile`, Python 3.12) | `8000` | FastAPI per uvicorn |
-| `dozzle` | `amir20/dozzle` | `8080` | Log-Ansicht im Browser (liest `docker.sock` nur lesend) |
+| `dozzle` | `amir20/dozzle` | `127.0.0.1:8080` (nur lokal) | Log-Ansicht im Browser. Im Tailnet per `tailscale serve` (HTTPS, Port 443) veröffentlicht, siehe unten. Socket `:ro`, Aktionen und Shell aus (`DOZZLE_ENABLE_ACTIONS/SHELL=false`); `:ro` am Mount allein beschränkt die Docker-API nicht |
 
 - `backend` startet erst, wenn `db` gesund ist (Healthcheck `pg_isready`). Alle Dienste: `restart: unless-stopped`.
 - Konfiguration in `backend/.env` (nicht im Repo): `API_TOKEN`, `ANTHROPIC_API_KEY`, Postgres-Zugang. Das Compose setzt `DATABASE_URL` selbst auf den Host `db`.
@@ -53,7 +53,8 @@ flowchart LR
 - Die App nutzt immer den MagicDNS-Namen des Pis (`http://<pi>.<tailnet>.ts.net:8000/`), auch zu Hause.
 - Unverschlüsseltes HTTP erlaubt `network_security_config.xml` nur für `ts.net` (der VPN-Tunnel ist verschlüsselt).
 - Die Berechtigung `ACCESS_LOCAL_NETWORK` (Android 16 schützt Zugriffe auf Geräte im lokalen Netz) steht im Manifest, `MainActivity` fragt sie beim Start an, falls sie fehlt. Ein Kommentar zum Zweck fehlt im Code; vermutlich gedacht für den LAN-Fallback (`koe.baseUrl` mit LAN-IP). Über Tailscale (MagicDNS) wird sie voraussichtlich nicht gebraucht, das ist nicht geprüft.
-- ACL: eingehend nur Port 8000 auf dem Pi (Tag `tag:koe-server`). *Aus der Setup-Anleitung übernommen, im Repo nicht belegt.*
+- ACL: eingehend Port 8000 auf dem Pi (Tag `tag:koe-server`) für die App; Port 443 (Dozzle) nur für das Gerät, mit dem man Logs ansieht. *Aus der Setup-Anleitung übernommen, im Repo nicht belegt.*
+- **Dozzle im Tailnet:** Der Container bindet nur `127.0.0.1:8080`. Veröffentlicht wird er auf dem Pi mit `sudo tailscale serve --bg --https=443 http://127.0.0.1:8080` (ab Tailscale 1.52, HTTPS über MagicDNS; erreichbar unter `https://<magicdns-name>/`). Prüfen: `tailscale serve status`. Entfernen: `sudo tailscale serve --https=443 off`. Dozzle hat keine eigene Anmeldung, der Schutz ist die ACL.
 
 **Deploy** (auf dem Pi):
 1. `git pull` auf `main`.
@@ -230,6 +231,8 @@ Bekannte Ursachen und Lehren, damit sie nicht noch einmal passieren.
 - **Build-Kontext:** `VERSION` liegt außerhalb von `backend/` (Docker-Kontext). Deshalb reicht `deploy.sh` sie als Build-Arg weiter.
 - **Spracheingabe:** Ein Sprachwechsel der Spracherkennung (de/en) brachte nichts. Falsch verstandene Titel korrigiert Haiku mit Kontext (Ordner, letzte Todos), ohne Glossar.
 - **Sprach-Todo ohne erkennbaren Ordner:** landet im aktuellen Ordner, sonst im System-Ordner; nie in einem von Haiku geratenen Ordner (Schutz vor Fehlhörern).
+- **Logischer Tag statt Kalendertag:** Jede Tageswert-Rechnung (Anker, Haiku-Datum, Einplanen) nimmt `serializers.logical_now`, nie `datetime.now(tz).date()`. Zwischen 00:00 und `reset_hour` liegt der Kalendertag sonst einen Tag voraus (falscher Anker bei Wiederholungen).
+- **Haiku-Antwort ist ungeprüfte Eingabe:** `/voice-todos` validiert sie vor dem Speichern (`schemas.HaikuTodo`); ungültige Einträge landen in `skipped` (`invalid_item`), eine unbrauchbare Antwort ergibt 502, Timeout 504. Todos und neue Ordner einer Anfrage werden in einer einzigen Transaktion gespeichert (ein Commit), damit ein Retry keine Teil-Duplikate erzeugt. Zeitgrenzen als Konstanten in `claude_client.py`.
 
 **App**
 - **Spracherkennung setzt den Teiltext nach Pausen zurück:** Samsungs Recognizer lässt die Sitzung bei langen Pausen offen und leert den Teiltext (37 → 0 Zeichen); nur der letzte Abschnitt blieb übrig. Lösung: segmentierte Sitzung (`EXTRA_SEGMENTED_SESSION`) und Rückfall, der den Teiltext bei einem Reset vorher in den Puffer hängt. Debug-Logs unter dem Tag `KoeVoice`.

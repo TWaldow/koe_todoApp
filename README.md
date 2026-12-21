@@ -32,7 +32,7 @@ Aufbau, Infrastruktur und Projektstruktur: [docs/ARCHITECTURE.md](docs/ARCHITECT
 
 Die App spricht das Backend immer über Tailscale an, nicht über das lokale WLAN.
 
-- **Pi:** Tailscale installieren und einloggen (`tailscale up`), Tag `tag:koe-server` setzen. Die ACL erlaubt eingehend nur Port 8000 auf diesem Tag.
+- **Pi:** Tailscale installieren und einloggen (`tailscale up`), Tag `tag:koe-server` setzen. Die ACL erlaubt eingehend Port 8000 (App) auf diesem Tag; Port 443 (Dozzle über `tailscale serve`) nur für das Gerät, mit dem man Logs ansieht (siehe „Dozzle“ unten).
 - **Handy:** Tailscale-App installieren, einloggen, als Always-on-VPN aktivieren (Android: Einstellungen → VPN → Tailscale → „Immer aktiv“). Die App enthält keine VPN-Logik.
 - **MagicDNS-Name** des Pis (z. B. `pi-name.tailnet-xyz.ts.net`) steht im Tailscale-Admin-Dashboard.
 
@@ -47,7 +47,19 @@ bash scripts/deploy.sh
 
 Das Skript liest `VERSION`, baut das Image `koe-backend:vX.Y.Z` und startet alle Dienste.
 
-Prüfen: `curl http://<magicdns-name>:8000/health` liefert `{"status":"ok","version":"X.Y.Z"}` (vom Pi und vom Handy-Browser bei aktivem Tailscale). Logs: Dozzle auf Port 8080.
+Prüfen: `curl http://<magicdns-name>:8000/health` liefert `{"status":"ok","version":"X.Y.Z"}` (vom Pi und vom Handy-Browser bei aktivem Tailscale). Logs: Dozzle (siehe unten, nur über Tailscale).
+
+#### Dozzle (Logs) über Tailscale
+
+Dozzle lauscht nur auf `127.0.0.1:8080` des Pis (nicht im LAN erreichbar) und läuft ohne Anmeldung, der Schutz ist allein die Tailscale-ACL. Im Tailnet wird es per `tailscale serve` (HTTPS über MagicDNS) veröffentlicht. Voraussetzung im Tailscale-Admin: MagicDNS und HTTPS-Zertifikate aktiv; Tailscale-Version mit `tailscale version` prüfen (Befehl unten gilt ab 1.52).
+
+```
+sudo tailscale serve --bg --https=443 http://127.0.0.1:8080   # einrichten (einmalig, bleibt nach Neustart)
+tailscale serve status                                         # prüfen
+sudo tailscale serve --https=443 off                           # nur diese Freigabe entfernen
+```
+
+Danach: `https://<magicdns-name>/` im Browser eines Tailnet-Geräts. Ältere Tailscale-Versionen (< 1.52) nutzen `tailscale serve https / http://127.0.0.1:8080`. Die ACL muss für das Gerät, das die Logs ansieht, Port 443 auf `tag:koe-server` erlauben (zusätzlich zu Port 8000 der App).
 
 Lokal entwickeln (ohne Docker): `cd backend`, dann `uvicorn app.main:koe --host 0.0.0.0 --port 8000`. Tests: `pytest` im Ordner `backend/tests`.
 
