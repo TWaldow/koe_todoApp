@@ -4,6 +4,13 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe docs/CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.5.2 – 2026-12-22
+
+> **Hinweis:** v0.5.1 nicht verwenden (App ließ sich nicht bauen). Kein Pi-Deploy nötig, nur die App neu installieren.
+
+### Behoben
+- Build-Fehler in den Heatmap-Farben aus v0.5.1: `colorToHSL`/`HSLToColor` kommen jetzt aus `androidx.core.graphics.ColorUtils`.
+
 ## v0.5.1 – 2026-12-22
 
 > **Hinweis zum Update:** kein Pi-Deploy nötig (Backend unverändert), nur die App neu installieren.
