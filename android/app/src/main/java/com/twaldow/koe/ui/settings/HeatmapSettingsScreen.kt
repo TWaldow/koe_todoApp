@@ -27,7 +27,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.twaldow.koe.data.settings.HeatmapSettings
+import com.twaldow.koe.ui.theme.LocalKoeDarkTheme
 import com.twaldow.koe.ui.theme.LocalKoeRoles
+import com.twaldow.koe.ui.theme.heatmapLevelColors
 
 private val STEP_TITLES = listOf("Schwach ab", "Mittel ab", "Stark ab", "Voll ab")
 
@@ -105,18 +107,18 @@ fun HeatmapSettingsScreen(navController: NavHostController) {
 @Composable
 private fun HeatmapLegend(thresholds: List<Int>) {
     val roles = LocalKoeRoles.current
-    val colors = listOf(roles.heatmapEmpty) + roles.heatmap
+    val colors = listOf(parseHeatmapHex(roles.heatmapEmpty)) + heatmapLevelColors(roles.heatmapBase, LocalKoeDarkTheme.current)
     val ranges = heatmapRanges(thresholds)
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.Start),
     ) {
-        colors.forEachIndexed { i, hex ->
+        colors.forEachIndexed { i, color ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(
                     modifier = Modifier
                         .size(24.dp)
-                        .background(Color(android.graphics.Color.parseColor(hex)), RoundedCornerShape(4.dp)),
+                        .background(color, RoundedCornerShape(4.dp)),
                 ) {}
                 Text(
                     ranges[i],
@@ -128,3 +130,5 @@ private fun HeatmapLegend(thresholds: List<Int>) {
         }
     }
 }
+
+private fun parseHeatmapHex(hex: String): Color = Color(android.graphics.Color.parseColor(hex))
