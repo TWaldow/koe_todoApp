@@ -12,6 +12,7 @@ FAMILIES: dict[str, list[str]] = {
     "steel": ["#5483B3", "#7999BB", "#9BB0C5", "#BAC6D2", "#D7DCE2"],
     "mist": ["#7DA0CA", "#99B2CF", "#B3C3D6", "#CBD4DF", "#E1E5EA"],
     "ice": ["#C1E8FF", "#9BDAFF", "#75CCFF", "#4FBEFF", "#29B0FF"],
+    "aurora": ["#14B8A6", "#3EC6B7", "#6DD4C8", "#9DE2DA", "#CDF0EC"],
 }
 
 DEFAULT_COLOR_FAMILY = "steel"

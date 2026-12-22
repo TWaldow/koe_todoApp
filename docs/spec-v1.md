@@ -98,7 +98,7 @@ Zeitzone: Beim App-Start und beim Öffnen der Einstellungen liest die App `GET /
 ### Farbthema und Palette
 
 - Ein Thema besteht aus Name, Farbfamilien und je einer Rollen-Zuordnung für Hell und Dunkel. Screens nutzen nur `MaterialTheme.colorScheme`.
-- **Palette „Arctic Mountains“**: 5 Familien × 5 Stufen. Stufe 1 ist die Grundfarbe. Bei den vier dunkleren Familien wird es von 1 nach 5 heller und blasser, bei `ice` kräftiger.
+- **Palette „Arctic Mountains“**: 6 Familien × 5 Stufen (fünf Grundfamilien plus `aurora`). Stufe 1 ist die Grundfarbe. Bei den dunkleren Familien (und `aurora`) wird es von 1 nach 5 heller und blasser, bei `ice` kräftiger.
 
 | Familie | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
@@ -107,8 +107,9 @@ Zeitzone: Beim App-Start und beim Öffnen der Einstellungen liest die App `GET /
 | steel | `#5483B3` | `#7999BB` | `#9BB0C5` | `#BAC6D2` | `#D7DCE2` |
 | mist | `#7DA0CA` | `#99B2CF` | `#B3C3D6` | `#CBD4DF` | `#E1E5EA` |
 | ice | `#C1E8FF` | `#9BDAFF` | `#75CCFF` | `#4FBEFF` | `#29B0FF` |
+| aurora | `#14B8A6` | `#3EC6B7` | `#6DD4C8` | `#9DE2DA` | `#CDF0EC` |
 
-- Alle 25 Farben sind als Ordnerfarbe wählbar. Standard für neue Ordner und „Allgemein“: `steel`/1.
+- Alle 30 Farben sind als Ordnerfarbe wählbar. `aurora` (Polarlicht-Türkis) ist zugleich die Heatmap-Farbe von Arctic Mountains. Standard für neue Ordner und „Allgemein“: `steel`/1.
 - **Kontrast:** Die Text-/Icon-Farbe auf einer Ordnerfarbe bestimmt eine Helligkeitsberechnung (`needsDarkText`). Farben werden nie gesperrt.
 - Warnfarbe „überfällig“: `#F0A04B` (Bernstein), als Text auf hellem Grund `#B85C1E`. *Stand Code: „seit X Tagen überfällig“ ist noch Rot (siehe [PLAN.md](PLAN.md)).*
 - Hintergründe: Dark `#12161C`, Flächen/Zeilen `#1A2029`; Light `#F4F8FC`.
@@ -255,7 +256,7 @@ Der Pager hat eine Seite mehr als Ordner: Seite 0 ist die Fokus-Ansicht, danach 
 ### Fokus-Ansicht „Heute | Morgen“
 Ruhige Ansicht, kein Ordner. Umschalter „Heute | Morgen“ (Standard Heute).
 
-**Heatmap:** direkt unter dem Umschalter, in beiden Modi. Die letzten 13 Wochen als Spalten (Montag oben, Sonntag unten, heutige Woche rechts, Zukunftstage unsichtbar), Monatskürzel über den Spalten, in denen ein Monat beginnt. Stufen nach Erledigungen am Tag: 0 leer (neutraler Ton), 1–2 / 3–4 / 5 / 6+ in vier Theme-Farben (Arctic: ICE-Abstufung, Hell und Dunkel getrennt; Rollen `heatmapEmpty`, `heatmap` im Theme). Darunter „N erledigt in 3 Monaten“; Tippen auf eine Zelle zeigt kurz „<Anzahl> erledigt am <Datum>“.
+**Heatmap:** direkt unter dem Umschalter, in beiden Modi. Die letzten 13 Wochen als Spalten (Montag oben, Sonntag unten, heutige Woche rechts, Zukunftstage unsichtbar), Monatskürzel über den Spalten, in denen ein Monat beginnt. Stufen nach Erledigungen am Tag: 0 leer (neutraler Ton), 1–2 / 3–4 / 5 / 6+ in vier Stufen einer Theme-Farbe (Rollen `heatmapEmpty` und `heatmapFamily` im Theme; Arctic: `aurora`, Hell und Dunkel gleich). Stufe 4 ist die Grundfarbe, Stufe 1–3 mischen sie mit dem Theme-Hintergrund zu ca. 30 / 55 / 78 % Deckkraft (hell: heller, dunkel: dunkler). Darunter rechtsbündig die Legende „Weniger ▢▢▢▢▢ Mehr“. Darunter „N erledigt in 3 Monaten“; Tippen auf eine Zelle zeigt kurz „<Anzahl> erledigt am <Datum>“.
 
 **Heute**
 - Oben eingeklappt „Routinen (N offen)“ (normal abhakbar).
