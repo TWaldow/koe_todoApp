@@ -14,6 +14,26 @@ wann welcher Teil der Version steigt.
   - Android: Product Flavors `prod` und `dev` („Koe Dev“, parallel installierbar, Port 8001), „DEV“-Badge in Einstellungen und Hub.
   - Docs: Branch- und Migrationsregeln in `docs/CLAUDE.md`, Umgebungen in `ARCHITECTURE.md` und README, v0.5.0 in `PLAN.md`.
 
+- **Profile:** jedes Gerät/jede Person hat ein eigenes Profil mit eigenen Ordnern und Todos (Tabelle `profiles`, `profile_id` an `folders` und `todos`, Ordnername eindeutig je Profil, eigenes „Allgemein“ je Profil). Token pro Profil (nur der SHA-256 wird gespeichert), `GET /profiles/me`, Admin-CLI `python -m app.admin` (`create-profile`, `list-profiles`, `rotate-token`). Ordner-, Todo-, Fokus-, Vorschlags-, Dringend-, Routinen- und Sprach-Endpunkte (inkl. Haiku-Kontext und per Sprache angelegte Ordner) arbeiten nur im eigenen Profil.
+- Android: Der Token kommt nicht mehr aus `local.properties`/BuildConfig, sondern wird im DataStore gespeichert; Einstiegs-Screen „Profil-Code eingeben“, Einstellungen mit „Profil: <Name>“ und „Profil wechseln“. Widgets zeigen ohne Token „In Koe anmelden“, Kachel und Shortcut öffnen die App; bei `401` Hinweis und zurück zum Einstieg.
+
+- **Heatmap-Einstellungen:** Schwellen der vier Farbstufen („Schwach/Mittel/Stark/Voll ab“, Standard 1/3/5/6) per Stepper, Legende mit Live-Vorschau, Schalter „Heatmap anzeigen“, „Zurücksetzen"; nur auf dem Gerät gespeichert.
+- **Einstellungen mit Unterseiten:** wiederverwendbares Muster (Zeile mit Zusammenfassung und Chevron). „Benachrichtigungen“ und „Heatmap“ liegen jetzt auf eigenen Unterseiten, die Hauptseite ist kürzer.
+- **Ordner-Reihenfolge per Ziehen** in der Ordnerverwaltung (Griff rechts oder langes Drücken, Haptik, angehobene Zeile; „Allgemein“ ist verschiebbar). Backend: `PUT /folders/order`. Hauptansicht, Hub und Widgets folgen der neuen Reihenfolge. Neue Bibliothek: `sh.calvin.reorderable`.
+- **Erledigt-Heatmap** auf der Fokus-Seite (unter Heute/Morgen): letzte 13 Wochen im GitHub-Stil, vier Stufen in den Theme-Farben (Arctic: ICE), „N erledigt in 3 Monaten“, Tippen auf eine Zelle zeigt „<Anzahl> erledigt am <Datum>“. Backend: neue Tabelle `completions` (Revision `0003`, Backfill aus `completed_at`), `complete`/`uncomplete` pflegen sie, `GET /stats/completions?days=91`.
+
+### Geändert
+- `scripts/copy_prod_to_dev.sh`: Standardpfade relativ (Dev = Checkout des Skripts, Prod = Nachbarordner `koe-prod`), startet das Dev-Backend über `scripts/deploy.sh` neu (korrekte Version statt „vdev“).
+- `API_TOKEN` wird nur noch von der Migration 0002 gelesen.
+
+### Behoben
+- Widgets (Fokus, Liste, Dringend) werden bei fehlender Verbindung nicht mehr leer: Sie zeigen den letzten erfolgreichen Stand mit „Stand HH:MM“ (Abhak-Kreise gedimmt, Tippen öffnet die App) und aktualisieren sich selbst, sobald wieder Netz und Backend da sind (WorkManager, Backoff ab 1 min). Der Cache wird bei Login, „Profil wechseln“ und 401 gelöscht.
+
+### Entfernt
+- Versehentlich eingecheckte Datei `backend/1.13`.
+
+**Pi-Deploy nötig, Migrationen 0002 und 0003, Token einmal in der App eingeben** (Token des bisherigen `API_TOKEN` gehört danach zum Profil „Terry“).
+
 Pi-Umbau nötig, siehe README („Backend“). Gradle-Tasks heißen jetzt `assembleProdDebug`/`assembleDevDebug`.
 
 ## v0.4.7

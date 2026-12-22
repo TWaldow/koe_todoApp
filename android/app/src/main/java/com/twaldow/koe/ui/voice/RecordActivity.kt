@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.twaldow.koe.MainActivity
+import com.twaldow.koe.data.settings.ProfileStore
 import com.twaldow.koe.data.settings.ThemeSettings
 import com.twaldow.koe.data.settings.WidgetGlassStyle
 import com.twaldow.koe.data.settings.WidgetSettings
@@ -127,6 +129,12 @@ class RecordActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (ProfileStore.token() == null) {
+            // Kein Profil-Code (z. B. alter Shortcut/Widget): zum Einstieg in die App.
+            startActivity(Intent(this, MainActivity::class.java))
+            finish()
+            return
+        }
         startedLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
         voiceViewModel.setNotifyResult(startedLocked)
 

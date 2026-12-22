@@ -9,25 +9,26 @@ from sqlalchemy.orm import Session
 from app import schemas
 from app.database import get_db
 from app.enums import DueType, Recurrence
-from app.models import Folder, ServerSettings, Todo
+from app.models import Completion, Folder, Profile, ServerSettings, Todo
 
-from app.auth import require_token
+from app.auth import current_profile
 from app import recurrence
 from app.serializers import to_read, logical_now, plan_date
 
-router = APIRouter(prefix="/todos", tags=["todos"], dependencies=[Depends(require_token)])
+router = APIRouter(prefix="/todos", tags=["todos"])
 # ---------- Hilfsfunktionen (wandern später nach recurrence.py) ----------
 
 
-def get_todo_or_404(db: Session, todo_id: int) -> Todo:
-    todo = db.get(Todo, todo_id)
+def get_todo_or_404(db: Session, profile: Profile, todo_id: int) -> Todo:
+    todo = db.scalar(select(Todo).where(Todo.id == todo_id, Todo.profile_id == profile.id))
     if todo is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Todo not found")
     return todo
 
 
-def require_folder(db: Session, folder_id: int) -> None:
-    if db.get(Folder, folder_id) is None:
+def require_folder(db: Session, profile: Profile, folder_id: int) -> None:
+    """404, wenn der Ordner nicht existiert oder zu einem anderen Profil gehört."""
+    if db.scalar(select(Folder.id).where(Folder.id == folder_id, Folder.profile_id == profile.id)) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Folder not found")
 
 
@@ -51,6 +52,7 @@ def list_todos(
     folder_id: int | None = None,
     view: Literal["routine"] | None = None,
     db: Session = Depends(get_db),
+    profile: Profile = Depends(current_profile),
 ):
     """Sichtbare Todos eines Ordners (`folder_id`) oder alle wiederkehrenden (`view=routine`)."""
     if (view is None) == (folder_id is None):
@@ -61,12 +63,12 @@ def list_todos(
 
     today, day_start = logical_now(db)
     urgent_days = db.get(ServerSettings, 1).urgent_days
-    stmt = select(Todo)
+    stmt = select(Todo).where(Todo.profile_id == profile.id)
 
     if view == "routine":
         stmt = stmt.where(Todo.recurrence != Recurrence.NONE)
     else:
-        require_folder(db, folder_id)
+        require_folder(db, profile, folder_id)
         # Einmalige sind sichtbar, solange offen oder heute erledigt. Wiederkehrende immer.
         # Dringende werden ausgeschlossen, die haben ihren eigenen Bereich (spec-v1.md Abschnitt 2).
         stmt = stmt.where(
@@ -104,6 +106,7 @@ def list_urgent(
     folder_id: int | None = None,
     within_days: int | None = Query(default=None, ge=0, le=14),
     db: Session = Depends(get_db),
+    profile: Profile = Depends(current_profile),
 ):
     """Dringend-Bereich eines Ordners: einmalig, Deadline, offen, <= `urgent_days` Tage bis
     fällig (Einstellungen). Ohne `folder_id` nicht angefragt - jeder Ordner zeigt nur seine
@@ -114,9 +117,9 @@ def list_urgent(
     urgent_days = db.get(ServerSettings, 1).urgent_days
     if within_days is not None:
         urgent_days = within_days
-    stmt = select(Todo).where(is_urgent(today, urgent_days))
+    stmt = select(Todo).where(Todo.profile_id == profile.id, is_urgent(today, urgent_days))
     if folder_id is not None:
-        require_folder(db, folder_id)
+        require_folder(db, profile, folder_id)
         stmt = stmt.where(Todo.folder_id == folder_id)
     todos = db.scalars(stmt.order_by(Todo.due_date, Todo.important.desc())).all()
     return [to_read(t, today, day_start) for t in todos]
@@ -138,12 +141,17 @@ def _sorted_open_first(todos: list[Todo], today: date, day_start: datetime) -> l
 
 
 @router.get("/planned", response_model=list[schemas.TodoRead])
-def list_planned(day: Literal["today", "tomorrow"], db: Session = Depends(get_db)):
+def list_planned(
+    day: Literal["today", "tomorrow"],
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(current_profile),
+):
     """Fokus-Ansicht: einmalige Todos mit `planned_for` = dieser logische Tag. Offene zuerst,
     bei `today` dahinter die heute erledigten. Ein vergangener Plan zählt nicht (er matcht
     nie `planned_for == Tag`), daher kein Reset-Job."""
     today, day_start = logical_now(db)
     stmt = select(Todo).where(
+        Todo.profile_id == profile.id,
         Todo.recurrence == Recurrence.NONE,
         Todo.planned_for == plan_date(today, day),
     )
@@ -160,7 +168,7 @@ SUGGESTION_LIMIT = 10
 
 
 @router.get("/suggestions", response_model=list[schemas.TodoRead])
-def list_suggestions(db: Session = Depends(get_db)):
+def list_suggestions(db: Session = Depends(get_db), profile: Profile = Depends(current_profile)):
     """Vorschläge für Morgen: erst „gestern geplant, nicht geschafft“ (`planned_for` < heute, offen,
     auch ohne Deadline; `carried_over = true`), dann offene einmalige Todos aller Ordner mit
     Deadline in den nächsten 7 Tagen (inkl. überfällig); zusammen max. 10. Dringend+wichtig,
@@ -182,6 +190,7 @@ def list_suggestions(db: Session = Depends(get_db)):
     carried = sorted(
         db.scalars(
             select(Todo).where(
+                Todo.profile_id == profile.id,
                 Todo.recurrence == Recurrence.NONE,
                 Todo.completed_at.is_(None),
                 Todo.planned_for < today,
@@ -195,6 +204,7 @@ def list_suggestions(db: Session = Depends(get_db)):
             t
             for t in db.scalars(
                 select(Todo).where(
+                    Todo.profile_id == profile.id,
                     Todo.recurrence == Recurrence.NONE,
                     Todo.completed_at.is_(None),
                     Todo.due_type == DueType.DEADLINE,
@@ -211,7 +221,7 @@ def list_suggestions(db: Session = Depends(get_db)):
 
 
 @router.get("/open", response_model=list[schemas.TodoRead])
-def list_open(db: Session = Depends(get_db)):
+def list_open(db: Session = Depends(get_db), profile: Profile = Depends(current_profile)):
     """Alle offenen einmaligen Todos aller Ordner („Alle offenen“), nach Ordner-`position`,
     dann Standardsortierung. Ohne die für HEUTE Geplanten (die gehören zu Heute)."""
     today, day_start = logical_now(db)
@@ -219,6 +229,7 @@ def list_open(db: Session = Depends(get_db)):
         select(Todo, Folder.position)
         .join(Folder, Folder.id == Todo.folder_id)
         .where(
+            Todo.profile_id == profile.id,
             Todo.recurrence == Recurrence.NONE,
             Todo.completed_at.is_(None),
             or_(Todo.planned_for.is_(None), Todo.planned_for != today),
@@ -233,7 +244,11 @@ def list_open(db: Session = Depends(get_db)):
 # ---------- Anlegen / Ändern / Löschen ----------
 
 @router.post("", response_model=schemas.TodoRead, status_code=status.HTTP_201_CREATED)
-def create_todo(data: schemas.TodoCreate, db: Session = Depends(get_db)):
+def create_todo(
+    data: schemas.TodoCreate,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(current_profile),
+):
     """Manuell anlegen. Ohne `folder_id` -> Allgemein. Bei Wiederholung: Anker = heute."""
     if data.due_type == DueType.FIXED:
         raise HTTPException(
@@ -242,13 +257,16 @@ def create_todo(data: schemas.TodoCreate, db: Session = Depends(get_db)):
         )
 
     if data.folder_id is None:
-        folder_id = db.scalar(select(Folder.id).where(Folder.is_system))
+        folder_id = db.scalar(
+            select(Folder.id).where(Folder.is_system, Folder.profile_id == profile.id)
+        )
     else:
-        require_folder(db, data.folder_id)
+        require_folder(db, profile, data.folder_id)
         folder_id = data.folder_id
 
     today, day_start = logical_now(db)
     todo = Todo(
+        profile_id=profile.id,
         text=data.text,
         folder_id=folder_id,
         important=data.important,
@@ -264,9 +282,14 @@ def create_todo(data: schemas.TodoCreate, db: Session = Depends(get_db)):
 
 
 @router.patch("/{todo_id}", response_model=schemas.TodoRead)
-def update_todo(todo_id: int, data: schemas.TodoUpdate, db: Session = Depends(get_db)):
+def update_todo(
+    todo_id: int,
+    data: schemas.TodoUpdate,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(current_profile),
+):
     """Bearbeiten. Ändert sich `recurrence`, wird der Anker auf heute gesetzt."""
-    todo = get_todo_or_404(db, todo_id)
+    todo = get_todo_or_404(db, profile, todo_id)
     changes = data.model_dump(exclude_unset=True)
 
     # Diese Felder dürfen nicht explizit null sein (Deadline entfernen ist dagegen erlaubt)
@@ -278,7 +301,7 @@ def update_todo(todo_id: int, data: schemas.TodoUpdate, db: Session = Depends(ge
             )
 
     if "folder_id" in changes:
-        require_folder(db, changes["folder_id"])
+        require_folder(db, profile, changes["folder_id"])
 
     # Deadline-Regeln gegen den Zustand NACH der Änderung prüfen
     new_recurrence = changes.get("recurrence", todo.recurrence)
@@ -315,9 +338,11 @@ def update_todo(todo_id: int, data: schemas.TodoUpdate, db: Session = Depends(ge
 
 
 @router.delete("/{todo_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_todo(todo_id: int, db: Session = Depends(get_db)):
+def delete_todo(
+    todo_id: int, db: Session = Depends(get_db), profile: Profile = Depends(current_profile)
+):
     """Löschen (die App fragt vorher nach)."""
-    todo = get_todo_or_404(db, todo_id)
+    todo = get_todo_or_404(db, profile, todo_id)
     db.delete(todo)
     db.commit()
 
@@ -325,10 +350,15 @@ def delete_todo(todo_id: int, db: Session = Depends(get_db)):
 # ---------- Einplanen ----------
 
 @router.post("/{todo_id}/plan", response_model=schemas.TodoRead)
-def plan_todo(todo_id: int, data: schemas.PlanRequest, db: Session = Depends(get_db)):
+def plan_todo(
+    todo_id: int,
+    data: schemas.PlanRequest,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(current_profile),
+):
     """Fokus-Ansicht: für heute/morgen einplanen oder (`day = null`) wieder austragen.
     Ein Todo ist nur an einem Tag geplant, neues Einplanen überschreibt. Nur einmalige Todos."""
-    todo = get_todo_or_404(db, todo_id)
+    todo = get_todo_or_404(db, profile, todo_id)
     if data.day is not None and todo.recurrence != Recurrence.NONE:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -344,22 +374,40 @@ def plan_todo(todo_id: int, data: schemas.PlanRequest, db: Session = Depends(get
 # ---------- Abhaken ----------
 
 @router.post("/{todo_id}/complete", response_model=schemas.TodoRead)
-def complete_todo(todo_id: int, db: Session = Depends(get_db)):
-    """Abhaken: `completed_at = now`."""
-    todo = get_todo_or_404(db, todo_id)
-    todo.completed_at = datetime.now(timezone.utc)
+def complete_todo(
+    todo_id: int, db: Session = Depends(get_db), profile: Profile = Depends(current_profile)
+):
+    """Abhaken: `completed_at = now` und eine Zeile in `completions` (Heatmap-Historie), in einer
+    Transaktion. Ein erneutes Abhaken eines schon erledigten Todos zählt nicht doppelt."""
+    todo = get_todo_or_404(db, profile, todo_id)
     today, day_start = logical_now(db)
+    already_done = recurrence.is_done(todo, today, day_start)
+    now = datetime.now(timezone.utc)
+    todo.completed_at = now
+    if not already_done:
+        db.add(Completion(profile_id=profile.id, todo_id=todo.id, completed_at=now, day=today))
     db.commit()
     db.refresh(todo)
     return to_read(todo, today, day_start)
 
 
 @router.post("/{todo_id}/uncomplete", response_model=schemas.TodoRead)
-def uncomplete_todo(todo_id: int, db: Session = Depends(get_db)):
-    """Haken entfernen: `completed_at = null`."""
-    todo = get_todo_or_404(db, todo_id)
+def uncomplete_todo(
+    todo_id: int, db: Session = Depends(get_db), profile: Profile = Depends(current_profile)
+):
+    """Haken entfernen: `completed_at = null` und die jüngste Erledigung dieses Todos im aktuellen
+    logischen Tag aus `completions` löschen (falls vorhanden), in einer Transaktion."""
+    todo = get_todo_or_404(db, profile, todo_id)
     todo.completed_at = None
     today, day_start = logical_now(db)
+    latest = db.scalar(
+        select(Completion)
+        .where(Completion.todo_id == todo.id, Completion.profile_id == profile.id, Completion.day == today)
+        .order_by(Completion.completed_at.desc(), Completion.id.desc())
+        .limit(1)
+    )
+    if latest is not None:
+        db.delete(latest)
     db.commit()
     db.refresh(todo)
     return to_read(todo, today, day_start)

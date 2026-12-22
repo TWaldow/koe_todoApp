@@ -3,6 +3,7 @@ package com.twaldow.koe.viewmodel
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.twaldow.koe.data.repository.SettingsRepository
 import com.twaldow.koe.data.repository.TodoRepository
 import com.twaldow.koe.domain.model.PlanDay
 import com.twaldow.koe.domain.model.Todo
@@ -28,6 +29,9 @@ private const val TOMORROW_SOFT_LIMIT = 5
 /** Der Planungsabend endet um die Standard-Reset-Stunde (nur für diese Rückfrage, nicht für Logik). */
 private const val PLANNING_DAY_RESET_HOUR = 4L
 
+/** Heatmap: 13 Wochen ab Montag der ersten Spalte reichen höchstens 91 Tage zurück. */
+private const val HEATMAP_DAYS = 91
+
 @Immutable
 data class FocusUiState(
     /** Aktiver Modus der Fokus-Seite (Umschalter "Heute | Morgen"). */
@@ -50,6 +54,10 @@ data class FocusUiState(
     val notice: String? = null,
     /** Gesetzt, wenn für morgen schon [TOMORROW_SOFT_LIMIT] gewählt sind und ein weiteres folgt. */
     val limitPrompt: Todo? = null,
+    /** Heatmap: Erledigungen je logischem Tag (nur Tage > 0); leer, solange nichts geladen ist. */
+    val completions: Map<LocalDate, Int> = emptyMap(),
+    /** Heutiger logischer Tag für die Heatmap; null = noch nicht geladen (Heatmap bleibt aus). */
+    val heatmapToday: LocalDate? = null,
 ) {
     val openRoutineCount: Int get() = routines.count { !it.isDone }
 }
@@ -139,6 +147,24 @@ class FocusViewModel(
                 _state.update { it.copy(isLoading = false, error = describeError(TAG, e)) }
             }
         }
+        loadCompletions()
+    }
+
+    /**
+     * Heatmap-Daten still nachladen; ein Fehler lässt den bisherigen Stand stehen (die Heatmap ist
+     * nur Zugabe). Der heutige logische Tag kommt aus `reset_hour` des Servers (wie im Fokus-Widget).
+     */
+    private fun loadCompletions() {
+        viewModelScope.launch {
+            try {
+                val resetHour = runCatching { SettingsRepository().getSettings().resetHour }.getOrDefault(PLANNING_DAY_RESET_HOUR.toInt())
+                val today = LocalDateTime.now().minusHours(resetHour.toLong()).toLocalDate()
+                val counts = todoRepository.getCompletionCounts(HEATMAP_DAYS)
+                _state.update { it.copy(completions = counts, heatmapToday = today) }
+            } catch (e: Exception) {
+                describeError(TAG, e)
+            }
+        }
     }
 
     /** "Alle offenen": beim Öffnen des Sheets bzw. Aufklappen laden. */
@@ -161,16 +187,24 @@ class FocusViewModel(
 
     fun toggleDone(todo: Todo) {
         val target = !todo.isDone
-        _state.update { setDone(it, todo.id, target) }
+        _state.update { bumpToday(setDone(it, todo.id, target), if (target) 1 else -1) }
         viewModelScope.launch {
             try {
                 val fresh = if (target) todoRepository.completeTodo(todo.id) else todoRepository.uncompleteTodo(todo.id)
                 onTodosChanged?.invoke()
                 _state.update { replaceStored(it, fresh) }
+                loadCompletions() // der Server hat das letzte Wort (z. B. Rücknahme einer Erledigung von gestern)
             } catch (e: Exception) {
-                _state.update { setDone(it, todo.id, todo.isDone).copy(actionError = describeError(TAG, e)) }
+                _state.update { bumpToday(setDone(it, todo.id, todo.isDone), if (target) -1 else 1).copy(actionError = describeError(TAG, e)) }
             }
         }
+    }
+
+    /** Optimistisch: die Heatmap-Zelle von heute sofort um [delta] ändern (nie unter 0). */
+    private fun bumpToday(s: FocusUiState, delta: Int): FocusUiState {
+        val today = s.heatmapToday ?: return s
+        val next = ((s.completions[today] ?: 0) + delta).coerceAtLeast(0)
+        return s.copy(completions = if (next == 0) s.completions - today else s.completions + (today to next))
     }
 
     private fun setDone(s: FocusUiState, id: Int, done: Boolean): FocusUiState {

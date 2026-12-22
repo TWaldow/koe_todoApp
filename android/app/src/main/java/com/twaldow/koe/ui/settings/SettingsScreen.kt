@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
@@ -80,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.twaldow.koe.BuildConfig
+import com.twaldow.koe.data.settings.HeatmapSettings
 import com.twaldow.koe.data.settings.LabSettings
 import com.twaldow.koe.data.settings.ShortcutSettings
 import com.twaldow.koe.data.settings.VoiceSettings
@@ -92,6 +94,7 @@ import com.twaldow.koe.ui.theme.KoeThemes
 import com.twaldow.koe.util.RecordShortcut
 import com.twaldow.koe.util.needsDarkText
 import com.twaldow.koe.viewmodel.MainViewModel
+import com.twaldow.koe.data.settings.ProfileStore
 import com.twaldow.koe.viewmodel.ServerStatus
 import com.twaldow.koe.viewmodel.SettingsViewModel
 import androidx.core.content.ContextCompat
@@ -141,6 +144,8 @@ fun SettingsScreen(
     var backgroundBlurEnabled by remember { mutableStateOf(WidgetSettings.isBackgroundBlurEnabled(context)) }
     var labUnlocked by remember { mutableStateOf(LabSettings.isUnlocked(context)) }
     var showHourPicker by remember { mutableStateOf(false) }
+    var showSwitchProfileDialog by remember { mutableStateOf(false) }
+    val profileSession by ProfileStore.session.collectAsState()
     var showWidgetSheet by remember { mutableStateOf(false) }
     var versionTaps by remember { mutableIntStateOf(0) }
     var lastVersionTap by remember { mutableLongStateOf(0L) }
@@ -209,6 +214,12 @@ fun SettingsScreen(
                     selectedIndex = if (isDarkTheme) 1 else 0,
                     onSelect = { onDarkThemeChange(it == 1) },
                 )
+                SettingsLinkRow(
+                    icon = Icons.Filled.Star,
+                    title = "Heatmap",
+                    summary = heatmapSummary(HeatmapSettings.isEnabled(context), HeatmapSettings.thresholds(context)),
+                    onClick = { navController.navigate("settings/heatmap") },
+                )
             }
 
             SettingsSection("Aufnahme") {
@@ -257,7 +268,14 @@ fun SettingsScreen(
                 )
             }
 
-            NotificationSettingsSection(folders = mainViewModel.uiState.collectAsState().value.folders)
+            SettingsSection("Benachrichtigungen", badge = "nur auf diesem Gerät") {
+                SettingsLinkRow(
+                    icon = BELL_ICON,
+                    title = "Benachrichtigungen",
+                    summary = notificationSummary(context),
+                    onClick = { navController.navigate("settings/notifications") },
+                )
+            }
 
             SettingsSection("Widgets") {
                 ValueRow(
@@ -302,6 +320,17 @@ fun SettingsScreen(
 
             SettingsSection("Verbindung & Info") {
                 val status = state.serverStatus
+                ValueRow(
+                    icon = Icons.Filled.Person,
+                    title = "Profil: ${profileSession?.name.orEmpty()}",
+                    trailingExtra = if (IS_DEV_ENV) ({ DevBadge() }) else null,
+                    showChevron = false,
+                )
+                ValueRow(
+                    icon = Icons.Filled.Person,
+                    title = "Profil wechseln",
+                    onClick = { showSwitchProfileDialog = true },
+                )
                 ValueRow(
                     icon = Icons.Filled.Refresh,
                     title = "Server",
@@ -396,6 +425,26 @@ fun SettingsScreen(
             onPick = { hour ->
                 showHourPicker = false
                 settingsViewModel.setResetHour(hour)
+            },
+        )
+    }
+
+    if (showSwitchProfileDialog) {
+        AlertDialog(
+            onDismissRequest = { showSwitchProfileDialog = false },
+            title = { Text("Profil wechseln?") },
+            text = {
+                Text("Der Profil-Code wird von diesem Gerät gelöscht. Zum erneuten Anmelden brauchst du ihn wieder.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showSwitchProfileDialog = false
+                    // Die Activity startet danach neu und zeigt den Einstieg (MainActivity).
+                    scope.launch { ProfileStore.clear() }
+                }) { Text("Wechseln") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSwitchProfileDialog = false }) { Text("Abbrechen") }
             },
         )
     }

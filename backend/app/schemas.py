@@ -28,6 +28,12 @@ class FolderUpdate(BaseModel):
     position: int | None = None
 
 
+class FolderOrder(BaseModel):
+    """Neue Reihenfolge: alle Ordner-IDs des Profils, jede genau einmal (Index = `position`)."""
+
+    folder_ids: list[int]
+
+
 class FolderRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -209,4 +215,22 @@ class SettingsUpdate(BaseModel):
                 ZoneInfo(v)
             except Exception:
                 raise ValueError(f"Unbekannte Zeitzone: {v}")
-        return v
+        return v
+
+# ---------- Profile ----------
+
+class ProfileRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+
+
+# ---------- Statistik ----------
+
+
+class CompletionDay(BaseModel):
+    """Anzahl Erledigungen an einem logischen Tag (nur Tage mit count > 0)."""
+
+    day: date
+    count: int

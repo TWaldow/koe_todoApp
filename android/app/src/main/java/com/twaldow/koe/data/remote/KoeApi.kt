@@ -1,12 +1,15 @@
 package com.twaldow.koe.data.remote
 
+import com.twaldow.koe.data.remote.dto.CompletionDayDto
 import com.twaldow.koe.data.remote.dto.CorrectRequest
 import com.twaldow.koe.data.remote.dto.CorrectResponse
 import com.twaldow.koe.data.remote.dto.FolderCreateRequest
 import com.twaldow.koe.data.remote.dto.FolderDto
+import com.twaldow.koe.data.remote.dto.FolderOrderRequest
 import com.twaldow.koe.data.remote.dto.FolderUpdateRequest
 import com.twaldow.koe.data.remote.dto.HealthDto
 import com.twaldow.koe.data.remote.dto.PlanRequest
+import com.twaldow.koe.data.remote.dto.ProfileDto
 import com.twaldow.koe.data.remote.dto.SettingsDto
 import com.twaldow.koe.data.remote.dto.SettingsUpdateRequest
 import com.twaldow.koe.data.remote.dto.TodoCreateRequest
@@ -17,8 +20,10 @@ import com.twaldow.koe.data.remote.dto.VoiceResponse
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -29,6 +34,9 @@ interface KoeApi {
 
     @POST("folders")
     suspend fun createFolder(@Body body: FolderCreateRequest): FolderDto
+
+    @PUT("folders/order")
+    suspend fun reorderFolders(@Body body: FolderOrderRequest): List<FolderDto>
 
     @PATCH("folders/{id}")
     suspend fun updateFolder(@Path("id") id: Int, @Body body: FolderUpdateRequest): FolderDto
@@ -50,6 +58,9 @@ interface KoeApi {
 
     @GET("todos/planned")
     suspend fun getPlannedTodos(@Query("day") day: String): List<TodoDto>
+
+    @GET("stats/completions")
+    suspend fun getCompletionCounts(@Query("days") days: Int): List<CompletionDayDto>
 
     @GET("todos/suggestions")
     suspend fun getSuggestions(): List<TodoDto>
@@ -86,6 +97,10 @@ interface KoeApi {
 
     @PATCH("settings")
     suspend fun updateSettings(@Body body: SettingsUpdateRequest): SettingsDto
+
+    /** Mit explizitem [auth]: prüft einen noch nicht gespeicherten Profil-Code beim Einstieg. */
+    @GET("profiles/me")
+    suspend fun getMe(@Header("Authorization") auth: String): ProfileDto
 
     @GET("health")
     suspend fun getHealth(): HealthDto

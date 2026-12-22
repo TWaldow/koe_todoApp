@@ -4,19 +4,32 @@ Nur gültige Regeln. Aufbau und Technik: [ARCHITECTURE.md](ARCHITECTURE.md). Beg
 
 ## 1. Datenmodell
 
+### Profile
+
+| Feld | Typ | Hinweis |
+|---|---|---|
+| id | int, PK | |
+| name | text, 1–40 Zeichen, eindeutig | Anzeigename |
+| token_hash | text, eindeutig | SHA-256 des Tokens; der Klartext wird nie gespeichert |
+| created_at | timestamptz | |
+
+- Jedes Gerät/jede Person hat ein Profil mit eigenen Ordnern und Todos. Alles Folgende (Ordner, Todos, Fokus, Vorschläge, Dringend, Routinen, Sprach-Kontext) gehört genau einem Profil.
+- Profile entstehen nur über die Admin-CLI (`python -m app.admin`, siehe README), nie über die API. Beim Anlegen entsteht der Systemordner „Allgemein“ des Profils.
+
 ### Folder
 
 | Feld | Typ | Hinweis |
 |---|---|---|
 | id | int, PK | |
-| name | text, eindeutig, nicht leer | |
+| profile_id | int, FK, nicht null | Besitzer |
+| name | text, nicht leer | eindeutig **je Profil** (`UNIQUE(profile_id, name)`) |
 | color_family | text (`ColorFamily`) | Standard `steel`; Verweis auf die Palette, kein Hex |
 | color_shade | int 1–5 | Standard `1` (= Grundfarbe der Familie) |
 | is_system | bool | `true` nur für „Allgemein“, nicht löschbar |
 | position | int | Reihenfolge beim Durchswipen |
 | created_at | timestamptz | |
 
-- „Allgemein“ wird beim ersten Start angelegt und darf umbenannt werden.
+- Jedes Profil hat sein eigenes „Allgemein“ (beim Anlegen des Profils erzeugt); es darf umbenannt werden.
 - **Routinen sind kein Ordner**, sondern eine Ansicht: alle Todos mit `recurrence ≠ none`, ordnerübergreifend.
 
 ### Todo
@@ -24,8 +37,9 @@ Nur gültige Regeln. Aufbau und Technik: [ARCHITECTURE.md](ARCHITECTURE.md). Beg
 | Feld | Typ | Hinweis |
 |---|---|---|
 | id | int, PK | |
+| profile_id | int, FK, nicht null | Besitzer |
 | text | text, nicht leer | |
-| folder_id | int, FK, nicht null | Standard: Allgemein |
+| folder_id | int, FK, nicht null | Standard: Allgemein des Profils; der Ordner gehört zum selben Profil (sonst `404`) |
 | important | bool | Standard `false` |
 | recurrence | `none` / `daily` / `weekly` / `monthly` | Standard `none` |
 | recurrence_anchor | date, nullable | Pflicht bei `recurrence ≠ none`; bestimmt bei weekly den Wochentag, bei monthly den Tag im Monat |
@@ -43,9 +57,22 @@ Regeln:
 - Ändert sich `recurrence`, wird `recurrence_anchor` auf heute gesetzt.
 - `planned_for` gibt es nur bei `recurrence = none`; wird ein Todo wiederkehrend, wird es geleert.
 
+### Completion (Erledigt-Historie)
+Eine Zeile je Erledigung, Grundlage der Heatmap. `completed_at` am Todo taugt dafür nicht (bei Routinen pro Periode überschrieben, bei „uncomplete“ geleert).
+
+| Feld | Typ | Hinweis |
+|---|---|---|
+| id | int | |
+| profile_id | FK `profiles`, NOT NULL | |
+| todo_id | FK `todos`, nullable | `ON DELETE SET NULL`: die Historie bleibt, wenn das Todo gelöscht wird |
+| completed_at | timestamptz | |
+| day | date | logischer Tag (`reset_hour`, Zeitzone) zum Zeitpunkt des Abhakens |
+
+Index auf `(profile_id, day)`.
+
 ### Settings
 
-**Server** (eine Zeile):
+**Server** (eine Zeile, für alle Profile gemeinsam; Einstellungen pro Profil sind geplant):
 
 | Feld | Standard | Hinweis |
 |---|---|---|
@@ -59,6 +86,7 @@ Zeitzone: Beim App-Start und beim Öffnen der Einstellungen liest die App `GET /
 
 | Einstellung | Standard | Speicher |
 |---|---|---|
+| Profil-Code (Token) und Profilname | – | DataStore, nicht im Backup |
 | Darstellung Hell / Dunkel (kein „System“) | Hell | DataStore |
 | Farbthema (aktuell nur „Arctic Mountains“) | Arctic Mountains | DataStore |
 | „Text vor dem Speichern prüfen“ | aus | SharedPreferences |
@@ -101,6 +129,7 @@ Nichts wird zurückgesetzt. `is_done` wird beim Lesen aus `completed_at` berechn
 | einmalig | – | `completed_at ≠ null` |
 
 - Beginnt eine neue Periode, ist `completed_at` zu alt und das Todo wieder offen.
+- `complete` legt zusätzlich eine `completions`-Zeile an (in derselben Transaktion; ein schon erledigtes Todo erneut abzuhaken zählt nicht doppelt). `uncomplete` löscht die jüngste Zeile dieses Todos im aktuellen logischen Tag, falls es eine gibt.
 - **Einmalige** bleiben sichtbar, solange sie offen sind oder heute (logischer Tag) erledigt wurden (durchgestrichen). Danach ausgeblendet, nicht gelöscht.
 - **Wiederkehrende, erledigte** bleiben durchgestrichen am Ende ihres Unterabschnitts (Täglich/Wöchentlich/Monatlich) sichtbar und rutschen nach vorn, wenn die Periode neu beginnt.
 
@@ -130,12 +159,14 @@ Einzige Quelle ist `GET /todos` (auch `view=routine`); die App übernimmt die Re
 
 ## 3. API
 
-Alle Endpunkte außer `/health` verlangen `Authorization: Bearer <API_TOKEN>`. Todo-Antworten enthalten berechnete Felder: `is_done`, `days_until_due`, `planned_day`, `carried_over`.
+Alle Endpunkte außer `/health` verlangen `Authorization: Bearer <Profil-Token>`. Das Backend hasht den Token (SHA-256), sucht das Profil und liefert sonst `401`. Jeder Zugriff auf Ordner, Todos, Sprache und die Listen (Fokus, Vorschläge, Dringend, Routinen, „Alle offenen“) gilt nur dem eigenen Profil; fremde Ordner und Todos verhalten sich wie nicht vorhanden (`404`). Todo-Antworten enthalten berechnete Felder: `is_done`, `days_until_due`, `planned_day`, `carried_over`.
 
 | Methode | Pfad | Zweck |
 |---|---|---|
 | GET | `/health` | Lebenszeichen und Version (ohne Token) |
+| GET | `/profiles/me` | das Profil zum Token `{id, name}`; `401` bei unbekanntem Token. Kein Endpunkt legt Profile an |
 | GET | `/folders` | alle Ordner, nach `position` |
+| PUT | `/folders/order` | Reihenfolge setzen `{folder_ids: [..]}`: genau alle Ordner des Profils, jeder einmal, sonst `422`; `position` = Index, eine Transaktion; Antwort wie `GET /folders` |
 | POST | `/folders` | anlegen `{name, color_family, color_shade}` |
 | PATCH | `/folders/{id}` | Name, Farbe, Position ändern |
 | DELETE | `/folders/{id}?todos=move\|delete` | löschen; Standard `move` (Todos nach Allgemein); `409` bei Allgemein |
@@ -149,8 +180,9 @@ Alle Endpunkte außer `/health` verlangen `Authorization: Bearer <API_TOKEN>`. T
 | PATCH | `/todos/{id}` | bearbeiten |
 | DELETE | `/todos/{id}` | löschen |
 | POST | `/todos/{id}/plan` | `{"day": "today" \| "tomorrow" \| null}`; `422` bei wiederkehrenden |
-| POST | `/todos/{id}/complete` | abhaken (`completed_at = now`) |
-| POST | `/todos/{id}/uncomplete` | Haken entfernen |
+| POST | `/todos/{id}/complete` | abhaken (`completed_at = now`, dazu eine Zeile in `completions`) |
+| POST | `/todos/{id}/uncomplete` | Haken entfernen (jüngste Erledigung des heutigen logischen Tags aus `completions` löschen) |
+| GET | `/stats/completions?days=91` | Erledigungen je logischem Tag, `[{day, count}]` nur für Tage mit `count > 0`, eigenes Profil, bis einschließlich heute; `days` 1–366 |
 | POST | `/voice-todos` | Transkript → Todos |
 | POST | `/voice-todos/correct` | Spracherkennungsfehler korrigieren |
 | GET / PATCH | `/settings` | Server-Settings lesen / ändern (Teil-Update) |
@@ -167,7 +199,7 @@ Response: `{ "created": [Todo], "skipped": [{text, reason}], "created_folders": 
 - Erkannte Termine (`fixed`) werden nicht still verworfen, sondern unter `skipped` (`fixed_not_supported`) gezeigt.
 - **Rückfrage (`question`) ist noch nicht umgesetzt:** Das Backend setzt sie nie. Vorgesehen: Ist Haiku unsicher, kommt `question` zurück, nichts wird gespeichert, die App schickt `text` + `answer` erneut.
 
-Haiku bekommt: Transkript, heutiges Datum mit Wochentag und Zeitzone, Ordnernamen, aktuellen Ordner. Antwort nur als JSON-Liste mit `text, folder, new_folder, important, recurrence, due_type, due_date`.
+Haiku bekommt: Transkript, heutiges Datum mit Wochentag und Zeitzone, Ordnernamen und aktuellen Ordner (nur aus dem eigenen Profil; neu per Sprache angelegte Ordner gehören ebenfalls dem eigenen Profil). Antwort nur als JSON-Liste mit `text, folder, new_folder, important, recurrence, due_type, due_date`.
 
 **Ordner per Sprache:**
 - `new_folder: true` nur, wenn das Transkript einen Zielordner **ausdrücklich** nennt, der nicht in der Liste steht („in Ordner Z“, „neuer Ordner Z für …“). Nennt es keinen, bleibt `folder` der aktuelle Ordner; Haiku rät nie.
@@ -185,6 +217,7 @@ Läuft vor der Bestätigung, immer, ohne Einstellung. Request `{ "text": "...", 
 - Bei fehlgeschlagenem Senden bleibt das Transkript erhalten („Erneut senden“; bei Netzfehlern Hinweis „Ist Tailscale aktiv?“).
 - App-weit bildet eine zentrale Funktion Exceptions/HTTP-Status auf feste Texte ab (nie Hostname, URL, IP oder rohe Meldung; Details nur im Log).
 - Kann beim ersten Laden nichts geladen werden, zeigt der Hauptscreen einen ruhigen Fehlerzustand mit „Erneut versuchen“ (und „Tailscale öffnen“, falls installiert). Kapsel und Hub bleiben erreichbar.
+- `401` im Betrieb (Token unbekannt, z. B. nach `rotate-token`): die App löscht den gespeicherten Token, zeigt einen Hinweis und kehrt zum Einstieg zurück.
 - Bei zurückkehrender Verbindung (auch VPN) lädt die App einmal neu, nur im Vordergrund und im Fehlerzustand.
 
 ## 4. UI
@@ -221,6 +254,8 @@ Der Pager hat eine Seite mehr als Ordner: Seite 0 ist die Fokus-Ansicht, danach 
 
 ### Fokus-Ansicht „Heute | Morgen“
 Ruhige Ansicht, kein Ordner. Umschalter „Heute | Morgen“ (Standard Heute).
+
+**Heatmap:** direkt unter dem Umschalter, in beiden Modi. Die letzten 13 Wochen als Spalten (Montag oben, Sonntag unten, heutige Woche rechts, Zukunftstage unsichtbar), Monatskürzel über den Spalten, in denen ein Monat beginnt. Stufen nach Erledigungen am Tag: 0 leer (neutraler Ton), 1–2 / 3–4 / 5 / 6+ in vier Theme-Farben (Arctic: ICE-Abstufung, Hell und Dunkel getrennt; Rollen `heatmapEmpty`, `heatmap` im Theme). Darunter „N erledigt in 3 Monaten“; Tippen auf eine Zelle zeigt kurz „<Anzahl> erledigt am <Datum>“.
 
 **Heute**
 - Oben eingeklappt „Routinen (N offen)“ (normal abhakbar).
@@ -260,18 +295,23 @@ Ordner löschen: Hat der Ordner offene Todos, fragt ein Dialog „Nach Allgemein
 Ohne Ordner (Fehler/offline) zeigt der Hub nur den Fehlerhinweis mit „Erneut versuchen“ (und „Tailscale öffnen“) sowie „Einstellungen ›“.
 Schließen: nach unten wischen, außerhalb tippen, System-Zurück (inkl. Predictive Back) oder erneut auf die Kapsel. Schnelles Mehrfachtippen navigiert nie doppelt (Debounce).
 
+### Einstieg (Profil-Code)
+Ist auf dem Gerät kein Token gespeichert, zeigt die App statt der Oberfläche einen einfachen Screen „Profil-Code eingeben“ (Eingabefeld + „Bestätigen“). Geprüft wird per `GET /profiles/me`: bei Erfolg werden Token und Profilname im DataStore gespeichert und die App startet neu in den Hauptscreen; bei `401` erscheint „Profil-Code ungültig“, bei Netzfehlern der übliche Hinweis. Den Token vergibt der Admin (README).
+
 ### Einstellungen
-Kollabierende Titelleiste, Zurück-Pfeil, edge-to-edge. Zeilen mit einem Icon, Titel, Untertitel nur wenn nötig, keine Entwicklersprache. Gruppen:
-1. **Aussehen:** Farbthema als horizontale Kartengalerie (Foto, Name in Landessprache, Haken); „Hell | Dunkel“.
+Kollabierende Titelleiste, Zurück-Pfeil, edge-to-edge. Zeilen mit einem Icon, Titel, Untertitel nur wenn nötig, keine Entwicklersprache. **Unterseiten:** Eine Zeile mit Titel, kurzer Zusammenfassung des Werts und Chevron öffnet eine Unterseite (gleiche Kopfzeile, Zurück-Pfeil oder Back-Geste); so bleibt die Hauptseite kurz. Gruppen:
+1. **Aussehen:** Farbthema als horizontale Kartengalerie (Foto, Name in Landessprache, Haken); „Hell | Dunkel“; Zeile „Heatmap ›“ (Unterseite).
 2. **Aufnahme:** „Text vor dem Speichern prüfen“, „Aufnahme im App-Icon-Menü“.
 3. **Tag & Fristen** („auf dem Server“): „Dringend ab N Tagen“ (−/+, 0–14, Live-Vorschau mit Datum); „Neuer Tag beginnt um“ (Stundenauswahl 0–23); „Zeitzone“ nur als Anzeige („Europe/Berlin (automatisch)“). Änderungen gelten sofort (Stepper nach kurzer Ruhe, ein Request) und werden bei Fehler zurückgesetzt, Meldung per Snackbar.
-4. **Benachrichtigungen** („nur auf diesem Gerät“): je Typ Schalter + Uhrzeit (24 h), „Ordner für die Planung“. `POST_NOTIFICATIONS` wird beim Einschalten angefragt; bei Ablehnung ein Dialog mit Weg in die Systemeinstellungen.
+4. **Benachrichtigungen ›** („nur auf diesem Gerät“, Unterseite; Zusammenfassung z. B. „4 aktiv · 9:00, 13:00, 20:00, 21:30“): je Typ Schalter + Uhrzeit (24 h), „Ordner für die Planung“. `POST_NOTIFICATIONS` wird beim Einschalten angefragt; bei Ablehnung ein Dialog mit Weg in die Systemeinstellungen.
 5. **Widgets:** „Kachel zum Quick Panel hinzufügen“ (`requestAddTileService`; bei Ablehnung oder Fehler ein Hinweis zum manuellen Hinzufügen). „Widget hinzufügen ›“ öffnet ein Sheet (Aufnahme, Dringend, Liste, Heute) und ruft `requestPinAppWidget()` auf; ohne Launcher-Unterstützung ein Hinweis zum manuellen Hinzufügen.
-6. **Verbindung & Info:** „Server“ (`GET /health`): „Erreichbar“ oder „Nicht erreichbar – Tailscale aktiv?“, Tippen prüft erneut, kein Hostname. „Version“: „App X · Server Y“ (alter Server ohne Versionsfeld: nur App).
+6. **Verbindung & Info:** „Profil: <Name>“ (in Dev mit „DEV“-Badge) und „Profil wechseln“ (Rückfrage; löscht den Token auf dem Gerät und führt zurück zum Einstieg). „Server“ (`GET /health`): „Erreichbar“ oder „Nicht erreichbar – Tailscale aktiv?“, Tippen prüft erneut, kein Hostname. „Version“: „App X · Server Y“ (alter Server ohne Versionsfeld: nur App).
 7. **Labor** (versteckt): 7× auf die Versionszeile tippen (Pause > 2 s setzt zurück). Enthält „Hintergrund weichzeichnen“, „Benachrichtigungen jetzt testen“ (sendet alle vier sofort) und „Labor ausblenden“; in Debug-Builds den Debug-Hinweis.
 
+**Unterseite „Heatmap“** (nur auf diesem Gerät, kein Backend): Schalter „Heatmap anzeigen“ (Standard an, blendet sie auf der Fokus-Seite aus); darüber/darunter eine Legende mit den fünf Farbfeldern (leer + vier Stufen) und den Bereichen (z. B. „0 · 1–2 · 3–4 · 5 · 6+“), die sich live ändert; vier Stepper „Schwach ab“, „Mittel ab“, „Stark ab“, „Voll ab“ (Erledigungen pro Tag, Standard 1 / 3 / 5 / 6, streng aufsteigend, 1–50: Nachbarwerte werden mitgeschoben, an der Grenze ist der Knopf gesperrt); „Zurücksetzen“. Die Fokus-Seite nutzt die Werte sofort.
+
 ### Widgets
-Gemeinsam: Jede Info erscheint nur in einem Widget, keine Routinen-Ansicht, Glas-Stil und Konfiguration pro Instanz. Aktualisierung nach jeder Änderung in der App sowie alle 30 min. Fehler als ruhiger Einzeiler (nie Host/URL).
+Gemeinsam: Jede Info erscheint nur in einem Widget, keine Routinen-Ansicht, Glas-Stil und Konfiguration pro Instanz. Aktualisierung nach jeder Änderung in der App sowie alle 30 min. Fehler als ruhiger Einzeiler (nie Host/URL). Ohne gespeicherten Profil-Code zeigen alle Widgets „In Koe anmelden“; Tippen öffnet die App (Einstieg).
 
 | Widget | Größe | Inhalt und Verhalten |
 |---|---|---|
@@ -286,6 +326,7 @@ Gemeinsam: Jede Info erscheint nur in einem Widget, keine Routinen-Ansicht, Glas
 
 ### Aufnahme-Screen (Widget, App-Shortcut, Kachel)
 - Eigene transparente Activity (`RecordActivity`), eigener Task, nicht in den Recents. Startet sofort die Aufnahme, gleiche Logik wie der Hinzufügen-Button (gemeinsames ViewModel). Ordner immer „Allgemein“; Haiku ordnet über die Ordnernamen zu.
+- Ohne gespeicherten Profil-Code öffnen Widget, Kachel und Shortcut stattdessen die App (Einstieg).
 - **App-Shortcut „Aufnahme“** (Gedrückthalten des App-Icons) öffnet denselben Screen; der Schalter in den Einstellungen fügt ihn hinzu oder entfernt ihn und wird beim Start abgeglichen.
 - Ablauf: Live-Teiltext und Pegel (in Sprechpausen dezent „Ich höre weiter zu …“), Buttons „Senden“/„Abbrechen“ sind die einzigen Wege, die Aufnahme zu beenden → `/voice-todos/correct` → Bestätigung → `/voice-todos` → kurzes Ergebnis („2 Todos angelegt“, `skipped` wird gezeigt) → schließt nach ca. 2 s. Bei Fehler bleibt das Transkript („Erneut senden“) und der Screen schließt nicht von selbst.
 - **Design „Glass“:** schwebende, abgerundete Karte unten mittig in der Glas-Variante des auslösenden Widgets (Shortcut: Weißes Glas), Text/Icons/Pegel passen sich der Variante an. Dahinter abgedunkelt, ab Android 12 weichgezeichnet (abschaltbar im Labor). Senden gefüllt in Themen-Akzentfarbe, Abbrechen als Umriss. Tippen neben die Karte bricht ab (mit Rückfrage, wenn schon ein Transkript da ist).
@@ -296,7 +337,7 @@ Gemeinsam: Jede Info erscheint nur in einem Widget, keine Routinen-Ansicht, Glas
 - Fehlt die Mikrofon-Berechtigung, fragt der Screen selbst; bei dauerhafter Ablehnung ein Hinweis mit Button zu den App-Einstellungen.
 
 ### Benachrichtigungen
-Vier lokale Benachrichtigungen (plus die Aufnahme-Ergebnisse vom Sperrbildschirm, siehe oben), von der App selbst geplant (kein Push). Ton freundlich ohne Schuldgefühle; Sprüche aus Pools (je 6), nie zweimal derselbe hintereinander. Kanäle: „Dringend“, „Planen“, „Zusammenfassung“, „Aufnahme“.
+Vier lokale Benachrichtigungen (plus die Aufnahme-Ergebnisse vom Sperrbildschirm, siehe oben), von der App selbst geplant (kein Push). Ton freundlich ohne Schuldgefühle; Sprüche aus Pools (je 6), nie zweimal derselbe hintereinander. Kanäle: „Dringend“, „Planen“, „Zusammenfassung“, „Aufnahme“. Ohne gespeicherten Profil-Code werden keine gesendet.
 
 | Typ | Standard | Inhalt |
 |---|---|---|
