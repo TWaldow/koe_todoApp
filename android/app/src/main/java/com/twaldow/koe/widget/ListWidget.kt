@@ -66,7 +66,7 @@ class ListWidget : GlanceAppWidget() {
         val state = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)
         val startFolder = state[ListWidgetKeys.FOLDER] ?: WidgetSettings.listFolderId(context, appWidgetId)
         val startKey = startFolder to (state[WidgetKeys.REFRESH] ?: 0L)
-        val startData = loadListData(startFolder).also(::noteLoaded)
+        val startData = loadListData(context, startFolder).also(::noteLoaded)
         provideContent {
             val prefs = currentState<Preferences>()
             val folderId = prefs[ListWidgetKeys.FOLDER] ?: WidgetSettings.listFolderId(context, appWidgetId)
@@ -76,7 +76,7 @@ class ListWidget : GlanceAppWidget() {
             val style = remember(refresh) { WidgetSettings.glassStyle(context, appWidgetId) }
             val theme = remember(refresh) { ThemeSettings.selectedThemeBlocking(context) }
             val loaded = loadedState(startKey, startData, folderId to refresh) {
-                loadListData(folderId).also(::noteLoaded)
+                loadListData(context, folderId).also(::noteLoaded)
             }
             // Nur Daten zeigen, die zu genau diesem Ordner gehören (kein Zwischenstand vom alten).
             val data = loaded.value.takeIf { loaded.key.first == folderId }
@@ -179,7 +179,7 @@ private fun ListContent(
                             style = TextStyle(color = ColorProvider(p.muted), fontSize = 11.sp, fontWeight = FontWeight.Bold),
                             modifier = GlanceModifier.padding(start = 12.dp, top = if (row.index == 0) 2.dp else 10.dp, bottom = 4.dp),
                         )
-                        is ListRow.Item -> TodoRow(context, row.todo, folder.id, folder.colorHex, p)
+                        is ListRow.Item -> TodoRow(context, row.todo, folder.id, folder.colorHex, p, loadedData?.staleSince != null)
                     }
                 }
             }
@@ -193,6 +193,8 @@ private fun ListContent(
                 maxLines = 2,
             )
         }
+
+        loadedData?.staleSince?.let { StaleFooter(it, p) }
 
         // Fuß: Chevron unten mittig, zeigt dezent die aktive Seite.
         Row(modifier = GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -237,7 +239,8 @@ private fun NavArrow(iconRes: Int, direction: Int, p: WidgetPalette) {
 
 /** Abhak-Kreis + Todo-Text (Hauptschrift); wichtig = schmaler Balken in Ordnerfarbe wie in der App. */
 @Composable
-private fun TodoRow(context: Context, todo: Todo, folderId: Int, folderHex: String, p: WidgetPalette) {
+private fun TodoRow(context: Context, todo: Todo, folderId: Int, folderHex: String, p: WidgetPalette, stale: Boolean) {
+    val open = openApp(context, folderId)
     Row(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Spacer(
             GlanceModifier
@@ -245,24 +248,17 @@ private fun TodoRow(context: Context, todo: Todo, folderId: Int, folderHex: Stri
                 .height(22.dp)
                 .background(ColorProvider(if (todo.important) hex(folderHex) else Color.Transparent)),
         )
-        Box(
-            modifier = GlanceModifier
-                .size(40.dp)
-                .clickable(actionRunCallback<CompleteTodoAction>(actionParametersOf(ListWidgetKeys.TODO_ID to todo.id))),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_check_circle_outline),
-                contentDescription = "Abhaken",
-                modifier = GlanceModifier.size(24.dp),
-                colorFilter = ColorFilter.tint(ColorProvider(p.muted)),
-            )
-        }
+        // Cache-Stand: nicht abhaken (Server evtl. nicht erreichbar), Tippen öffnet die App.
+        CheckCircle(
+            action = if (stale) open else actionRunCallback<CompleteTodoAction>(actionParametersOf(ListWidgetKeys.TODO_ID to todo.id)),
+            p = p,
+            stale = stale,
+        )
         Text(
             text = todo.text,
             style = TextStyle(color = ColorProvider(p.primary), fontSize = 15.sp),
             maxLines = 2,
-            modifier = GlanceModifier.defaultWeight().clickable(openApp(context, folderId)).padding(vertical = 6.dp),
+            modifier = GlanceModifier.defaultWeight().clickable(open).padding(vertical = 6.dp),
         )
     }
 }

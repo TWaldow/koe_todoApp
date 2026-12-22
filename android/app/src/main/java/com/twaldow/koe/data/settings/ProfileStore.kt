@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.twaldow.koe.widget.WidgetCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -59,11 +60,13 @@ object ProfileStore {
         }
         _notice.value = null
         _session.value = ProfileSession(token, name)
+        WidgetCache.clear(appContext)
     }
 
     /** Abmelden („Profil wechseln“): Token und Name löschen, zurück zum Einstieg. */
     suspend fun clear() {
         _session.value = null
+        WidgetCache.clear(appContext)
         appContext.profileDataStore.edit { it.clear() }
     }
 
@@ -76,6 +79,7 @@ object ProfileStore {
         if (_session.value?.token != sentToken) return
         _notice.value = "Profil-Code wird vom Server nicht mehr akzeptiert. Bitte neu eingeben."
         _session.value = null
+        WidgetCache.clear(appContext)
         scope.launch { appContext.profileDataStore.edit { it.clear() } }
     }
 

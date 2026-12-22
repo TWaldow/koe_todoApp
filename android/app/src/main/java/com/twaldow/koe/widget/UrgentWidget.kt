@@ -63,7 +63,7 @@ class UrgentWidget : GlanceAppWidget() {
         val state = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)
         val startFolder = WidgetSettings.urgentFolderId(context, appWidgetId)
         val startKey = startFolder to (state[WidgetKeys.REFRESH] ?: 0L)
-        val startData = loadUrgentData(startFolder).also(::noteLoaded)
+        val startData = loadUrgentData(context, startFolder).also(::noteLoaded)
         provideContent {
             val prefs = currentState<Preferences>()
             val refresh = prefs[WidgetKeys.REFRESH] ?: 0L
@@ -72,7 +72,7 @@ class UrgentWidget : GlanceAppWidget() {
             val folderFilter = remember(refresh) { WidgetSettings.urgentFolderId(context, appWidgetId) }
             val theme = remember(refresh) { ThemeSettings.selectedThemeBlocking(context) }
             val loaded = loadedState(startKey, startData, folderFilter to refresh) {
-                loadUrgentData(folderFilter).also(::noteLoaded)
+                loadUrgentData(context, folderFilter).also(::noteLoaded)
             }
             val data = loaded.value.takeIf { loaded.key.first == folderFilter }
             val pending = ListWidgetTransient.pendingDone.keys.toSet()
@@ -114,9 +114,17 @@ private fun UrgentContent(
             // Gerade abgehakte sofort ausblenden: im 4x1 rückt das nächste nach.
             val items = data.items.filter { it.todo.id !in pending }
             when {
-                items.isEmpty() -> CenteredLine(base, error ?: "Keine dringenden Todos", p, openApp(context, folderFilter))
+                items.isEmpty() -> CenteredLine(
+                    base,
+                    error ?: buildString {
+                        append("Keine dringenden Todos")
+                        data.staleSince?.let { append("\n").append(formatStaleStamp(it)) }
+                    },
+                    p,
+                    openApp(context, folderFilter),
+                )
                 size.height < LIST_MIN_HEIGHT ->
-                    CompactContent(context, base, items, p, size.height >= COMPACT_TWO_LINES_MIN_HEIGHT, error)
+                    CompactContent(context, base, items, p, size.height >= COMPACT_TWO_LINES_MIN_HEIGHT, error, data.staleSince)
                 else -> ListContent(context, base, data, items, p, error)
             }
         }
@@ -125,15 +133,26 @@ private fun UrgentContent(
 
 /** Abhak-Kreis eines dringenden Todos (gleiche Optik/Aktion-Schema wie im Listen-Widget). */
 @Composable
-private fun UrgentCheck(todoId: Int, p: WidgetPalette) {
-    CheckCircle(actionRunCallback<CompleteUrgentTodoAction>(actionParametersOf(ListWidgetKeys.TODO_ID to todoId)), p)
+private fun UrgentCheck(todoId: Int, p: WidgetPalette, stale: Boolean, open: androidx.glance.action.Action) {
+    // Cache-Stand: nicht abhaken (Server evtl. nicht erreichbar), Tippen öffnet die App.
+    CheckCircle(
+        action = if (stale) open else actionRunCallback<CompleteUrgentTodoAction>(actionParametersOf(ListWidgetKeys.TODO_ID to todoId)),
+        p = p,
+        stale = stale,
+    )
 }
 
-/** Zeile 3: Deadline und ggf. "+N", klein und rechtsbündig. Leer, wenn es nichts zu zeigen gibt. */
+/**
+ * Zeile 3: Deadline und ggf. "+N", klein und rechtsbündig; im kompakten Widget links "Stand HH:MM"
+ * ([staleLabel]), wenn der Cache gezeigt wird. Leer, wenn es nichts zu zeigen gibt.
+ */
 @Composable
-private fun MetaRow(days: Int?, more: Int, p: WidgetPalette) {
-    if (days == null && more <= 0) return
+private fun MetaRow(days: Int?, more: Int, p: WidgetPalette, staleLabel: String? = null) {
+    if (days == null && more <= 0 && staleLabel == null) return
     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        staleLabel?.let {
+            Text(text = it, style = TextStyle(color = ColorProvider(p.muted), fontSize = 10.sp), maxLines = 1)
+        }
         Spacer(GlanceModifier.defaultWeight())
         days?.let { DeadlineLabel(it, p) }
         if (more > 0) {
@@ -171,6 +190,7 @@ private fun CompactContent(
     p: WidgetPalette,
     twoLines: Boolean,
     error: String?,
+    staleSince: Long?,
 ) {
     val first = items.first()
     val open = openApp(context, first.folder.id)
@@ -180,7 +200,7 @@ private fun CompactContent(
     ) {
         Box(modifier = GlanceModifier.padding(start = 8.dp).clickable(open)) { FolderLabel(first.folder, p, 12.sp) }
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            UrgentCheck(first.todo.id, p)
+            UrgentCheck(first.todo.id, p, staleSince != null, open)
             Text(
                 text = first.todo.text,
                 style = TextStyle(color = ColorProvider(p.primary), fontSize = 16.sp),
@@ -189,7 +209,7 @@ private fun CompactContent(
             )
         }
         Box(modifier = GlanceModifier.fillMaxWidth().clickable(open)) {
-            MetaRow(first.todo.daysUntilDue, items.size - 1, p)
+            MetaRow(first.todo.daysUntilDue, items.size - 1, p, staleSince?.let(::formatStaleStamp))
         }
         ErrorLine(error, p)
     }
@@ -214,7 +234,7 @@ private fun ListContent(
             Spacer(modifier = GlanceModifier.height(6.dp))
         }
         ErrorLine(error, p)
-        LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
+        LazyColumn(modifier = GlanceModifier.defaultWeight().fillMaxWidth()) {
             items(items, itemId = { it.todo.id.toLong() }) { item ->
                 val open = openApp(context, item.folder.id)
                 Column(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 10.dp)) {
@@ -222,7 +242,7 @@ private fun ListContent(
                         Box(modifier = GlanceModifier.padding(start = 6.dp).clickable(open)) { FolderLabel(item.folder, p, 11.sp) }
                     }
                     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        UrgentCheck(item.todo.id, p)
+                        UrgentCheck(item.todo.id, p, data.staleSince != null, open)
                         Text(
                             text = item.todo.text,
                             style = TextStyle(color = ColorProvider(p.primary), fontSize = 15.sp),
@@ -236,6 +256,7 @@ private fun ListContent(
                 }
             }
         }
+        data.staleSince?.let { StaleFooter(it, p) }
     }
 }
 

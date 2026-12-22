@@ -21,6 +21,9 @@ wann welcher Teil der Version steigt.
 - `scripts/copy_prod_to_dev.sh`: Standardpfade relativ (Dev = Checkout des Skripts, Prod = Nachbarordner `koe-prod`), startet das Dev-Backend über `scripts/deploy.sh` neu (korrekte Version statt „vdev“).
 - `API_TOKEN` wird nur noch von der Migration 0002 gelesen.
 
+### Behoben
+- Widgets (Fokus, Liste, Dringend) werden bei fehlender Verbindung nicht mehr leer: Sie zeigen den letzten erfolgreichen Stand mit „Stand HH:MM“ (Abhak-Kreise gedimmt, Tippen öffnet die App) und aktualisieren sich selbst, sobald wieder Netz und Backend da sind (WorkManager, Backoff ab 1 min). Der Cache wird bei Login, „Profil wechseln“ und 401 gelöscht.
+
 ### Entfernt
 - Versehentlich eingecheckte Datei `backend/1.13`.
 

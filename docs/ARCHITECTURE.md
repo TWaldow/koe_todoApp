@@ -118,6 +118,8 @@ Kotlin, Jetpack Compose, `minSdk` 34. Pakete unter `android/app/src/main/java/co
 - Einstellungen je Widget-Instanz (`appWidgetId`) liegen in `WidgetSettings`.
 - Aktualisierung: `WidgetRefresh.all` nach jeder Änderung in der App, dazu `updatePeriodMillis` = 30 min. Das Fokus-Widget wechselt kurz nach dem Tageswechsel per WorkManager von „Morgen“ auf „Heute“.
 - Widgets laden selbst vom Backend (kein gemeinsamer Cache mit der App).
+- **Widget-Cache und Offline-Verhalten** (`WidgetCache.kt`): Fokus-, Listen- und Dringend-Widget speichern nach jedem erfolgreichen Laden ihren Stand lokal (SharedPreferences `widget_cache`, JSON, je Datenschlüssel: Fokus heute/morgen, Liste je Ordner, Dringend je Ordnerauswahl, mit Zeitstempel und Profil-Kennung). Der Cache gehört zum aktuellen Profil und wird bei Login, „Profil wechseln“ und 401 gelöscht (`ProfileStore`). Schlägt das Laden fehl und es gibt einen Cache, zeigt das Widget ihn mit gedämpfter Fußzeile „Stand HH:MM“ (älter als heute: „Stand dd.MM.“); die Abhak-Kreise sind gedimmt, Tippen öffnet die App. Ohne Cache bleibt der ruhige Fehler-Einzeiler. Beim Neuladen bleibt der angezeigte Stand stehen.
+- **Automatisches Nachladen:** Jeder Netz-/Serverfehler beim Laden plant `WidgetRetryWorker` (WorkManager, eindeutige One-Time-Work, `KEEP`, Constraint `NetworkType.CONNECTED`, exponentielles Backoff ab 1 min). Er prüft mit `GET /folders`, ob das Backend antwortet (nein → `retry()`), und ruft dann `WidgetRefresh.all` auf; danach endet die Work.
 
 **Benachrichtigungen** (`notifications/`)
 - `NotificationScheduler` plant je Typ ein WorkManager-OneTimeWork bis zur nächsten Uhrzeit; `NotificationWorker` → `NotificationRunner` holt Daten vom Backend und baut die Nachricht (`NotificationBuilder`, Sprüche in `NotificationPhrases`).
@@ -277,7 +279,8 @@ Bekannte Ursachen und Lehren, damit sie nicht noch einmal passieren.
 - **Vorschau in der Widget-Auswahl ist statisch:** zeigt nie das gewählte Glas oder Theme.
 - **Glance-`LazyColumn`** hat dieselben Grenzen wie `RemoteViews`-Listen (Elementzahl, Flackern beim Umschalten).
 - **Widget ohne Gedrückthalten:** Widgets kennen nur Klicks. Aufnahme per Tippen auf das Widget, nicht per Halten.
-- **Aktualisierung ohne WorkManager** (außer Tageswechsel im Fokus-Widget): `updatePeriodMillis` 30 min reicht als Netz für Änderungen außerhalb der App.
+- **Aktualisierung ohne WorkManager** (außer Tageswechsel im Fokus-Widget und Nachladen nach einem Ladefehler): `updatePeriodMillis` 30 min reicht als Netz für Änderungen außerhalb der App.
+- **Cache-Stand zeigt Rohdaten:** Fristen („noch N Tage“) stammen aus dem Zeitpunkt des Speicherns; die Fußzeile „Stand …“ macht das sichtbar.
 - **Lock-Screen-Trigger:** Es gibt keine allgemeine Hardware-Tasten-API; die Samsung-Seitentaste wurde als Auslöser verworfen ([ADR-0001](adr/0001-trigger-method.md)).
 
 ## 7. Begriffe
