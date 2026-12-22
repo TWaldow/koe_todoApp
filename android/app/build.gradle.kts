@@ -6,8 +6,9 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-//  ist nicht committed (siehe .example). Backend-URL und
-// API-Token landen so in BuildConfig statt hartcodiert im Quellcode.
+// local.properties ist nicht committed (siehe .example). Die Backend-URL landet so in
+// BuildConfig statt hartcodiert im Quellcode. Den Profil-Code (Token) gibt es nicht mehr
+// im Build: die App speichert ihn nach der Eingabe im DataStore (data/settings/ProfileStore.kt).
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) {
@@ -37,17 +38,35 @@ android {
         versionName = appVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
 
-        buildConfigField(
-            "String",
-            "BASE_URL",
-            "\"${localProperties.getProperty("koe.baseUrl", "http://10.0.2.2:8000/")}\""
-        )
-        buildConfigField(
-            "String",
-            "API_TOKEN",
-            "\"${localProperties.getProperty("koe.apiToken", "")}\""
-        )
+    // Zwei Umgebungen (docs/ARCHITECTURE.md "Umgebungen"): prod = main, dev = Branch dev.
+    // Beide Apps sind parallel installierbar (dev: applicationIdSuffix ".dev"). Der Code-Namespace
+    // bleibt com.twaldow.koe; das Manifest nutzt nur relative Klassennamen und keine Authorities.
+    flavorDimensions += "env"
+    productFlavors {
+        create("prod") {
+            dimension = "env"
+            buildConfigField("String", "KOE_ENV", "\"prod\"")
+            buildConfigField(
+                "String",
+                "BASE_URL",
+                "\"${localProperties.getProperty("koe.baseUrl", "http://10.0.2.2:8000/")}\""
+            )
+        }
+        create("dev") {
+            dimension = "env"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            // App-Name "Koe Dev": src/dev/res/values/strings.xml
+            buildConfigField("String", "KOE_ENV", "\"dev\"")
+            // Dev-Backend: Port 8001, eigene Datenbank und eigene Profile (~/koe-dev).
+            buildConfigField(
+                "String",
+                "BASE_URL",
+                "\"${localProperties.getProperty("koe.devBaseUrl", "http://10.0.2.2:8001/")}\""
+            )
+        }
     }
 
     buildTypes {
@@ -88,6 +107,7 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.work.runtime)
+    implementation(libs.reorderable)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

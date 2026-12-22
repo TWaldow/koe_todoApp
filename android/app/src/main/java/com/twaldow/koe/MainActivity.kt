@@ -10,6 +10,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,11 +23,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.twaldow.koe.data.settings.ProfileStore
 import com.twaldow.koe.data.settings.ShortcutSettings
 import com.twaldow.koe.data.settings.ThemeSettings
 import com.twaldow.koe.ui.edit.EditTodoScreen
 import com.twaldow.koe.ui.folders.FolderManagementScreen
+import com.twaldow.koe.ui.login.ProfileLoginScreen
 import com.twaldow.koe.ui.main.MainScreen
+import com.twaldow.koe.ui.settings.HeatmapSettingsScreen
+import com.twaldow.koe.ui.settings.NotificationSettingsScreen
 import com.twaldow.koe.ui.settings.SettingsScreen
 import com.twaldow.koe.ui.theme.KoeTheme
 import com.twaldow.koe.util.RecordShortcut
@@ -65,6 +71,18 @@ class MainActivity : ComponentActivity() {
         handleWidgetIntent(intent)
     }
 
+    /**
+     * Neustart der Activity mit leerem Task, wenn sich das Profil ändert (Einstieg, Wechsel, 401):
+     * so entstehen die ViewModels neu und zeigen nie Daten des vorigen Profils.
+     */
+    private fun restartForProfileChange() {
+        WidgetRefresh.all(applicationContext)
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
+    }
+
     private fun handleWidgetIntent(intent: Intent?) {
         val folderId = intent?.getIntExtra(EXTRA_FOLDER_ID, -1) ?: -1
         if (folderId >= 0) mainViewModel.requestFolder(folderId)
@@ -88,13 +106,26 @@ class MainActivity : ComponentActivity() {
         // kurz im falschen Theme/hell aufblitzt (siehe ThemeSettings).
         val initialDarkTheme = ThemeSettings.isDarkThemeBlocking(this)
         val initialTheme = ThemeSettings.selectedThemeBlocking(this)
+        val startedSignedIn = ProfileStore.token() != null
         setContent {
             var isDarkTheme by remember { mutableStateOf(initialDarkTheme) }
             var selectedTheme by remember { mutableStateOf(initialTheme) }
             val context = LocalContext.current
             val themeScope = rememberCoroutineScope()
 
+            val session by ProfileStore.session.collectAsState()
+            val notice by ProfileStore.notice.collectAsState()
+            val signedIn = session != null
+            LaunchedEffect(signedIn) {
+                if (signedIn != startedSignedIn) restartForProfileChange()
+            }
+
             KoeTheme(theme = selectedTheme, darkTheme = isDarkTheme) {
+                if (!signedIn) {
+                    // Kein Profil-Code (erster Start, Profilwechsel oder 401): Einstieg statt App.
+                    ProfileLoginScreen(notice = notice)
+                    return@KoeTheme
+                }
                 // Eine MainViewModel-Instanz fuer die ganze Activity, damit    Edit-/Ordner-Screen
                 // denselben Zustand sehen und per refresh() aktualisieren koennen.
                 val mainViewModel: MainViewModel = viewModel()
@@ -110,6 +141,12 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("folders") {
                         FolderManagementScreen(navController = navController, mainViewModel = mainViewModel)
+                    }
+                    composable("settings/notifications") {
+                        NotificationSettingsScreen(navController = navController, mainViewModel = mainViewModel)
+                    }
+                    composable("settings/heatmap") {
+                        HeatmapSettingsScreen(navController = navController)
                     }
                     composable("settings") {
                         SettingsScreen(

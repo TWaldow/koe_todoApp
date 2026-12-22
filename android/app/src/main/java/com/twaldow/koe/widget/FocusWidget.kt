@@ -163,7 +163,7 @@ private fun FocusContent(
         } else {
             LazyColumn(modifier = GlanceModifier.defaultWeight().fillMaxWidth().padding(horizontal = 4.dp)) {
                 items(rows, itemId = { it.id.toLong() }) { todo ->
-                    FocusRow(todo, loaded.folders[todo.folderId], p, open)
+                    FocusRow(todo, loaded.folders[todo.folderId], p, open, loaded.staleSince != null)
                 }
             }
         }
@@ -176,6 +176,8 @@ private fun FocusContent(
                 maxLines = 2,
             )
         }
+
+        loaded?.staleSince?.let { StaleFooter(it, p) }
 
         // Fuß: Chevron unten mittig, zeigt dezent die aktive Seite (wie im Listen-Widget).
         Row(modifier = GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -206,7 +208,13 @@ private fun FocusContent(
  * wichtig = schmaler Balken in Ordnerfarbe. Tippen auf den Text öffnet die Fokus-Seite.
  */
 @Composable
-private fun FocusRow(todo: Todo, folder: com.twaldow.koe.domain.model.Folder?, p: WidgetPalette, open: androidx.glance.action.Action) {
+private fun FocusRow(
+    todo: Todo,
+    folder: com.twaldow.koe.domain.model.Folder?,
+    p: WidgetPalette,
+    open: androidx.glance.action.Action,
+    stale: Boolean,
+) {
     Row(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Spacer(
             GlanceModifier
@@ -215,9 +223,11 @@ private fun FocusRow(todo: Todo, folder: com.twaldow.koe.domain.model.Folder?, p
                 .background(ColorProvider(if (todo.important && folder != null) hex(folder.colorHex) else Color.Transparent)),
         )
         CheckCircle(
-            action = actionRunCallback<CompleteFocusTodoAction>(actionParametersOf(ListWidgetKeys.TODO_ID to todo.id)),
+            // Cache-Stand: nicht abhaken (Server evtl. nicht erreichbar), Tippen öffnet die App.
+            action = if (stale) open else actionRunCallback<CompleteFocusTodoAction>(actionParametersOf(ListWidgetKeys.TODO_ID to todo.id)),
             p = p,
             box = 44.dp,
+            stale = stale,
         )
         Column(modifier = GlanceModifier.defaultWeight().clickable(open).padding(vertical = 4.dp)) {
             Text(

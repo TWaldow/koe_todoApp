@@ -2,12 +2,14 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app import schemas
-from app.auth import require_token
+from app.auth import current_profile
 from app.database import get_db
 from app.models import ServerSettings
 
+# Die settings-Zeile ist global (Zeitzone, Reset-Stunde, Dringend-Schwelle); der Zugriff
+# erfordert aber ein gültiges Profil.
 router = APIRouter(
-    prefix="/settings", tags=["settings"], dependencies=[Depends(require_token)]
+    prefix="/settings", tags=["settings"], dependencies=[Depends(current_profile)]
 )
 
 

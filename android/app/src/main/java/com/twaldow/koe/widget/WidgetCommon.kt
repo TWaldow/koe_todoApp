@@ -34,6 +34,7 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
+import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.padding
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -200,15 +201,42 @@ internal fun <K, T> loadedState(initialKey: K, initial: T, key: K, load: suspend
     return current
 }
 
-/** Abhak-Kreis (wie im Listen-Widget) mit großer Tippfläche; [action] führt das Abhaken aus. */
+/**
+ * "Stand HH:MM" für einen Cache-Stand von heute, sonst "Stand dd.MM." (Gerätezeit; der Cache ist
+ * ein Anzeigehinweis, kein logischer Tag).
+ */
+internal fun formatStaleStamp(savedAt: Long): String {
+    val time = java.time.Instant.ofEpochMilli(savedAt).atZone(java.time.ZoneId.systemDefault())
+    return if (time.toLocalDate() == java.time.LocalDate.now()) {
+        "Stand " + java.time.format.DateTimeFormatter.ofPattern("HH:mm").format(time)
+    } else {
+        "Stand " + java.time.format.DateTimeFormatter.ofPattern("dd.MM.").format(time)
+    }
+}
+
+/** Kleine, gedämpfte Fußzeile "Stand HH:MM" unter angezeigten Cache-Daten. */
 @Composable
-internal fun CheckCircle(action: Action, p: WidgetPalette, box: Dp = 40.dp) {
+internal fun StaleFooter(savedAt: Long, p: WidgetPalette) {
+    Text(
+        text = formatStaleStamp(savedAt),
+        style = TextStyle(color = ColorProvider(p.muted), fontSize = 10.sp, textAlign = TextAlign.Center),
+        modifier = GlanceModifier.fillMaxWidth().padding(bottom = 2.dp),
+        maxLines = 1,
+    )
+}
+
+/**
+ * Abhak-Kreis (wie im Listen-Widget) mit großer Tippfläche; [action] führt das Abhaken aus.
+ * Bei [stale] (Cache-Stand) ist der Kreis gedimmt und [action] sollte "App öffnen" sein.
+ */
+@Composable
+internal fun CheckCircle(action: Action, p: WidgetPalette, box: Dp = 40.dp, stale: Boolean = false) {
     Box(modifier = GlanceModifier.size(box).clickable(action), contentAlignment = Alignment.Center) {
         Image(
             provider = ImageProvider(R.drawable.ic_check_circle_outline),
             contentDescription = "Abhaken",
             modifier = GlanceModifier.size(24.dp),
-            colorFilter = ColorFilter.tint(ColorProvider(p.muted)),
+            colorFilter = ColorFilter.tint(ColorProvider(if (stale) p.muted.copy(alpha = 0.35f) else p.muted)),
         )
     }
 }

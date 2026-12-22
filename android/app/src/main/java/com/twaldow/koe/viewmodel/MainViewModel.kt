@@ -181,6 +181,31 @@ class MainViewModel(
      * statt [isLoading], damit die bisherige Liste sichtbar bleibt statt zu leeren
      * (spec-v1.md "Polish" Punkt 4). Nur beim allerersten Laden (noch keine Ordner da) nutzt
      * [loadFolders] stattdessen den Vollbild-Spinner. */
+    /**
+     * Ordner-Reihenfolge ändern (Ziehen in der Ordnerverwaltung): sofort lokal übernehmen, dann
+     * `PUT /folders/order`; bei Fehler die alte Reihenfolge zurück und [onFailure] mit dem ruhigen
+     * Hinweis. Danach ziehen Widgets und Hauptansicht nach. Der angezeigte Ordner bleibt derselbe.
+     */
+    fun reorderFolders(newOrder: List<Folder>, onFailure: (String) -> Unit) {
+        val previous = _uiState.value.folders
+        if (newOrder.map { it.id } == previous.map { it.id }) return
+        fun List<Folder>.applyTo(s: MainUiState): MainUiState {
+            val index = s.currentFolder?.let { c -> indexOfFirst { it.id == c.id }.takeIf { it >= 0 } } ?: 0
+            return s.copy(folders = this, currentFolderIndex = index)
+        }
+        _uiState.update { newOrder.applyTo(it) }
+        viewModelScope.launch {
+            try {
+                val saved = folderRepository.reorderFolders(newOrder.map { it.id })
+                _uiState.update { saved.applyTo(it) }
+                onTodosChanged?.invoke()
+            } catch (e: Exception) {
+                _uiState.update { previous.applyTo(it) }
+                onFailure(describeError(TAG, e))
+            }
+        }
+    }
+
     fun refresh(quiet: Boolean = false) {
         if (_uiState.value.folders.isEmpty()) {
             if (!quiet || !_uiState.value.isLoading) loadFolders()

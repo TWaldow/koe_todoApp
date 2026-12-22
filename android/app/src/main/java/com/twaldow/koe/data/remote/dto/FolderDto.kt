@@ -21,6 +21,9 @@ data class FolderCreateRequest(
 )
 
 @Serializable
+data class FolderOrderRequest(@SerialName("folder_ids") val folderIds: List<Int>)
+
+@Serializable
 data class FolderUpdateRequest(
     val name: String? = null,
     @SerialName("color_family") val colorFamily: String? = null,

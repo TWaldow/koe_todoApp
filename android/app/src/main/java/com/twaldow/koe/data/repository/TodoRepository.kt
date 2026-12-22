@@ -14,6 +14,10 @@ import java.time.LocalDate
 
 class TodoRepository(private val api: KoeApi = NetworkModule.api) {
 
+    /** Erledigungen je logischem Tag der letzten [days] Tage (`GET /stats/completions`), nur Tage > 0. */
+    suspend fun getCompletionCounts(days: Int): Map<LocalDate, Int> =
+        api.getCompletionCounts(days).associate { LocalDate.parse(it.day) to it.count }
+
     suspend fun getTodosForFolder(folderId: Int): List<Todo> =
         api.getTodosForFolder(folderId).map { it.toDomain() }
 

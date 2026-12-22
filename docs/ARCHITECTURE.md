@@ -41,12 +41,12 @@ flowchart LR
 
 | Dienst | Image | Port | Zweck |
 |---|---|---|---|
-| `db` | `postgres:17` | `127.0.0.1:5432` (nur lokal) | Daten im Volume `pgdata` |
-| `backend` | `koe-backend:vX.Y.Z` (Build aus `backend/Dockerfile`, Python 3.12) | `8000` | FastAPI per uvicorn |
-| `dozzle` | `amir20/dozzle` | `127.0.0.1:8080` (nur lokal) | Log-Ansicht im Browser. Im Tailnet per `tailscale serve` (HTTPS, Port 443) veröffentlicht, siehe unten. Socket `:ro`, Aktionen und Shell aus (`DOZZLE_ENABLE_ACTIONS/SHELL=false`); `:ro` am Mount allein beschränkt die Docker-API nicht |
+| `db` | `postgres:17` | `127.0.0.1:${DB_PORT}` (nur lokal, Default 5432) | Daten im Volume `${PGDATA_VOLUME}` (Prod: `backend_pgdata`) |
+| `backend` | `koe-backend-<env>:vX.Y.Z` (Build aus `backend/Dockerfile`, Python 3.12) | `${BACKEND_PORT}` (Default 8000) | `app/db_migrate.py` (Alembic), dann FastAPI per uvicorn |
+| `dozzle` (nur Profil `logs`, nur Prod) | `amir20/dozzle` | `127.0.0.1:8080` (nur lokal) | Log-Ansicht im Browser. Im Tailnet per `tailscale serve` (HTTPS, Port 443) veröffentlicht, siehe unten. Socket `:ro`, Aktionen und Shell aus (`DOZZLE_ENABLE_ACTIONS/SHELL=false`); `:ro` am Mount allein beschränkt die Docker-API nicht |
 
 - `backend` startet erst, wenn `db` gesund ist (Healthcheck `pg_isready`). Alle Dienste: `restart: unless-stopped`.
-- Konfiguration in `backend/.env` (nicht im Repo): `API_TOKEN`, `ANTHROPIC_API_KEY`, Postgres-Zugang. Das Compose setzt `DATABASE_URL` selbst auf den Host `db`.
+- Konfiguration in `backend/.env` (nicht im Repo): `ANTHROPIC_API_KEY`, Postgres-Zugang; `API_TOKEN` wird nur noch von der Alembic-Revision 0002 gelesen (Startprofil). Das Compose setzt `DATABASE_URL` selbst auf den Host `db`.
 
 **Tailscale**
 - Pi und Handy sind im selben Tailnet. Das Handy hat Tailscale als Always-on-VPN, die App enthält keine VPN-Logik.
@@ -57,11 +57,31 @@ flowchart LR
 - **Dozzle im Tailnet:** Der Container bindet nur `127.0.0.1:8080`. Veröffentlicht wird er auf dem Pi mit `sudo tailscale serve --bg --https=443 http://127.0.0.1:8080` (ab Tailscale 1.52, HTTPS über MagicDNS; erreichbar unter `https://<magicdns-name>/`). Prüfen: `tailscale serve status`. Entfernen: `sudo tailscale serve --https=443 off`. Dozzle hat keine eigene Anmeldung, der Schutz ist die ACL.
 
 **Deploy** (auf dem Pi):
-1. `git pull` auf `main`.
-2. `bash scripts/deploy.sh`: liest `VERSION`, setzt `KOE_VERSION` und `KOE_IMAGE_TAG=vX.Y.Z` und startet `docker compose up -d --build`.
-3. Prüfen: `GET /health` liefert `{"status":"ok","version":"X.Y.Z"}`, außerdem die Startzeile „Koe Backend vX.Y.Z“ in Dozzle.
+1. `git pull` (Prod: `main`, Dev: `dev`).
+2. `bash scripts/deploy.sh` (pro Checkout, gibt `KOE_ENV` aus): liest `VERSION`, setzt `KOE_VERSION` und `KOE_IMAGE_TAG=vX.Y.Z` und startet `docker compose up -d --build`.
+3. Prüfen: `GET /health` liefert `{"status":"ok","version":"X.Y.Z","env":"prod"}`, außerdem die Startzeile „Koe Backend vX.Y.Z“ in Dozzle.
 
-Neue Spalten legt das Backend beim Start selbst an (`ALTER TABLE … ADD COLUMN IF NOT EXISTS`), ein separater Migrationsschritt ist nur für `migrate_folder_colors.py` nötig (einmalig).
+Das Schema verwaltet Alembic (siehe Absatz „Umgebungen“ unten); das Backend legt keine Tabellen oder Spalten mehr selbst an. Ein separater Migrationsschritt ist nur für `migrate_folder_colors.py` nötig (einmalig).
+
+**Umgebungen** (seit v0.5.0)
+- Zwei Umgebungen auf demselben Pi, jeweils ein eigener Checkout mit eigener `backend/.env`: **prod** (`~/koe-prod`, Branch `main`) und **dev** (`~/koe-dev`, Branch `dev`). Alles Unterscheidende steht in der `.env` (Vorlage `backend/.env.example`), das Compose und die Skripte sind in beiden Checkouts gleich.
+
+  | | prod | dev |
+  |---|---|---|
+  | `KOE_ENV` | `prod` | `dev` |
+  | `COMPOSE_PROJECT_NAME` | `backend` | `koe-dev` |
+  | `BACKEND_PORT` | 8000 | 8001 |
+  | `DB_PORT` (nur 127.0.0.1) | 5432 | 5433 |
+  | `PGDATA_VOLUME` | `backend_pgdata` (bestehendes Volume) | `koe-dev_pgdata` |
+  | `COMPOSE_PROFILES` | `logs` (Dozzle) | leer |
+  | `API_TOKEN` (nur Migration 0002) | eigener | eigener, anderer Wert |
+
+- `KOE_ENV` (`prod|dev`, Default `prod`) liest `app/config.py`. `/health` liefert zusätzlich `env`, der Startlog lautet „Koe Backend vX (env)“. Das Image heißt `koe-backend-<env>:vX.Y.Z`, damit sich beide Checkouts nicht das Image überschreiben.
+- **Datenbank-Schema (Alembic):** `backend/alembic/` (Konfiguration `alembic.ini`, URL und Metadaten kommen aus `app.config`/`app.database`). Die Baseline `0001` bildet das Schema von v0.4.7 ab, `0002` führt Profile ein (siehe unten), `0003` die Tabelle `completions` (Erledigt-Historie, Backfill aus `todos.completed_at`). `app/db_migrate.py` läuft im Container vor uvicorn: existieren Tabellen, aber keine `alembic_version` (bestehende Prod-DB), wird auf `0001` gestempelt; danach immer `upgrade head`. `lifespan` in `main.py` legt nur noch die settings-Zeile an; „Allgemein“ entsteht je Profil beim Anlegen des Profils (`app/profiles.py`).
+- **Android:** Product Flavors `prod` und `dev` (`build.gradle.kts`). Dev: `applicationIdSuffix ".dev"`, App-Name „Koe Dev“ (`src/dev/res/values/strings.xml`), `BuildConfig.BASE_URL` auf Port 8001 (`koe.devBaseUrl` in `local.properties`), `BuildConfig.KOE_ENV`. Beide Apps sind parallel installierbar: das Manifest hat nur relative Klassennamen und keine Provider/Authorities, Widgets und Kachel sind je App eigene Komponenten. In Dev zeigen Einstellungen (neben der Version) und Hub ein „DEV“-Badge (`ui/common/DevBadge.kt`).
+- **Erledigt-Historie:** `complete`/`uncomplete` in `routers/todos.py` pflegen die Tabelle `completions` in derselben Transaktion; `GET /stats/completions` (`routers/stats.py`) zählt je logischem Tag. Die App lädt das im `FocusViewModel` (`completions`, `heatmapToday`; der heutige Tag kommt aus `reset_hour`, wie im Fokus-Widget) und zeichnet es in `ui/focus/CompletionHeatmap.kt`; die Farben stehen im Theme (`ThemeRoles.heatmapEmpty`/`heatmap`, über `LocalKoeRoles`).
+- **Profile und Token-Fluss:** Tabelle `profiles` (`name`, `token_hash` = SHA-256 des Tokens, nie der Klartext); `folders` und `todos` tragen `profile_id` (FK, NOT NULL), Ordnername ist je Profil eindeutig. Revision `0002` legt das Startprofil „Terry“ an (Token-Hash aus `API_TOKEN`, bricht ohne ab), ordnet alle bestehenden Ordner und Todos zu und setzt dann die Constraints. Profile und Tokens verwaltet nur die Admin-CLI (`docker compose exec backend python -m app.admin create-profile|list-profiles|rotate-token`); der Token wird einmal ausgegeben (`secrets.token_urlsafe(32)`). Ablauf einer Anfrage: Die App gibt den Token einmal beim Einstieg ein (`GET /profiles/me` prüft ihn) und speichert ihn mit dem Profilnamen im DataStore (`ProfileStore`, nicht im Backup). Der OkHttp-Interceptor liest ihn daraus und sendet `Authorization: Bearer <Token>`; Widgets, Kachel, Benachrichtigungen und Aufnahme-Screen laufen über dieselben Repositories und damit denselben Token. Das Backend hasht ihn, `current_profile` (`auth.py`) liefert das Profil, jede Abfrage filtert nach `profile.id`. `401` im Betrieb löscht den Token und führt zurück zum Einstieg.
+- **Daten:** `scripts/copy_prod_to_dev.sh` kopiert Prod nach Dev (Prod nur gelesen, Rückfrage vor dem Überschreiben, danach Dev-Backend-Neustart über `scripts/deploy.sh` mit Migration; Dev = Checkout des Skripts, Prod = Nachbarordner `koe-prod`). Workflow und Regeln: [CLAUDE.md](CLAUDE.md).
 
 **Logging**
 - Eine Zeile pro Request (Methode, Pfad, Status, Dauer) auf stdout; Docker rotiert (`json-file`, 3 × 10 MB). Ansehen per Dozzle.
@@ -82,9 +102,9 @@ Kotlin, Jetpack Compose, `minSdk` 34. Pakete unter `android/app/src/main/java/co
 | UI | `ui/` | Compose-Screens: Haupt-Pager (Fokus-Seite + Ordner), Bearbeiten, Ordner, Einstellungen, Aufnahme |
 | ViewModel | `viewmodel/` | Zustand und Aktionen: `MainViewModel`, `FocusViewModel`, `SettingsViewModel`, `VoiceRecordingViewModel` |
 | Repository | `data/repository/` | Ein Repository je Bereich (Ordner, Todos, Voice, Settings), wandelt DTOs in Modelle |
-| Remote | `data/remote/` | Retrofit-Interface `KoeApi`, `NetworkModule` (Basis-URL und Token aus `local.properties`), DTOs |
+| Remote | `data/remote/` | Retrofit-Interface `KoeApi`, `NetworkModule` (Basis-URL aus `local.properties`, Token aus dem `ProfileStore`), DTOs |
 | Domain | `domain/` | Modelle (`Todo`, `Folder`), Mapper, Enums |
-| Einstellungen | `data/settings/` | Nur lokal: Theme (DataStore), Widget, Benachrichtigungen, Aufnahme, Labor (SharedPreferences) |
+| Einstellungen | `data/settings/` | Nur lokal: Profil-Code und -Name (DataStore, `ProfileStore`), Theme (DataStore), Widget, Benachrichtigungen, Aufnahme, Labor (SharedPreferences) |
 | Hilfen | `util/` | Fehlertexte (`NetworkErrors`), Netz-Status, Kontrast, Gruppierung, App-Shortcut |
 
 - **Datenfluss:** UI → ViewModel → Repository → `KoeApi` → Backend. Die Reihenfolge der Todos bestimmt das Backend, die App sortiert nicht.
@@ -99,6 +119,8 @@ Kotlin, Jetpack Compose, `minSdk` 34. Pakete unter `android/app/src/main/java/co
 - Einstellungen je Widget-Instanz (`appWidgetId`) liegen in `WidgetSettings`.
 - Aktualisierung: `WidgetRefresh.all` nach jeder Änderung in der App, dazu `updatePeriodMillis` = 30 min. Das Fokus-Widget wechselt kurz nach dem Tageswechsel per WorkManager von „Morgen“ auf „Heute“.
 - Widgets laden selbst vom Backend (kein gemeinsamer Cache mit der App).
+- **Widget-Cache und Offline-Verhalten** (`WidgetCache.kt`): Fokus-, Listen- und Dringend-Widget speichern nach jedem erfolgreichen Laden ihren Stand lokal (SharedPreferences `widget_cache`, JSON, je Datenschlüssel: Fokus heute/morgen, Liste je Ordner, Dringend je Ordnerauswahl, mit Zeitstempel und Profil-Kennung). Der Cache gehört zum aktuellen Profil und wird bei Login, „Profil wechseln“ und 401 gelöscht (`ProfileStore`). Schlägt das Laden fehl und es gibt einen Cache, zeigt das Widget ihn mit gedämpfter Fußzeile „Stand HH:MM“ (älter als heute: „Stand dd.MM.“); die Abhak-Kreise sind gedimmt, Tippen öffnet die App. Ohne Cache bleibt der ruhige Fehler-Einzeiler. Beim Neuladen bleibt der angezeigte Stand stehen.
+- **Automatisches Nachladen:** Jeder Netz-/Serverfehler beim Laden plant `WidgetRetryWorker` (WorkManager, eindeutige One-Time-Work, `KEEP`, Constraint `NetworkType.CONNECTED`, exponentielles Backoff ab 1 min). Er prüft mit `GET /folders`, ob das Backend antwortet (nein → `retry()`), und ruft dann `WidgetRefresh.all` auf; danach endet die Work.
 
 **Benachrichtigungen** (`notifications/`)
 - `NotificationScheduler` plant je Typ ein WorkManager-OneTimeWork bis zur nächsten Uhrzeit; `NotificationWorker` → `NotificationRunner` holt Daten vom Backend und baut die Nachricht (`NotificationBuilder`, Sprüche in `NotificationPhrases`).
@@ -139,9 +161,10 @@ FastAPI + SQLAlchemy 2 + PostgreSQL (Python 3.12). Code in `backend/app/`.
 
 | Baustein | Datei | Aufgabe |
 |---|---|---|
-| Einstieg | `main.py` | App `koe`, Request-Log, `/health`, Start: Tabellen anlegen, fehlende Spalten ergänzen, Ordner „Allgemein“ und Settings-Zeile seeden |
-| Router | `routers/` | `folders`, `todos`, `voice`, `settings`, `calender` (Stub, 501). Jeder Router verlangt den Bearer-Token (`auth.py`) |
-| Models | `models.py` | Tabellen `Folder`, `Todo`, `ServerSettings` |
+| Einstieg | `main.py` | App `koe`, Request-Log, `/health`, Start: settings-Zeile seeden |
+| Router | `routers/` | `profiles` (`GET /profiles/me`), `folders`, `todos`, `stats` (`GET /stats/completions`), `voice`, `settings`, `calender` (Stub, 501). Jeder Router hängt über `current_profile` (`auth.py`) am Profil des Bearer-Tokens |
+| Models | `models.py` | Tabellen `Profile`, `Folder`, `Todo`, `Completion`, `ServerSettings` |
+| Admin | `admin.py`, `profiles.py` | CLI für Profile und gemeinsamer Helfer zum Anlegen (Profil + „Allgemein“ + Token) |
 | Schemas | `schemas.py` | Pydantic-Ein-/Ausgabeformate (Validierung) |
 | Logik Erledigt | `recurrence.py` | Periodenbeginn und `is_done` (wird beim Lesen berechnet, nichts wird zurückgesetzt) |
 | Logik Dringend/Planung | `routers/todos.py`, `serializers.py` | Dringend-Filter, Vorschläge, logischer Tag, `planned_day`, `carried_over` |
@@ -257,7 +280,8 @@ Bekannte Ursachen und Lehren, damit sie nicht noch einmal passieren.
 - **Vorschau in der Widget-Auswahl ist statisch:** zeigt nie das gewählte Glas oder Theme.
 - **Glance-`LazyColumn`** hat dieselben Grenzen wie `RemoteViews`-Listen (Elementzahl, Flackern beim Umschalten).
 - **Widget ohne Gedrückthalten:** Widgets kennen nur Klicks. Aufnahme per Tippen auf das Widget, nicht per Halten.
-- **Aktualisierung ohne WorkManager** (außer Tageswechsel im Fokus-Widget): `updatePeriodMillis` 30 min reicht als Netz für Änderungen außerhalb der App.
+- **Aktualisierung ohne WorkManager** (außer Tageswechsel im Fokus-Widget und Nachladen nach einem Ladefehler): `updatePeriodMillis` 30 min reicht als Netz für Änderungen außerhalb der App.
+- **Cache-Stand zeigt Rohdaten:** Fristen („noch N Tage“) stammen aus dem Zeitpunkt des Speicherns; die Fußzeile „Stand …“ macht das sichtbar.
 - **Lock-Screen-Trigger:** Es gibt keine allgemeine Hardware-Tasten-API; die Samsung-Seitentaste wurde als Auslöser verworfen ([ADR-0001](adr/0001-trigger-method.md)).
 
 ## 7. Begriffe
@@ -275,7 +299,7 @@ Ein Schnittstellenstil, bei dem man per HTTP (GET, POST, PATCH, DELETE) auf Adre
 Die Schnittstelle, über die die App mit dem Backend spricht; ein Endpunkt ist eine einzelne Adresse darin.
 
 **Bearer Token**
-Ein geheimer Schlüssel, den die App bei jeder Anfrage im Header mitschickt, damit das Backend sie erkennt.
+Ein geheimer Schlüssel, den die App bei jeder Anfrage im Header mitschickt, damit das Backend sie erkennt. Bei Koe hat jedes Profil seinen eigenen (in der App „Profil-Code“).
 
 **FastAPI**
 Ein Python-Framework, mit dem das Backend seine Endpunkte bereitstellt.

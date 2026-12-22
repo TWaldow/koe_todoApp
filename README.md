@@ -32,26 +32,55 @@ Aufbau, Infrastruktur und Projektstruktur: [docs/ARCHITECTURE.md](docs/ARCHITECT
 
 Die App spricht das Backend immer über Tailscale an, nicht über das lokale WLAN.
 
-- **Pi:** Tailscale installieren und einloggen (`tailscale up`), Tag `tag:koe-server` setzen. Die ACL erlaubt eingehend Port 8000 (App) auf diesem Tag; Port 443 (Dozzle über `tailscale serve`) nur für das Gerät, mit dem man Logs ansieht (siehe „Dozzle“ unten).
+- **Pi:** Tailscale installieren und einloggen (`tailscale up`), Tag `tag:koe-server` setzen. Die ACL erlaubt eingehend Port 8000 (App prod) und 8001 (App dev) auf diesem Tag; Port 443 (Dozzle über `tailscale serve`) nur für das Gerät, mit dem man Logs ansieht (siehe „Dozzle“ unten).
 - **Handy:** Tailscale-App installieren, einloggen, als Always-on-VPN aktivieren (Android: Einstellungen → VPN → Tailscale → „Immer aktiv“). Die App enthält keine VPN-Logik.
 - **MagicDNS-Name** des Pis (z. B. `pi-name.tailnet-xyz.ts.net`) steht im Tailscale-Admin-Dashboard.
 
 ### Backend
 
-Auf dem Pi läuft das Backend per Docker Compose (Datenbank, API, Dozzle). `backend/.env` muss existieren (Werte siehe Kommentare darin: u. a. `API_TOKEN`, `ANTHROPIC_API_KEY`, Postgres-Zugang).
+Auf dem Pi laufen zwei getrennte Umgebungen, jeweils per Docker Compose (Datenbank + API, in Prod zusätzlich Dozzle):
+
+| Umgebung | Checkout | Branch | Port | DB-Port (nur lokal) | Volume |
+|---|---|---|---|---|---|
+| prod | `~/koe-prod` | `main` | 8000 | 5432 | `backend_pgdata` |
+| dev | `~/koe-dev` | `dev` | 8001 | 5433 | `koe-dev_pgdata` |
+
+#### Einrichtung (einmalig pro Checkout)
+
+```
+git clone <repo-url> ~/koe-prod            # Branch main (Standard)
+git clone -b dev <repo-url> ~/koe-dev
+cp backend/.env.example backend/.env       # in jedem Checkout, dann Werte setzen
+```
+
+In `backend/.env` die Umgebungs-Werte setzen (Prod- und Dev-Block stehen kommentiert in `.env.example`: `KOE_ENV`, `COMPOSE_PROJECT_NAME`, `BACKEND_PORT`, `DB_PORT`, `PGDATA_VOLUME`, `COMPOSE_PROFILES`). `API_TOKEN` braucht nur noch die Migration 0002 (der Token wird zum Token des Startprofils „Terry“); Dev bekommt einen eigenen Wert. Der Ordner heißt `koe-prod` statt `backend`, deshalb setzt `COMPOSE_PROJECT_NAME=backend` den bisherigen Projektnamen fest.
+
+**Volume-Check (Prod, vor dem ersten Start mit Compose-Änderung):** Prod muss sein bestehendes Datenvolume weiterverwenden, sonst startet es mit leerer Datenbank.
+
+```
+docker volume ls          # das Prod-Volume heißt normalerweise backend_pgdata
+```
+
+Heißt es anders, den Namen als `PGDATA_VOLUME` in die Prod-`.env` eintragen. Vorher ein Backup ziehen: `docker compose exec -T db pg_dump -U <user> <db> > ~/koe-backup.sql`.
+
+#### Deploy
 
 ```
 git pull
-bash scripts/deploy.sh
+bash scripts/deploy.sh      # im jeweiligen Checkout
 ```
 
-Das Skript liest `VERSION`, baut das Image `koe-backend:vX.Y.Z` und startet alle Dienste.
+Das Skript liest `VERSION`, gibt Version und `KOE_ENV` aus, baut das Image `koe-backend-<env>:vX.Y.Z` und startet die Dienste. Beim Containerstart läuft vor uvicorn `app/db_migrate.py` (Alembic).
 
-Prüfen: `curl http://<magicdns-name>:8000/health` liefert `{"status":"ok","version":"X.Y.Z"}` (vom Pi und vom Handy-Browser bei aktivem Tailscale). Logs: Dozzle (siehe unten, nur über Tailscale).
+**Erster Start mit Alembic (Prod):** Die bestehende Datenbank hat Tabellen, aber keine `alembic_version`. `db_migrate` erkennt das, stempelt sie auf die Baseline `0001` (es wird nichts neu angelegt) und führt danach `upgrade head` aus. Voraussetzung: Prod lief vorher mit v0.4.7, damit alle Spalten der Baseline schon existieren. Im Startlog (Dozzle) erscheinen „stamp 0001“ und „Datenbank ist aktuell“. Weitere Starts führen nur noch `upgrade head` aus.
+
+Prüfen: `curl http://<magicdns-name>:8000/health` (dev: `:8001`) liefert `{"status":"ok","version":"X.Y.Z","env":"prod"}` (vom Pi und vom Handy-Browser bei aktivem Tailscale). Logs: Dozzle (siehe unten, nur über Tailscale).
+
+**Prod-Daten nach Dev kopieren** (Migrationen vor einem Release testen): `bash ~/koe-dev/scripts/copy_prod_to_dev.sh`. Es liest Prod nur (`pg_dump`), fragt vor dem Überschreiben nach, leert die Dev-DB, spielt den Dump ein und startet das Dev-Backend neu (dabei läuft die Migration).
 
 #### Dozzle (Logs) über Tailscale
 
-Dozzle lauscht nur auf `127.0.0.1:8080` des Pis (nicht im LAN erreichbar) und läuft ohne Anmeldung, der Schutz ist allein die Tailscale-ACL. Im Tailnet wird es per `tailscale serve` (HTTPS über MagicDNS) veröffentlicht. Voraussetzung im Tailscale-Admin: MagicDNS und HTTPS-Zertifikate aktiv; Tailscale-Version mit `tailscale version` prüfen (Befehl unten gilt ab 1.52).
+Dozzle läuft nur mit dem Compose-Profil `logs` (`COMPOSE_PROFILES=logs`, nur in der Prod-`.env`) und sieht ohnehin alle Container des Pis, auch die der Dev-Umgebung. Es lauscht nur auf `127.0.0.1:8080` des Pis (nicht im LAN erreichbar) und läuft ohne Anmeldung, der Schutz ist allein die Tailscale-ACL. Im Tailnet wird es per `tailscale serve` (HTTPS über MagicDNS) veröffentlicht. Voraussetzung im Tailscale-Admin: MagicDNS und HTTPS-Zertifikate aktiv; Tailscale-Version mit `tailscale version` prüfen (Befehl unten gilt ab 1.52).
 
 ```
 sudo tailscale serve --bg --https=443 http://127.0.0.1:8080   # einrichten (einmalig, bleibt nach Neustart)
@@ -59,26 +88,44 @@ tailscale serve status                                         # prüfen
 sudo tailscale serve --https=443 off                           # nur diese Freigabe entfernen
 ```
 
-Danach: `https://<magicdns-name>/` im Browser eines Tailnet-Geräts. Ältere Tailscale-Versionen (< 1.52) nutzen `tailscale serve https / http://127.0.0.1:8080`. Die ACL muss für das Gerät, das die Logs ansieht, Port 443 auf `tag:koe-server` erlauben (zusätzlich zu Port 8000 der App).
+Danach: `https://<magicdns-name>/` im Browser eines Tailnet-Geräts. Ältere Tailscale-Versionen (< 1.52) nutzen `tailscale serve https / http://127.0.0.1:8080`. Die ACL muss für das Gerät, das die Logs ansieht, Port 443 auf `tag:koe-server` erlauben (zusätzlich zu den Ports 8000 und 8001 der Apps).
 
-Lokal entwickeln (ohne Docker): `cd backend`, dann `uvicorn app.main:koe --host 0.0.0.0 --port 8000`. Tests: `pytest` im Ordner `backend/tests`.
+#### Profile (Admin-CLI)
+
+Jedes Gerät/jede Person hat ein Profil mit eigenen Ordnern und Todos; es gibt keinen API-Endpunkt zum Anlegen. Auf dem Pi, im jeweiligen Checkout (`~/koe-prod/backend` bzw. `~/koe-dev/backend`):
+
+```
+docker compose exec backend python -m app.admin create-profile "Name"   # Profil + „Allgemein“; gibt den Token EINMAL aus
+docker compose exec backend python -m app.admin list-profiles
+docker compose exec backend python -m app.admin rotate-token "Name"     # neuer Token, der alte ist sofort ungültig
+```
+
+Den Token trägt die Person in der App unter „Profil-Code eingeben“ ein.
+
+**Nach dem Update auf v0.5.0:** Die Migration 0002 macht den bisherigen `API_TOKEN` zum Token des Profils „Terry“ und ordnet alle vorhandenen Daten zu. Den eigenen Token einmal in der App eingeben; auf dem Pi abrufbar per `grep API_TOKEN backend/.env`.
+
+Lokal entwickeln (ohne Docker): `cd backend`, `python -m app.db_migrate`, dann `uvicorn app.main:koe --host 0.0.0.0 --port 8000`. Tests: `pytest` im Ordner `backend/tests` (legen das Schema selbst an, ohne Alembic).
 
 ### Android-App
 
 1. `android/local.properties.example` nach `android/local.properties` kopieren und ausfüllen:
    - `sdk.dir`: Pfad zum Android SDK
-   - `koe.baseUrl`: `http://<pi-name>.<tailnet>.ts.net:8000/` (Alternativen für Emulator oder LAN stehen auskommentiert in der Datei)
-   - `koe.apiToken`: muss zu `API_TOKEN` in `backend/.env` passen
+   - `koe.baseUrl`: `http://<pi-name>.<tailnet>.ts.net:8000/` (Prod; Alternativen für Emulator oder LAN stehen auskommentiert in der Datei)
+   - `koe.devBaseUrl` (Port 8001): für die Dev-App
+   - Der Token steht nicht mehr in `local.properties`: die App fragt ihn beim ersten Start ab (Profil-Code, siehe „Profile“).
 2. Gerät per USB oder drahtlosem Debugging verbinden (`adb devices`).
-3. Bauen und installieren:
+3. Bauen und installieren. Es gibt zwei Flavors: `prod` (App „Koe“) und `dev` (App „Koe Dev“, Paket `com.twaldow.koe.dev`, zeigt ein „DEV“-Badge). Beide lassen sich parallel installieren.
    ```
    cd android
-   ./gradlew :app:assembleDebug
-   adb install -r app/build/outputs/apk/debug/app-debug.apk
+   ./gradlew :app:assembleProdDebug      # oder :app:assembleDevDebug
+   adb install -r app/build/outputs/apk/prod/debug/app-prod-debug.apk
+   adb install -r app/build/outputs/apk/dev/debug/app-dev-debug.apk
    ```
-   Oder in Android Studio „Run“.
+   Oder in Android Studio „Run“ mit der Build-Variante `prodDebug` bzw. `devDebug` (Build Variants).
 
-Tests: `cd android && ./gradlew :app:testDebugUnitTest`.
+4. Beim ersten Start „Profil-Code eingeben“ (Token aus der Admin-CLI). Wechseln: Einstellungen → „Profil wechseln“.
+
+Tests: `cd android && ./gradlew :app:testProdDebugUnitTest`.
 
 ## Versionierung
 

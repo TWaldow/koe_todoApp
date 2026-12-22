@@ -12,6 +12,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -75,6 +87,30 @@ fun FolderManagementScreen(
 
     fun refresh() = mainViewModel.refresh()
 
+    // Reihenfolge: lokale Kopie, die beim Ziehen sofort mitwandert; beim Loslassen speichert das
+    // ViewModel (Fehler: alte Reihenfolge zurück, die Kopie folgt dem ViewModel-Stand).
+    val haptic = LocalHapticFeedback.current
+    var orderedFolders by remember { mutableStateOf(uiState.folders) }
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.folders) { if (!dragging) orderedFolders = uiState.folders }
+    val lazyListState = rememberLazyListState()
+    val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
+        orderedFolders = orderedFolders.toMutableList().apply { add(to.index, removeAt(from.index)) }
+        haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+    }
+    val onDragStart: (Offset) -> Unit = {
+        dragging = true
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+    val onDragEnd: () -> Unit = {
+        dragging = false
+        haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
+        mainViewModel.reorderFolders(orderedFolders) { message ->
+            error = message
+            orderedFolders = mainViewModel.uiState.value.folders
+        }
+    }
+
     fun performDelete(folder: Folder, todos: String) {
         scope.launch {
             try {
@@ -124,25 +160,48 @@ fun FolderManagementScreen(
             error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
             }
-            LazyColumn {
-                items(uiState.folders, key = { it.id }) { folder ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { editingFolder = folder }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(20.dp)
-                                .background(parseColor(folder.colorHex), CircleShape)
-                        )
-                        Text(folder.name, modifier = Modifier.weight(1f))
-                        if (!folder.isSystem) {
-                            IconButton(onClick = { requestDelete(folder) }) {
-                                Icon(Icons.Filled.Delete, contentDescription = "Löschen")
+            LazyColumn(state = lazyListState) {
+                items(orderedFolders, key = { it.id }) { folder ->
+                    ReorderableItem(reorderableState, key = folder.id) { isDragging ->
+                        val lift by animateDpAsState(if (isDragging) 8.dp else 0.dp, label = "folderLift")
+                        val scale by animateFloatAsState(if (isDragging) 1.03f else 1f, label = "folderScale")
+                        Surface(
+                            color = MaterialTheme.colorScheme.background,
+                            shadowElevation = lift,
+                            modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale },
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { editingFolder = folder }
+                                    // Langes Drücken auf die Zeile zieht ebenfalls (Tippen bleibt Bearbeiten).
+                                    .longPressDraggableHandle(onDragStarted = onDragStart, onDragStopped = onDragEnd)
+                                    .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .background(parseColor(folder.colorHex), CircleShape)
+                                )
+                                Text(folder.name, modifier = Modifier.weight(1f))
+                                if (!folder.isSystem) {
+                                    IconButton(onClick = { requestDelete(folder) }) {
+                                        Icon(Icons.Filled.Delete, contentDescription = "Löschen")
+                                    }
+                                }
+                                // Griff rechts: sofort ziehen, ohne langes Drücken.
+                                IconButton(
+                                    onClick = {},
+                                    modifier = Modifier.draggableHandle(onDragStarted = onDragStart, onDragStopped = onDragEnd),
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Menu,
+                                        contentDescription = "Ordner verschieben",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }

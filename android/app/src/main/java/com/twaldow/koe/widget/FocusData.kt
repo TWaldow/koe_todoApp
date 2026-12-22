@@ -31,6 +31,8 @@ sealed interface FocusData {
         val date: LocalDate,
         val doneToday: Int,
         val totalToday: Int,
+        /** Zeitpunkt des Cache-Stands; nur gesetzt, wenn das Laden fehlschlug und der Cache gezeigt wird. */
+        val staleSince: Long? = null,
     ) : FocusData
 
     /** Ruhiger Einzeiler aus [describeError] - nie Host/URL. */
@@ -48,7 +50,9 @@ fun formatFocusDate(date: LocalDate): String = DATE_FORMAT.format(date).replace(
  * zählt der zuletzt bekannte Wert). Die Zeitzone ist die des Geräts - die App gleicht sie mit dem
  * Server ab (spec-v1.md §1).
  */
-suspend fun loadFocusData(context: Context, page: PlanDay): FocusData = try {
+suspend fun loadFocusData(context: Context, page: PlanDay): FocusData {
+    val tag = WidgetCache.tag()
+    return try {
     coroutineScope {
         val planned = async { TodoRepository().getPlannedTodos(page) }
         val folders = async { FolderRepository().getFolders() }
@@ -67,9 +71,12 @@ suspend fun loadFocusData(context: Context, page: PlanDay): FocusData = try {
             doneToday = if (page == PlanDay.TODAY) all.count { it.isDone } else 0,
             totalToday = if (page == PlanDay.TODAY) all.size else 0,
         )
-    }
+    }.also { WidgetCache.putFocus(context, tag, it) }
 } catch (e: CancellationException) {
     throw e
 } catch (e: Exception) {
-    FocusData.Failed(describeError("FocusWidget", e))
+    val message = describeError("FocusWidget", e)
+    WidgetRetry.onFailure(context, e)
+    WidgetCache.focus(context, page) ?: FocusData.Failed(message)
+}
 }

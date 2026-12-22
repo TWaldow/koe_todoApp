@@ -59,6 +59,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.twaldow.koe.R
+import androidx.compose.ui.platform.LocalContext
+import com.twaldow.koe.data.settings.HeatmapSettings
 import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.domain.model.PlanDay
 import com.twaldow.koe.domain.model.Todo
@@ -118,6 +120,19 @@ fun FocusPage(
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
                 ) { Text(label) }
             }
+        }
+
+        // Erledigt-Heatmap, in beiden Modi sichtbar (erst, wenn die Daten da sind).
+        val context = LocalContext.current
+        val heatmapEnabled = remember { HeatmapSettings.isEnabled(context) }
+        val heatmapThresholds = remember { HeatmapSettings.thresholds(context) }
+        state.heatmapToday?.takeIf { heatmapEnabled }?.let { today ->
+            CompletionHeatmap(
+                counts = state.completions,
+                today = today,
+                thresholds = heatmapThresholds,
+                modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
+            )
         }
 
         Crossfade(targetState = state.mode, animationSpec = quickSpec(), label = "focusMode", modifier = Modifier.weight(1f)) { mode ->

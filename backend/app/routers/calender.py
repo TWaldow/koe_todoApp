@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.auth import require_token
+from app.auth import current_profile
 
 router = APIRouter(
-    prefix="/calendar", tags=["calendar"], dependencies=[Depends(require_token)]
+    prefix="/calendar", tags=["calendar"], dependencies=[Depends(current_profile)]
 )
 
 

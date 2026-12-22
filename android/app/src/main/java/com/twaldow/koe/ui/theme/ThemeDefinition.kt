@@ -23,6 +23,10 @@ data class ThemeRoles(
     val warningStrong: String,
     val error: String,
     val onError: String,
+    /** Heatmap (Fokus-Seite): leere Zelle, ein neutraler, dezenter Ton. */
+    val heatmapEmpty: String,
+    /** Heatmap: vier Stufen von schwach nach voll (1–2, 3–4, 5, 6+ Erledigungen am Tag). */
+    val heatmap: List<String>,
 )
 
 /**

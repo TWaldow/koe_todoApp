@@ -18,6 +18,7 @@ object WidgetRefresh {
     fun all(context: Context) {
         val appContext = context.applicationContext
         scope.launch {
+            runCatching { RecordWidget().reloadAll(appContext) }
             runCatching { UrgentWidget().reloadAll(appContext) }
             runCatching { ListWidget().reloadAll(appContext) }
             runCatching { FocusWidget().reloadAll(appContext) }

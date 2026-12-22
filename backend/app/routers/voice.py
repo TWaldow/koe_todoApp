@@ -9,16 +9,16 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import claude_client, schemas
-from app.auth import require_token
+from app.auth import current_profile
 from app.color_palette import DEFAULT_COLOR_FAMILY, DEFAULT_COLOR_SHADE
 from app.database import get_db
 from app.enums import DueType, Recurrence
-from app.models import Folder, Todo
+from app.models import Folder, Profile, Todo
 from app.serializers import to_read, logical_now, plan_date
 
 log = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/voice-todos", tags=["voice"], dependencies=[Depends(require_token)])
+router = APIRouter(prefix="/voice-todos", tags=["voice"])
 
 WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 
@@ -27,6 +27,16 @@ ERR_CLAUDE_UNUSABLE = "Could not parse response from Claude"
 ERR_CLAUDE_UNREACHABLE = "Claude API not reachable"
 ERR_CLAUDE_TIMEOUT = "Claude API timed out"
 ERR_SAVE_FAILED = "Could not save todos"
+
+
+def _own_folder_or_404(db: Session, profile: Profile, folder_id: int | None) -> Folder | None:
+    """Der angegebene Ordner, wenn er zum Profil gehört (sonst 404); ohne `folder_id` None."""
+    if folder_id is None:
+        return None
+    folder = db.scalar(select(Folder).where(Folder.id == folder_id, Folder.profile_id == profile.id))
+    if folder is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Folder not found")
+    return folder
 
 
 def _skipped_text(raw) -> str:
@@ -62,7 +72,11 @@ def _validate_items(raw_items) -> tuple[list[schemas.HaikuTodo], list[dict]]:
 
 # TODO: question-Rückfrage bei Unsicherheit noch nicht implementiert (siehe spec-v1.md)
 @router.post("", response_model=schemas.VoiceResponse)
-def create_voice_todos(data: schemas.VoiceRequest, db: Session = Depends(get_db)):
+def create_voice_todos(
+    data: schemas.VoiceRequest,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(current_profile),
+):
     """Transkript -> Haiku -> Todos.
 
     - Ist Haiku unsicher: `question` zurückgeben, nichts speichern.
@@ -72,16 +86,16 @@ def create_voice_todos(data: schemas.VoiceRequest, db: Session = Depends(get_db)
       bleibt nichts zurück, ein erneutes Senden erzeugt keine Teil-Duplikate.
     """
 
-    if data.folder_id is not None and db.get(Folder, data.folder_id) is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Folder not found")
+    current_folder = _own_folder_or_404(db, profile, data.folder_id)
 
     # Logischer Tag (reset_hour, Zeitzone): Anker, Haiku-Datum und Einplanen nutzen denselben Tag.
     today, day_start = logical_now(db)
 
-    folders = db.scalars(select(Folder)).all()
+    folders = db.scalars(select(Folder).where(Folder.profile_id == profile.id)).all()
     folder_by_name = {f.name: f.id for f in folders}
-    current_folder = db.get(Folder, data.folder_id) if data.folder_id else None
-    system_folder = db.scalar(select(Folder).where(Folder.is_system))
+    system_folder = db.scalar(
+        select(Folder).where(Folder.is_system, Folder.profile_id == profile.id)
+    )
     system_folder_id = system_folder.id if system_folder else None
     current_folder_name = current_folder.name if current_folder else (
         system_folder.name if system_folder else "Allgemein"
@@ -126,6 +140,7 @@ def create_voice_todos(data: schemas.VoiceRequest, db: Session = Depends(get_db)
                 folder_id = folder_by_name[folder_name]
             elif item.new_folder and folder_name:
                 new_folder = Folder(
+                    profile_id=profile.id,
                     name=folder_name,
                     color_family=DEFAULT_COLOR_FAMILY,
                     color_shade=DEFAULT_COLOR_SHADE,
@@ -139,7 +154,11 @@ def create_voice_todos(data: schemas.VoiceRequest, db: Session = Depends(get_db)
                         db.flush()
                 except IntegrityError:
                     # Name existiert doch schon (Race oder Groß-/Kleinschreibung) -> nachschlagen
-                    existing = db.scalar(select(Folder).where(Folder.name == folder_name))
+                    existing = db.scalar(
+                        select(Folder).where(
+                            Folder.name == folder_name, Folder.profile_id == profile.id
+                        )
+                    )
                     folder_id = existing.id if existing else default_folder_id
                 else:
                     next_folder_position += 1
@@ -150,6 +169,7 @@ def create_voice_todos(data: schemas.VoiceRequest, db: Session = Depends(get_db)
                 folder_id = default_folder_id
 
             todo = Todo(
+                profile_id=profile.id,
                 text=item.text,
                 folder_id=folder_id,
                 important=item.important,
@@ -192,23 +212,28 @@ RECENT_TODOS_CHAR_BUDGET = 2000
 
 
 @router.post("/correct", response_model=schemas.CorrectResponse)
-def correct_voice_text(data: schemas.CorrectRequest, db: Session = Depends(get_db)):
+def correct_voice_text(
+    data: schemas.CorrectRequest,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(current_profile),
+):
     """Korrigiert Spracherkennungsfehler im Transkript, bevor der Bestätigungsschritt es zeigt.
 
     Speichert nichts. Schlägt der Haiku-Call fehl oder ist die Antwort nicht parsbar, kommt
     der Originaltext mit `changed=false` zurück (Gesagtes darf nie verloren gehen).
     """
 
-    if data.folder_id is not None and db.get(Folder, data.folder_id) is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Folder not found")
+    current_folder = _own_folder_or_404(db, profile, data.folder_id)
 
-    folders = db.scalars(select(Folder)).all()
+    folders = db.scalars(select(Folder).where(Folder.profile_id == profile.id)).all()
     folder_names = [f.name for f in folders]
-    current_folder = db.get(Folder, data.folder_id) if data.folder_id else None
     current_folder_name = current_folder.name if current_folder else "Allgemein"
 
     recent_rows = db.scalars(
-        select(Todo.text).order_by(Todo.created_at.desc()).limit(RECENT_TODOS_LIMIT)
+        select(Todo.text)
+        .where(Todo.profile_id == profile.id)
+        .order_by(Todo.created_at.desc())
+        .limit(RECENT_TODOS_LIMIT)
     ).all()
     recent_todos: list[str] = []
     seen: set[str] = set()

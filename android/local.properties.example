@@ -11,5 +11,7 @@ koe.baseUrl=http://<pi-name>.<tailnet>.ts.net:8000/
 # Emulator -> Host-Loopback:
 # koe.baseUrl=http://10.0.2.2:8000/
 
-# Muss zu API_TOKEN in backend/.env passen.
-koe.apiToken=
+# --- Dev-Flavor (App "Koe Dev", Backend im ~/koe-dev-Checkout auf Port 8001) ---------------
+koe.devBaseUrl=http://<pi-name>.<tailnet>.ts.net:8001/
+
+# Den Profil-Code (Token) trägst du nach der Installation in der App ein (Profile: docs/spec-v1.md).
