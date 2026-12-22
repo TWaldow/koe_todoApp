@@ -209,4 +209,12 @@ class SettingsUpdate(BaseModel):
                 ZoneInfo(v)
             except Exception:
                 raise ValueError(f"Unbekannte Zeitzone: {v}")
-        return v
+        return v
+
+# ---------- Profile ----------
+
+class ProfileRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
