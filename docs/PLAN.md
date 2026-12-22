@@ -14,7 +14,7 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 
 ## Als Nächstes
 
-- **v0.5.4 (in Arbeit, auf `dev` zum Testen):** drei Themes (Arctic Mountains neu, Polar Skies, Volcanic Glow), Farb-Plätze statt Familien (Migration `0005`), App-Icon je Theme (optional), Heatmap-Widget (erledigt). Pi-Deploy nötig.
+- **v0.5.4 (released):** drei Themes (Arctic Mountains neu, Polar Skies, Volcanic Glow), Farb-Plätze statt Familien (Migration `0005`), App-Icon je Theme (optional), Heatmap-Widget (erledigt). Pi-Deploy nötig.
 - Überfällig-Label auf die Theme-Warnfarbe (Bernstein) umstellen; der Code färbt noch Rot (`overdueLabelColorHex`).
 - Haiku-`question`: Rückfrage im Backend auslösen und in der UI beantwortbar machen (das Backend setzt `question` bisher nie, TODO in `voice.py`).
 - Sperrbildschirm-Aufnahme (Kachel, Keyguard-Widget, Ergebnis-Benachrichtigung).
