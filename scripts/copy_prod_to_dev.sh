@@ -2,18 +2,23 @@
 # Kopiert die Prod-Datenbank in die Dev-Datenbank (zum Testen von Migrationen vor einem Release).
 #
 # Prod wird nur GELESEN (pg_dump). Die Dev-Datenbank wird komplett geleert und überschrieben.
-# Danach wird das Dev-Backend neu gestartet; dabei läuft app.db_migrate (stamp/upgrade head),
-# so wird genau der Migrationsweg getestet, der später auf Prod läuft.
+# Danach wird das Dev-Backend über scripts/deploy.sh neu gebaut und gestartet (damit die Version
+# stimmt, nicht "vdev"); dabei läuft app.db_migrate (stamp/upgrade head), so wird genau der
+# Migrationsweg getestet, der später auf Prod läuft.
 #
 # Nutzung (auf dem Pi):
 #   ./scripts/copy_prod_to_dev.sh
-# Pfade der Checkouts anpassbar:
-#   KOE_PROD_DIR=~/koe-prod KOE_DEV_DIR=~/koe-dev ./scripts/copy_prod_to_dev.sh
+# Standard: Dev = der Checkout, in dem dieses Skript liegt; Prod = der Nachbarordner "koe-prod".
+# Anpassbar:
+#   KOE_PROD_DIR=/pfad/zu/koe-prod KOE_DEV_DIR=/pfad/zu/koe-dev ./scripts/copy_prod_to_dev.sh
 
 set -euo pipefail
 
-prod_dir="${KOE_PROD_DIR:-$HOME/koe-prod}/backend"
-dev_dir="${KOE_DEV_DIR:-$HOME/koe-dev}/backend"
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+dev_root="${KOE_DEV_DIR:-$repo_root}"
+prod_root="${KOE_PROD_DIR:-$repo_root/../koe-prod}"
+prod_dir="$prod_root/backend"
+dev_dir="$dev_root/backend"
 
 for d in "$prod_dir" "$dev_dir"; do
     [ -f "$d/.env" ] || { echo "Fehler: $d/.env fehlt." >&2; exit 1; }
@@ -71,8 +76,9 @@ echo "2/4 Dev-Backend stoppen, Dev-DB leeren ..."
     echo "3/4 Dump in Dev einspielen ..."
     docker compose exec -T db psql -v ON_ERROR_STOP=1 -q -U "$pg_user" -d "$pg_db" < "$dump_file"
 
-    echo "4/4 Dev-Backend starten (db_migrate läuft dabei) ..."
-    docker compose up -d backend
 )
+
+echo "4/4 Dev-Backend über deploy.sh neu bauen und starten (db_migrate läuft dabei) ..."
+bash "$dev_root/scripts/deploy.sh"
 
 echo "Fertig. Migration prüfen: docker compose logs backend  (im Dev-Checkout) bzw. Dozzle."
