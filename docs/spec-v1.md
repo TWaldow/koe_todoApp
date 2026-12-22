@@ -166,6 +166,7 @@ Alle Endpunkte außer `/health` verlangen `Authorization: Bearer <Profil-Token>`
 | GET | `/health` | Lebenszeichen und Version (ohne Token) |
 | GET | `/profiles/me` | das Profil zum Token `{id, name}`; `401` bei unbekanntem Token. Kein Endpunkt legt Profile an |
 | GET | `/folders` | alle Ordner, nach `position` |
+| PUT | `/folders/order` | Reihenfolge setzen `{folder_ids: [..]}`: genau alle Ordner des Profils, jeder einmal, sonst `422`; `position` = Index, eine Transaktion; Antwort wie `GET /folders` |
 | POST | `/folders` | anlegen `{name, color_family, color_shade}` |
 | PATCH | `/folders/{id}` | Name, Farbe, Position ändern |
 | DELETE | `/folders/{id}?todos=move\|delete` | löschen; Standard `move` (Todos nach Allgemein); `409` bei Allgemein |

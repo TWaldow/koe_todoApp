@@ -21,7 +21,7 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
   1. Umgebungen (prod/dev) + Alembic.
   2. **Erledigt:** Profile pro Gerät: Token pro Profil, Admin-Skript, Profilname in den Einstellungen, Ordnername eindeutig pro Profil, eigenes „Allgemein“ je Profil, Voice-Kontext nur aus dem eigenen Profil. Bestehende Daten und bisheriger Token → Terrys Profil.
   3. **Erledigt:** Tabelle `completions` + Heatmap unter dem Heute/Morgen-Toggle: letzte 3 Monate, pro Profil, Stufen 0 leer (neutraler Ton) / 1–2 / 3–4 / 5 / 6+ in ICE-Abstufungen; später auch als Widget.
-  4. Ordner-Reihenfolge per Ziehen in der Ordnerverwaltung (`position` existiert bereits).
+  4. **Erledigt:** Ordner-Reihenfolge per Ziehen in der Ordnerverwaltung (`position` existiert bereits).
   5. Heute-Todos auf dem Sperrbildschirm: erst Recherche-Spike, Rückfall: ruhige Dauer-Benachrichtigung.
 
 ## Geplant

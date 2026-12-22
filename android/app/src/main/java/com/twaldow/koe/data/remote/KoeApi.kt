@@ -5,6 +5,7 @@ import com.twaldow.koe.data.remote.dto.CorrectRequest
 import com.twaldow.koe.data.remote.dto.CorrectResponse
 import com.twaldow.koe.data.remote.dto.FolderCreateRequest
 import com.twaldow.koe.data.remote.dto.FolderDto
+import com.twaldow.koe.data.remote.dto.FolderOrderRequest
 import com.twaldow.koe.data.remote.dto.FolderUpdateRequest
 import com.twaldow.koe.data.remote.dto.HealthDto
 import com.twaldow.koe.data.remote.dto.PlanRequest
@@ -22,6 +23,7 @@ import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -32,6 +34,9 @@ interface KoeApi {
 
     @POST("folders")
     suspend fun createFolder(@Body body: FolderCreateRequest): FolderDto
+
+    @PUT("folders/order")
+    suspend fun reorderFolders(@Body body: FolderOrderRequest): List<FolderDto>
 
     @PATCH("folders/{id}")
     suspend fun updateFolder(@Path("id") id: Int, @Body body: FolderUpdateRequest): FolderDto

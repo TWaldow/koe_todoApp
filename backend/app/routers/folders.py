@@ -65,6 +65,27 @@ def create_folder(
     return folder
 
 
+@router.put("/order", response_model=list[schemas.FolderRead])
+def reorder_folders(
+    data: schemas.FolderOrder,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(current_profile),
+):
+    """Reihenfolge setzen: `position` = Index in `folder_ids`, in einer Transaktion. Die Liste muss
+    genau alle Ordner des Profils enthalten (jeden einmal), sonst 422. Antwort wie `GET /folders`."""
+    folders = db.scalars(select(Folder).where(Folder.profile_id == profile.id)).all()
+    if len(data.folder_ids) != len(set(data.folder_ids)) or set(data.folder_ids) != {f.id for f in folders}:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="folder_ids must contain every folder of the profile exactly once",
+        )
+    by_id = {f.id: f for f in folders}
+    for index, folder_id in enumerate(data.folder_ids):
+        by_id[folder_id].position = index
+    db.commit()
+    return sorted(folders, key=lambda f: f.position)
+
+
 @router.patch("/{folder_id}", response_model=schemas.FolderRead)
 def update_folder(
     folder_id: int,

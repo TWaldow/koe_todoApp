@@ -28,6 +28,12 @@ class FolderUpdate(BaseModel):
     position: int | None = None
 
 
+class FolderOrder(BaseModel):
+    """Neue Reihenfolge: alle Ordner-IDs des Profils, jede genau einmal (Index = `position`)."""
+
+    folder_ids: list[int]
+
+
 class FolderRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
