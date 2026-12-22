@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app import claude_client, schemas
 from app.auth import current_profile
-from app.color_palette import DEFAULT_COLOR_FAMILY, DEFAULT_COLOR_SHADE
+from app.color_palette import DEFAULT_COLOR_SHADE, DEFAULT_COLOR_SLOT
 from app.database import get_db
 from app.enums import DueType, Recurrence
 from app.models import Folder, Profile, Todo
@@ -142,7 +142,7 @@ def create_voice_todos(
                 new_folder = Folder(
                     profile_id=profile.id,
                     name=folder_name,
-                    color_family=DEFAULT_COLOR_FAMILY,
+                    color_slot=DEFAULT_COLOR_SLOT,
                     color_shade=DEFAULT_COLOR_SHADE,
                     position=next_folder_position,
                 )
@@ -262,4 +262,4 @@ def correct_voice_text(
     changed = corrected_text != data.text
     log.info("Korrektur-Call %.0f ms, changed=%s", ms, changed)
     log.debug("Original: %r Korrektur: %r", data.text, corrected_text)
-    return schemas.CorrectResponse(corrected_text=corrected_text, changed=changed)
+    return schemas.CorrectResponse(corrected_text=corrected_text, changed=changed)

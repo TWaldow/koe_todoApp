@@ -84,6 +84,7 @@ import com.twaldow.koe.BuildConfig
 import com.twaldow.koe.data.settings.HeatmapSettings
 import com.twaldow.koe.data.settings.LabSettings
 import com.twaldow.koe.data.settings.ShortcutSettings
+import com.twaldow.koe.data.settings.ThemeSettings
 import com.twaldow.koe.data.settings.VoiceSettings
 import com.twaldow.koe.data.settings.WidgetSettings
 import com.twaldow.koe.ui.common.DevBadge
@@ -142,6 +143,7 @@ fun SettingsScreen(
     var editBeforeSaving by remember { mutableStateOf(VoiceSettings.isEditAfterRecordingEnabled(context)) }
     var recordShortcutEnabled by remember { mutableStateOf(ShortcutSettings.isRecordShortcutEnabled(context)) }
     var backgroundBlurEnabled by remember { mutableStateOf(WidgetSettings.isBackgroundBlurEnabled(context)) }
+    var iconFollowsTheme by remember { mutableStateOf(ThemeSettings.isIconFollowsThemeBlocking(context)) }
     var labUnlocked by remember { mutableStateOf(LabSettings.isUnlocked(context)) }
     var showHourPicker by remember { mutableStateOf(false) }
     var showSwitchProfileDialog by remember { mutableStateOf(false) }
@@ -207,6 +209,16 @@ fun SettingsScreen(
                         )
                     }
                 }
+                SwitchRow(
+                    icon = Icons.Filled.Star,
+                    title = "App-Icon an Theme anpassen",
+                    subtitle = "Wechselt, sobald die App im Hintergrund ist. Manche Launcher entfernen das Icon dabei vom Homescreen.",
+                    checked = iconFollowsTheme,
+                    onCheckedChange = {
+                        iconFollowsTheme = it
+                        scope.launch { ThemeSettings.setIconFollowsTheme(context, it) }
+                    },
+                )
                 SegmentedRow(
                     icon = DARK_MODE_ICON,
                     title = "Darstellung",

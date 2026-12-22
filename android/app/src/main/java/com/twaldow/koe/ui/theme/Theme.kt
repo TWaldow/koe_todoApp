@@ -19,6 +19,9 @@ val LocalKoeDarkTheme = compositionLocalOf { false }
  * z. B. die Heatmap. Gesetzt von [KoeTheme]. */
 val LocalKoeRoles = compositionLocalOf { ArcticMountainsTheme.light }
 
+/** Aktives Theme, u. a. um Ordnerfarben (Platz + Stufe) aufzulösen, siehe [colorHex]. */
+val LocalKoeTheme = compositionLocalOf { ArcticMountainsTheme }
+
 private fun ThemeRoles.toColorScheme(dark: Boolean) = if (dark) {
     darkColorScheme(
         background = Color(android.graphics.Color.parseColor(background)),
@@ -67,10 +70,8 @@ private fun ColorScheme.animated(): ColorScheme {
 }
 
 /**
- * Baut das Material3 `ColorScheme` aus einem [KoeThemeDefinition] + Hell/Dunkel-Wahl. Nur
- * [ArcticMountainsTheme] existiert bisher (siehe [KoeThemes]); die Theme-Wahl selbst (Settings,
- * DataStore) kommt in Phase 5 dazu - [darkTheme] bleibt der bestehende Toggle aus
- * [com.twaldow.koe.data.settings.ThemeSettings], Standard hell.
+ * Baut das Material3 `ColorScheme` aus einem [KoeThemeDefinition] + Hell/Dunkel-Wahl.
+ * [darkTheme] ist der Toggle aus [com.twaldow.koe.data.settings.ThemeSettings], Standard hell.
  */
 @Composable
 fun KoeTheme(
@@ -79,7 +80,7 @@ fun KoeTheme(
     content: @Composable () -> Unit
 ) {
     val roles = if (darkTheme) theme.dark else theme.light
-    CompositionLocalProvider(LocalKoeDarkTheme provides darkTheme, LocalKoeRoles provides roles) {
+    CompositionLocalProvider(LocalKoeDarkTheme provides darkTheme, LocalKoeRoles provides roles, LocalKoeTheme provides theme) {
         MaterialTheme(
             colorScheme = roles.toColorScheme(darkTheme).animated(),
             typography = Typography,

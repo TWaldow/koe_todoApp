@@ -72,6 +72,7 @@ import com.twaldow.koe.ui.common.spatialSpec
 import com.twaldow.koe.ui.main.TodoCheckbox
 import com.twaldow.koe.ui.main.deadlineLabelText
 import com.twaldow.koe.ui.theme.LocalKoeDarkTheme
+import com.twaldow.koe.ui.theme.colorHex
 import com.twaldow.koe.util.needsDarkText
 import com.twaldow.koe.util.overdueLabelColorHex
 import com.twaldow.koe.viewmodel.FocusUiState

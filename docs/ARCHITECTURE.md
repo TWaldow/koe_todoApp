@@ -61,7 +61,7 @@ flowchart LR
 2. `bash scripts/deploy.sh` (pro Checkout, gibt `KOE_ENV` aus): liest `VERSION`, setzt `KOE_VERSION` und `KOE_IMAGE_TAG=vX.Y.Z` und startet `docker compose up -d --build`.
 3. Prüfen: `GET /health` liefert `{"status":"ok","version":"X.Y.Z","env":"prod"}`, außerdem die Startzeile „Koe Backend vX.Y.Z“ in Dozzle.
 
-Das Schema verwaltet Alembic (siehe Absatz „Umgebungen“ unten); das Backend legt keine Tabellen oder Spalten mehr selbst an. Ein separater Migrationsschritt ist nur für `migrate_folder_colors.py` nötig (einmalig).
+Das Schema verwaltet Alembic (siehe Absatz „Umgebungen“ unten); das Backend legt keine Tabellen oder Spalten mehr selbst an. Datenmigrationen stehen in den Alembic-Revisionen.
 
 **Umgebungen** (seit v0.5.0)
 - Zwei Umgebungen auf demselben Pi, jeweils ein eigener Checkout mit eigener `backend/.env`: **prod** (`~/koe-prod`, Branch `main`) und **dev** (`~/koe-dev`, Branch `dev`). Alles Unterscheidende steht in der `.env` (Vorlage `backend/.env.example`), das Compose und die Skripte sind in beiden Checkouts gleich.
@@ -77,7 +77,7 @@ Das Schema verwaltet Alembic (siehe Absatz „Umgebungen“ unten); das Backend 
   | `API_TOKEN` (nur Migration 0002) | eigener | eigener, anderer Wert |
 
 - `KOE_ENV` (`prod|dev`, Default `prod`) liest `app/config.py`. `/health` liefert zusätzlich `env`, der Startlog lautet „Koe Backend vX (env)“. Das Image heißt `koe-backend-<env>:vX.Y.Z`, damit sich beide Checkouts nicht das Image überschreiben.
-- **Datenbank-Schema (Alembic):** `backend/alembic/` (Konfiguration `alembic.ini`, URL und Metadaten kommen aus `app.config`/`app.database`). Die Baseline `0001` bildet das Schema von v0.4.7 ab, `0002` führt Profile ein (siehe unten), `0003` die Tabelle `completions` (Erledigt-Historie, Backfill aus `todos.completed_at`), `0004` erweitert `folder_color_family_valid` um `aurora`. `app/db_migrate.py` läuft im Container vor uvicorn: existieren Tabellen, aber keine `alembic_version` (bestehende Prod-DB), wird auf `0001` gestempelt; danach immer `upgrade head`. `lifespan` in `main.py` legt nur noch die settings-Zeile an; „Allgemein“ entsteht je Profil beim Anlegen des Profils (`app/profiles.py`).
+- **Datenbank-Schema (Alembic):** `backend/alembic/` (Konfiguration `alembic.ini`, URL und Metadaten kommen aus `app.config`/`app.database`). Die Baseline `0001` bildet das Schema von v0.4.7 ab, `0002` führt Profile ein (siehe unten), `0003` die Tabelle `completions` (Erledigt-Historie, Backfill aus `todos.completed_at`), `0004` erweitert `folder_color_family_valid` um `aurora`, `0005` ersetzt `folders.color_family` durch `folders.color_slot` (Farb-Platz 1–6). `app/db_migrate.py` läuft im Container vor uvicorn: existieren Tabellen, aber keine `alembic_version` (bestehende Prod-DB), wird auf `0001` gestempelt; danach immer `upgrade head`. `lifespan` in `main.py` legt nur noch die settings-Zeile an; „Allgemein“ entsteht je Profil beim Anlegen des Profils (`app/profiles.py`).
 - **Android:** Product Flavors `prod` und `dev` (`build.gradle.kts`). Dev: `applicationIdSuffix ".dev"`, App-Name „Koe Dev“ (`src/dev/res/values/strings.xml`), `BuildConfig.BASE_URL` auf Port 8001 (`koe.devBaseUrl` in `local.properties`), `BuildConfig.KOE_ENV`. Beide Apps sind parallel installierbar: das Manifest hat nur relative Klassennamen und keine Provider/Authorities, Widgets und Kachel sind je App eigene Komponenten. In Dev zeigen Einstellungen (neben der Version) und Hub ein „DEV“-Badge (`ui/common/DevBadge.kt`).
 - **Erledigt-Historie:** `complete`/`uncomplete` in `routers/todos.py` pflegen die Tabelle `completions` in derselben Transaktion; `GET /stats/completions` (`routers/stats.py`) zählt je logischem Tag. Die App lädt das im `FocusViewModel` (`completions`, `heatmapToday`; der heutige Tag kommt aus `reset_hour`, wie im Fokus-Widget) und zeichnet es in `ui/focus/CompletionHeatmap.kt`; die Farben stehen im Theme (`ThemeRoles.heatmapEmpty`/`heatmapFamily`, über `LocalKoeRoles`); `heatmapLevelColors` (`ui/theme/HeatmapColors.kt`) berechnet daraus die vier Stufen und wird auch von der Legende in den Einstellungen genutzt. Die Familie `aurora` gibt es zusätzlich als Ordnerfarbe (Migration `0004` erweitert den Check-Constraint).
 - **Profile und Token-Fluss:** Tabelle `profiles` (`name`, `token_hash` = SHA-256 des Tokens, nie der Klartext); `folders` und `todos` tragen `profile_id` (FK, NOT NULL), Ordnername ist je Profil eindeutig. Revision `0002` legt das Startprofil „Terry“ an (Token-Hash aus `API_TOKEN`, bricht ohne ab), ordnet alle bestehenden Ordner und Todos zu und setzt dann die Constraints. Profile und Tokens verwaltet nur die Admin-CLI (`docker compose exec backend python -m app.admin create-profile|list-profiles|rotate-token`); der Token wird einmal ausgegeben (`secrets.token_urlsafe(32)`). Ablauf einer Anfrage: Die App gibt den Token einmal beim Einstieg ein (`GET /profiles/me` prüft ihn) und speichert ihn mit dem Profilnamen im DataStore (`ProfileStore`, nicht im Backup). Der OkHttp-Interceptor liest ihn daraus und sendet `Authorization: Bearer <Token>`; Widgets, Kachel, Benachrichtigungen und Aufnahme-Screen laufen über dieselben Repositories und damit denselben Token. Das Backend hasht ihn, `current_profile` (`auth.py`) liefert das Profil, jede Abfrage filtert nach `profile.id`. `401` im Betrieb löscht den Token und führt zurück zum Einstieg.
@@ -110,7 +110,8 @@ Kotlin, Jetpack Compose, `minSdk` 34. Pakete unter `android/app/src/main/java/co
 - **Datenfluss:** UI → ViewModel → Repository → `KoeApi` → Backend. Die Reihenfolge der Todos bestimmt das Backend, die App sortiert nicht.
 - **Optimistic Update:** Abhaken und Einplanen ändern erst die lokale Liste, dann den Server; bei Fehler Rollback plus kurze Snackbar.
 - **Fehler:** Eine zentrale Stelle (`describeError`) macht aus Exceptions feste Texte. Hostname, URL oder rohe Fehlertexte erscheinen nie in der UI.
-- **Theme:** `ui/theme/` baut aus einer Themedefinition das Material-ColorScheme. Screens nutzen nie Hex-Werte direkt.
+- **Theme:** `ui/theme/` baut aus einer Themedefinition das Material-ColorScheme. Screens nutzen nie Hex-Werte direkt. Drei Themes (`KoeThemes`), jedes mit 6 Farb-Plätzen (`slots`, Familien aus `ColorFamily`); Ordnerfarbe = Platz + Stufe, aufgelöst über `Folder.colorHex` (Compose, via `LocalKoeTheme`) bzw. `colorHexIn(theme)` (Widgets).
+- **App-Icon je Theme:** drei `activity-alias` im Manifest (`ArcticIcon`, `PolarSkiesIcon`, `VolcanicGlowIcon`), genau einer aktiv. `util/AppIconSwitcher` schaltet um, aufgerufen von `KoeApplication`, sobald keine Activity mehr sichtbar ist; Schalter in `ThemeSettings`. Intents zeigen direkt auf `MainActivity`, nie auf einen Alias.
 - **Animation:** Zentral in `ui/common/Motion.kt`; bei „Animationen entfernen“ im System werden Springs zu kurzen Fades.
 
 **Widgets** (`widget/`, Jetpack Glance)
@@ -169,7 +170,7 @@ FastAPI + SQLAlchemy 2 + PostgreSQL (Python 3.12). Code in `backend/app/`.
 | Logik Erledigt | `recurrence.py` | Periodenbeginn und `is_done` (wird beim Lesen berechnet, nichts wird zurückgesetzt) |
 | Logik Dringend/Planung | `routers/todos.py`, `serializers.py` | Dringend-Filter, Vorschläge, logischer Tag, `planned_day`, `carried_over` |
 | Haiku | `claude_client.py` | `parse_transcript` (Text → Todos) und `correct_transcript` (Korrektur), Modell `claude-haiku-5-5` |
-| Sonstiges | `color_palette.py`, `migrate_folder_colors.py`, `version.py`, `logging_setup.py`, `config.py` | Palette (Spiegel der App), einmalige Farbmigration, Version, Logging, `.env`-Einlesen |
+| Sonstiges | `color_palette.py`, `version.py`, `logging_setup.py`, `config.py` | Farb-Platz-Konstanten (Platz 1–6, Stufe 1–5, Standard 3/1), Version, Logging, `.env`-Einlesen |
 
 - **Berechnet statt gespeichert:** `is_done`, `days_until_due`, `planned_day`, `carried_over` entstehen beim Lesen aus `completed_at`, Datum und Settings (Zeitzone, `reset_hour`). Es gibt keinen Reset-Job.
 - **Haiku-Aufrufe:** genau zwei Stellen. `/voice-todos` gibt Datum, Ordnernamen und aktuellen Ordner mit und erwartet nur JSON. `/voice-todos/correct` fällt bei Fehler oder Timeout auf den Originaltext zurück.
@@ -250,7 +251,7 @@ Bekannte Ursachen und Lehren, damit sie nicht noch einmal passieren.
 
 **Backend**
 - **Todo ohne Datum unsichtbar:** `NOT is_urgent(...)` ergibt bei Todos ohne Deadline `NULL`, nicht `FALSE`, und der Filter wirft sie raus. Lösung: `.is_not(True)`.
-- **Schema ohne Alembic:** neue Spalten per `ALTER TABLE … ADD COLUMN IF NOT EXISTS` im Start. Datenmigrationen nur als einmaliges Skript (`migrate_folder_colors.py`, Trockenlauf ist Standard, `--apply` schreibt).
+- **Schema ohne Alembic:** neue Spalten per `ALTER TABLE … ADD COLUMN IF NOT EXISTS` im Start. Seit v0.5.0 gilt: Schemaänderungen nur als Alembic-Revision.
 - **Build-Kontext:** `VERSION` liegt außerhalb von `backend/` (Docker-Kontext). Deshalb reicht `deploy.sh` sie als Build-Arg weiter.
 - **Spracheingabe:** Ein Sprachwechsel der Spracherkennung (de/en) brachte nichts. Falsch verstandene Titel korrigiert Haiku mit Kontext (Ordner, letzte Todos), ohne Glossar.
 - **Sprach-Todo ohne erkennbaren Ordner:** landet im aktuellen Ordner, sonst im System-Ordner; nie in einem von Haiku geratenen Ordner (Schutz vor Fehlhörern).
@@ -264,7 +265,7 @@ Bekannte Ursachen und Lehren, damit sie nicht noch einmal passieren.
 - **Flackern beim Ordnerwechsel:** `isLoading` bei jedem Wechsel zeigte Spinner und alte Liste. Lösung: Cache je Ordner, Ladekreis erst nach 300 ms.
 - **Gesten auf der Kapsel:** Tippen, Ziehen und Halten brauchen einen gemeinsamen Pointer-Event-Loop; getrennte Erkenner kollidieren.
 - **Zeile ziehen ließ sich nicht begrenzen:** Der Long-Press-Drag auf Todo-Zeilen wurde entfernt; übrig ist nur ein kleiner Press-Effekt.
-- **Gesperrte Farbfelder:** Die Kontrastprüfung diente versehentlich als Sperre in der Farbauswahl. Kontrast bestimmt nur noch die Text-/Icon-Farbe, alle 25 Farben sind wählbar.
+- **Gesperrte Farbfelder:** Die Kontrastprüfung diente versehentlich als Sperre in der Farbauswahl. Kontrast bestimmt nur noch die Text-/Icon-Farbe, alle Farben sind wählbar.
 - **Theme verschob sich mit der Palette:** Theme-Rollen nutzen feste Hex-Werte, nicht die Ordner-Palette.
 - **Material3 1.4.0:** Expressive-APIs (`MotionScheme.expressive`, `LoadingIndicator`) sind dort noch `internal`. Eigene Werte in `Motion.kt`, Umstieg ab 1.5.0-alpha prüfen.
 - **Hub:** `SharedTransitionLayout`/`sharedBounds` ist experimentell und ohne visuelle Prüfung zu riskant. Stattdessen `AnimatedVisibility` (wächst aus der Kapsel).

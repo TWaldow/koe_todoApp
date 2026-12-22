@@ -12,20 +12,20 @@ class FolderRepository(private val api: KoeApi = NetworkModule.api) {
 
     suspend fun getFolders(): List<Folder> = api.getFolders().map { it.toDomain() }
 
-    suspend fun createFolder(name: String, colorFamily: String, colorShade: Int): Folder =
+    suspend fun createFolder(name: String, colorSlot: Int, colorShade: Int): Folder =
         api.createFolder(
-            FolderCreateRequest(name = name, colorFamily = colorFamily, colorShade = colorShade)
+            FolderCreateRequest(name = name, colorSlot = colorSlot, colorShade = colorShade)
         ).toDomain()
 
     suspend fun updateFolder(
         id: Int,
         name: String? = null,
-        colorFamily: String? = null,
+        colorSlot: Int? = null,
         colorShade: Int? = null,
         position: Int? = null,
     ): Folder = api.updateFolder(
         id,
-        FolderUpdateRequest(name = name, colorFamily = colorFamily, colorShade = colorShade, position = position)
+        FolderUpdateRequest(name = name, colorSlot = colorSlot, colorShade = colorShade, position = position)
     ).toDomain()
 
     /** Setzt die Reihenfolge (`PUT /folders/order`); [ids] muss alle Ordner des Profils enthalten. */

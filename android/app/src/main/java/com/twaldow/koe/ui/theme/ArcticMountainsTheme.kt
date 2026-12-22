@@ -4,15 +4,16 @@ import com.twaldow.koe.R
 
 /**
  * Erstes Theme (siehe docs/refs/colors/, docs/refs/inspo/mockup-inspo-2.jpg). Dark-Hintergrund
- * ein blaugrau getöntes Fast-Schwarz (#12161C, Flächen/Karten #1A2029) - Nutzerentscheidung. `accent` ist bewusst keine
- * der 5 Grundfarben 1:1, sondern eine mittlere Abstufung von steel/mist, damit Buttons sich von
- * austauschbaren Ordnerfarben abheben. Feste Hex-Werte statt `ColorFamily.X.hex(n)`: die Rollen
- * hier sollen sich nicht mitverschieben, wenn sich die Ordner-Farbpalette (Abstufungen je
- * Familie, siehe spec-v1.md §1) ändert.
+ * ein blaugrau getöntes Fast-Schwarz (#12161C, Flächen/Karten #1A2029) - Nutzerentscheidung.
+ * Hintergrund- und Text-Rollen (background … heatmapEmpty) gelten für alle drei Themes gleich
+ * und sind hier fest codiert, damit sie sich nicht mit den Familien verschieben.
  */
 val ArcticMountainsTheme = KoeThemeDefinition(
     name = "Arctic Mountains",
-    families = ColorFamily.entries,
+    slots = listOf(
+        ColorFamily.POLARNACHT, ColorFamily.FJORD, ColorFamily.GLETSCHER,
+        ColorFamily.HIMMEL, ColorFamily.SCHNEE, ColorFamily.AURORA,
+    ),
     light = ThemeRoles(
         background = "#F4F8FC",
         onBackground = "#0A1626",
@@ -20,10 +21,10 @@ val ArcticMountainsTheme = KoeThemeDefinition(
         onSurface = "#0A1626",
         surfaceVariant = "#E8F0F8",
         onSurfaceVariant = "#3D5272",
-        accent = "#5483B3",
+        accent = "#1E5FD1",
         onAccent = "#FFFFFF",
-        accentContainer = "#DCE6F0",
-        onAccentContainer = "#052659",
+        accentContainer = "#D9E6FB",
+        onAccentContainer = "#0B2E6B",
         warning = "#F0A04B",
         warningStrong = "#B85C1E",
         error = "#B3261E",
@@ -38,21 +39,18 @@ val ArcticMountainsTheme = KoeThemeDefinition(
         onSurface = "#E2EAF3",
         surfaceVariant = "#1A2029",
         onSurfaceVariant = "#B3C7E0",
-        accent = "#7DA0CA",
+        accent = "#6FA8F5",
         onAccent = "#12161C",
-        accentContainer = "#1F2A38",
-        onAccentContainer = "#D6F0FF",
+        accentContainer = "#1B2A44",
+        onAccentContainer = "#CFE6FF",
         warning = "#F0A04B",
         warningStrong = "#F0A04B",
         error = "#F2B8B5",
         onError = "#601410",
-        // Auf dunklem Grund heißt heller = mehr: von gedämpftem Blau bis zum blassen Eis (ICE).
         heatmapEmpty = "#232B36",
         heatmapFamily = ColorFamily.AURORA,
     ),
     imageRes = R.drawable.theme_arctic_mountains,
     nativeLabel = "北極の山々",
+    iconAlias = "ArcticIcon",
 )
-
-/** Registrierte Themes - weitere Themes (z. B. "Arctic Hills") kommen hier als neuer Eintrag dazu. */
-val KoeThemes = listOf(ArcticMountainsTheme)
