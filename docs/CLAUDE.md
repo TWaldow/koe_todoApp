@@ -40,7 +40,8 @@ Persönliche, ADHS-freundliche Sprach-Todo-App für Android (Kotlin + Jetpack Co
 
 - Schemaänderungen **nur noch als Alembic-Revision** (`backend/alembic/versions/`). Kein `create_all`, kein `ALTER … IF NOT EXISTS` im Backend; die Baseline `0001` bleibt unverändert.
 - Neue Revision: `alembic revision -m "<kurz>"` und von Hand schreiben, `upgrade()` und `downgrade()`; das Modell in `models.py` gleichzeitig anpassen.
-- Vor jedem Release: `scripts/copy_prod_to_dev.sh` ausführen (Prod-Daten nach Dev) und die Migration auf Dev testen (Startlog in Dozzle, `/health`, App-Stichprobe).
+- Vor jedem Release: `scripts/copy_prod_to_dev.sh` ausführen (Prod-Daten nach Dev) und die Migration auf Dev testen (Startlog in Dozzle, `/health`, App-Stichprobe). Danach auf Dev `docker compose exec backend python -m app.schema_check` ausführen; es darf keine Abweichung melden (Exit-Code 0).
+- Migrationen gegen ältere Datenbanken robust schreiben: Constraints mit `IF EXISTS` löschen bzw. nur anlegen, wenn sie fehlen; ungültige Bestandsdaten vorher auf Standardwerte setzen. Prod und Dev stammen aus der Zeit vor Alembic (siehe 0004).
 - Vor dem Deploy auf Prod: Backup der Prod-DB (`pg_dump` aus dem Prod-Container).
 
 ## Deploy (Pi)

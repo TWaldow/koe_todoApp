@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.twaldow.koe.data.settings.HeatmapSettings
-import com.twaldow.koe.ui.theme.LocalKoeDarkTheme
 import com.twaldow.koe.ui.theme.LocalKoeRoles
 import com.twaldow.koe.ui.theme.heatmapLevelColors
 
@@ -107,7 +106,7 @@ fun HeatmapSettingsScreen(navController: NavHostController) {
 @Composable
 private fun HeatmapLegend(thresholds: List<Int>) {
     val roles = LocalKoeRoles.current
-    val colors = listOf(parseHeatmapHex(roles.heatmapEmpty)) + heatmapLevelColors(roles.heatmapBase, LocalKoeDarkTheme.current)
+    val colors = listOf(parseHeatmapHex(roles.heatmapEmpty)) + heatmapLevelColors(roles.heatmapFamily, roles.background)
     val ranges = heatmapRanges(thresholds)
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),

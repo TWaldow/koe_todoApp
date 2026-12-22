@@ -4,6 +4,22 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe docs/CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.5.3 (in Arbeit)
+
+> **Hinweis:** Pi-Deploy nötig (Migration `0004`), danach App neu installieren.
+
+### Neu
+- **Neue Farbfamilie `aurora`** (Polarlicht-Türkis, Grundfarbe `#14B8A6`, fünf Stufen) als sechste Ordnerfarbe wählbar. Backend: Palette erweitert, Alembic-Revision `0004` erweitert den Check-Constraint `folder_color_family_valid` (Downgrade setzt Ordner mit `aurora` auf `steel`/1).
+
+### Geändert
+- **Heatmap-Farbe pro Theme:** `ThemeRoles.heatmapBase` ist durch `heatmapFamily` ersetzt, Arctic Mountains nutzt `aurora` (Hell und Dunkel gleich). Stufe 4 ist die Grundfarbe, Stufe 1–3 mischen sie mit dem Theme-Hintergrund zu ca. 30 / 55 / 78 % Deckkraft (hell: heller, dunkel: dunkler). Legende auf der Fokus-Seite und in den Heatmap-Einstellungen nutzen dieselbe Berechnung.
+
+### Behoben
+- Migration 0004 auf älteren Datenbanken (aus der Zeit vor Alembic): Der Constraint `folder_color_family_valid` fehlte dort, die Migration brach ab. Sie löscht ihn jetzt mit `IF EXISTS` und zieht fehlende Check-Constraints aus 0001 nach (nur wenn sie fehlen; ungültige Bestandsdaten werden vorher auf Standardwerte gesetzt).
+
+### Intern
+- Neues Hilfsskript `python -m app.schema_check`: vergleicht die Datenbank mit den Modellen (inkl. Check-Constraints), Exit-Code 1 bei Abweichungen. Migrationsregel in `docs/CLAUDE.md` ergänzt.
+
 ## v0.5.2 – 2026-12-22
 
 > **Hinweis:** v0.5.1 nicht verwenden (App ließ sich nicht bauen). Kein Pi-Deploy nötig, nur die App neu installieren.
