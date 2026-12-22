@@ -30,6 +30,8 @@ import com.twaldow.koe.ui.edit.EditTodoScreen
 import com.twaldow.koe.ui.folders.FolderManagementScreen
 import com.twaldow.koe.ui.login.ProfileLoginScreen
 import com.twaldow.koe.ui.main.MainScreen
+import com.twaldow.koe.ui.settings.HeatmapSettingsScreen
+import com.twaldow.koe.ui.settings.NotificationSettingsScreen
 import com.twaldow.koe.ui.settings.SettingsScreen
 import com.twaldow.koe.ui.theme.KoeTheme
 import com.twaldow.koe.util.RecordShortcut
@@ -139,6 +141,12 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("folders") {
                         FolderManagementScreen(navController = navController, mainViewModel = mainViewModel)
+                    }
+                    composable("settings/notifications") {
+                        NotificationSettingsScreen(navController = navController, mainViewModel = mainViewModel)
+                    }
+                    composable("settings/heatmap") {
+                        HeatmapSettingsScreen(navController = navController)
                     }
                     composable("settings") {
                         SettingsScreen(

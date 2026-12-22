@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.twaldow.koe.BuildConfig
+import com.twaldow.koe.data.settings.HeatmapSettings
 import com.twaldow.koe.data.settings.LabSettings
 import com.twaldow.koe.data.settings.ShortcutSettings
 import com.twaldow.koe.data.settings.VoiceSettings
@@ -213,6 +214,12 @@ fun SettingsScreen(
                     selectedIndex = if (isDarkTheme) 1 else 0,
                     onSelect = { onDarkThemeChange(it == 1) },
                 )
+                SettingsLinkRow(
+                    icon = Icons.Filled.Star,
+                    title = "Heatmap",
+                    summary = heatmapSummary(HeatmapSettings.isEnabled(context), HeatmapSettings.thresholds(context)),
+                    onClick = { navController.navigate("settings/heatmap") },
+                )
             }
 
             SettingsSection("Aufnahme") {
@@ -261,7 +268,14 @@ fun SettingsScreen(
                 )
             }
 
-            NotificationSettingsSection(folders = mainViewModel.uiState.collectAsState().value.folders)
+            SettingsSection("Benachrichtigungen", badge = "nur auf diesem Gerät") {
+                SettingsLinkRow(
+                    icon = BELL_ICON,
+                    title = "Benachrichtigungen",
+                    summary = notificationSummary(context),
+                    onClick = { navController.navigate("settings/notifications") },
+                )
+            }
 
             SettingsSection("Widgets") {
                 ValueRow(

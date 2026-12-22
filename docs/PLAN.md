@@ -26,6 +26,7 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 
 ## Geplant
 
+- Heute-Todos auf dem Sperrbildschirm: Fokus-Widget zusätzlich als keyguard-Widget (Android 16 QPR2+, z. B. Pixel); auf Geräten ohne Unterstützung (Samsung One UI) optional stille Dauer-Benachrichtigung „Heute“ – nach dem Release prüfen.
 - Einstellungen pro Profil (Dringend-Schwelle, Tagesbeginn, Zeitzone liegen noch global in der `settings`-Zeile).
 - Wochenbalken und Heatmap als Widget (die Historie in `completions` gibt es schon; nutzen ungenutzte Palettenfarben).
 - „Nächster Termin“-Widget (gekoppelt an das Kalender-Feature).
