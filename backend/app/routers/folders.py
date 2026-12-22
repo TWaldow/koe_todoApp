@@ -51,7 +51,7 @@ def create_folder(
     folder = Folder(
         profile_id=profile.id,
         name=data.name,
-        color_family=data.color_family,
+        color_slot=data.color_slot,
         color_shade=data.color_shade,
         position=position,
     )

@@ -23,7 +23,7 @@ Nur gültige Regeln. Aufbau und Technik: [ARCHITECTURE.md](ARCHITECTURE.md). Beg
 | id | int, PK | |
 | profile_id | int, FK, nicht null | Besitzer |
 | name | text, nicht leer | eindeutig **je Profil** (`UNIQUE(profile_id, name)`) |
-| color_family | text (`ColorFamily`) | Standard `steel`; Verweis auf die Palette, kein Hex |
+| color_slot | int 1–6 | Standard `3`; Farb-Platz im Theme, kein Hex (siehe „Farbthema, Farb-Plätze und App-Icon“) |
 | color_shade | int 1–5 | Standard `1` (= Grundfarbe der Familie) |
 | is_system | bool | `true` nur für „Allgemein“, nicht löschbar |
 | position | int | Reihenfolge beim Durchswipen |
@@ -88,31 +88,37 @@ Zeitzone: Beim App-Start und beim Öffnen der Einstellungen liest die App `GET /
 |---|---|---|
 | Profil-Code (Token) und Profilname | – | DataStore, nicht im Backup |
 | Darstellung Hell / Dunkel (kein „System“) | Hell | DataStore |
-| Farbthema (aktuell nur „Arctic Mountains“) | Arctic Mountains | DataStore |
+| Farbthema | Arctic Mountains | DataStore |
+| „App-Icon an Theme anpassen“ | aus | DataStore |
 | „Text vor dem Speichern prüfen“ | aus | SharedPreferences |
 | „Aufnahme im App-Icon-Menü“ | an | SharedPreferences |
 | Widget-Design Weißes/Schwarzes Glas | Weiß | je Widget-Instanz |
 | Benachrichtigungen (Schalter, Uhrzeit, Planungsordner) | alle an | SharedPreferences |
 | Labor: „Hintergrund weichzeichnen“ (Aufnahme-Screen) | an | SharedPreferences |
 
-### Farbthema und Palette
+### Farbthema, Farb-Plätze und App-Icon
 
-- Ein Thema besteht aus Name, Farbfamilien und je einer Rollen-Zuordnung für Hell und Dunkel. Screens nutzen nur `MaterialTheme.colorScheme`.
-- **Palette „Arctic Mountains“**: 6 Familien × 5 Stufen (fünf Grundfamilien plus `aurora`). Stufe 1 ist die Grundfarbe. Bei den dunkleren Familien (und `aurora`) wird es von 1 nach 5 heller und blasser, bei `ice` kräftiger.
+- Ein Thema besteht aus Name, **6 Farb-Plätzen** (je eine Farbfamilie), Bild, Name in Landessprache und je einer Rollen-Zuordnung für Hell und Dunkel. Screens nutzen nur `MaterialTheme.colorScheme`.
+- **Farb-Plätze:** Eine Ordnerfarbe ist **Platz 1–6 + Stufe 1–5** (`color_slot`, `color_shade`); das Backend speichert nur diese Zahlen, nie Hex-Werte. Die App löst sie über das aktive Theme auf (Platz → Familie des Themes → Stufe), beim Themewechsel wechseln die Ordnerfarben automatisch mit. Platz 6 ist immer die Heatmap-Farbe des Themes. Standard für neue Ordner (auch per Sprache) und „Allgemein“: Platz 3, Stufe 1. Die Ordnerfarb-Auswahl zeigt die 6 Plätze des aktiven Themes.
+- **Stufen:** Jede Familie hat 5 Stufen im gleichen Farbton; Stufe 1 ist die Grundfarbe, dann gleichmäßig heller und blasser. Bei sehr hellen Grundfarben (Helligkeit ab 0,8) umgekehrt gleichmäßig dunkler und satter.
+- Familien sind interne Namen; eine Familie kann von mehreren Themes genutzt werden (Fjord, Aurora und Glut sind je EINE Familie).
 
-| Familie | 1 | 2 | 3 | 4 | 5 |
-|---|---|---|---|---|---|
-| abyss | `#052659` | `#144795` | `#2E6AC6` | `#7095CE` | `#B0C0DA` |
-| slate | `#3D5272` | `#576F94` | `#7D8FAB` | `#A5AFBF` | `#CACFD6` |
-| steel | `#5483B3` | `#7999BB` | `#9BB0C5` | `#BAC6D2` | `#D7DCE2` |
-| mist | `#7DA0CA` | `#99B2CF` | `#B3C3D6` | `#CBD4DF` | `#E1E5EA` |
-| ice | `#C1E8FF` | `#9BDAFF` | `#75CCFF` | `#4FBEFF` | `#29B0FF` |
-| aurora | `#14B8A6` | `#3EC6B7` | `#6DD4C8` | `#9DE2DA` | `#CDF0EC` |
+| Platz | Arctic Mountains | Polar Skies | Volcanic Glow |
+|---|---|---|---|
+| 1 | Polarnacht `#0B2E6B` | Polarnacht-Türkis `#063B3A` | Basalt `#2B1B1E` |
+| 2 | Fjord `#1E5FD1` | Fichte `#1F5C4F` | Lava `#8E1F2B` |
+| 3 | Gletscher `#3B8BF0` | Aurora `#14B8A6` | Glut `#E5484D` |
+| 4 | Himmel `#7CB8F7` | Flechte `#5FD3A6` | Magma `#F07A5A` |
+| 5 | Schnee `#CFE6FF` | Schimmer `#B8F5D8` | Asche `#EBD9D4` |
+| 6 (Heatmap) | Aurora `#14B8A6` | Glut `#E5484D` | Fjord `#1E5FD1` |
+| Akzent hell / dunkel | `#1E5FD1` / `#6FA8F5` | `#0F8F80` / `#3CCFB9` | `#B23A48` / `#F07A84` |
+| Bild, Label | 北極の山々 | 極地の空 | 火山の輝き |
 
-- Alle 30 Farben sind als Ordnerfarbe wählbar. `aurora` (Polarlicht-Türkis) ist zugleich die Heatmap-Farbe von Arctic Mountains. Standard für neue Ordner und „Allgemein“: `steel`/1.
+- Hintergrund- und Text-Rollen (Hintergrund, Flächen, `surfaceVariant`, Text, leere Heatmap-Zelle) sind in allen drei Themes gleich.
 - **Kontrast:** Die Text-/Icon-Farbe auf einer Ordnerfarbe bestimmt eine Helligkeitsberechnung (`needsDarkText`). Farben werden nie gesperrt.
-- Warnfarbe „überfällig“: `#F0A04B` (Bernstein), als Text auf hellem Grund `#B85C1E`. *Stand Code: „seit X Tagen überfällig“ ist noch Rot (siehe [PLAN.md](PLAN.md)).*
+- Warnfarbe „überfällig“: Arctic Mountains und Polar Skies `#F0A04B` (Bernstein), als Text auf hellem Grund `#B85C1E`; Volcanic Glow Gelb `#E8C547`, auf hellem Grund `#8A6D0B`. Fehlerfarbe in Volcanic Glow ein Orange-Rot, damit sie vom Akzent unterscheidbar bleibt. *Stand Code: „seit X Tagen überfällig“ ist noch Rot (siehe [PLAN.md](PLAN.md)).*
 - Hintergründe: Dark `#12161C`, Flächen/Zeilen `#1A2029`; Light `#F4F8FC`.
+- **App-Icon je Theme (optional):** Jedes Theme hat ein Launcher-Icon (gleicher Vordergrund, Hintergrund = abgedunkeltes Theme-Bild, adaptiv mit Monochrome-Ebene). Umschaltung per `activity-alias` im Manifest, genau einer ist aktiv. Schalter „App-Icon an Theme anpassen“ (Standard aus); bei aus immer das Arctic-Icon. Umgeschaltet wird erst, wenn die App in den Hintergrund geht; Fehler werden abgefangen. Intents, Widgets, Benachrichtigungen und Kachel adressieren `MainActivity` direkt und funktionieren mit jedem Alias; der App-Shortcut „Aufnahme“ bleibt erhalten.
 
 ## 2. Logik
 
@@ -168,7 +174,7 @@ Alle Endpunkte außer `/health` verlangen `Authorization: Bearer <Profil-Token>`
 | GET | `/profiles/me` | das Profil zum Token `{id, name}`; `401` bei unbekanntem Token. Kein Endpunkt legt Profile an |
 | GET | `/folders` | alle Ordner, nach `position` |
 | PUT | `/folders/order` | Reihenfolge setzen `{folder_ids: [..]}`: genau alle Ordner des Profils, jeder einmal, sonst `422`; `position` = Index, eine Transaktion; Antwort wie `GET /folders` |
-| POST | `/folders` | anlegen `{name, color_family, color_shade}` |
+| POST | `/folders` | anlegen `{name, color_slot, color_shade}` |
 | PATCH | `/folders/{id}` | Name, Farbe, Position ändern |
 | DELETE | `/folders/{id}?todos=move\|delete` | löschen; Standard `move` (Todos nach Allgemein); `409` bei Allgemein |
 | GET | `/todos?folder_id={id}` | sichtbare Todos eines Ordners |
@@ -301,7 +307,7 @@ Ist auf dem Gerät kein Token gespeichert, zeigt die App statt der Oberfläche e
 
 ### Einstellungen
 Kollabierende Titelleiste, Zurück-Pfeil, edge-to-edge. Zeilen mit einem Icon, Titel, Untertitel nur wenn nötig, keine Entwicklersprache. **Unterseiten:** Eine Zeile mit Titel, kurzer Zusammenfassung des Werts und Chevron öffnet eine Unterseite (gleiche Kopfzeile, Zurück-Pfeil oder Back-Geste); so bleibt die Hauptseite kurz. Gruppen:
-1. **Aussehen:** Farbthema als horizontale Kartengalerie (Foto, Name in Landessprache, Haken); „Hell | Dunkel“; Zeile „Heatmap ›“ (Unterseite).
+1. **Aussehen:** Farbthema als horizontale Kartengalerie (Foto, Name in Landessprache, Haken); Schalter „App-Icon an Theme anpassen“ (Hinweis: manche Launcher entfernen das Icon dabei vom Homescreen); „Hell | Dunkel“; Zeile „Heatmap ›“ (Unterseite).
 2. **Aufnahme:** „Text vor dem Speichern prüfen“, „Aufnahme im App-Icon-Menü“.
 3. **Tag & Fristen** („auf dem Server“): „Dringend ab N Tagen“ (−/+, 0–14, Live-Vorschau mit Datum); „Neuer Tag beginnt um“ (Stundenauswahl 0–23); „Zeitzone“ nur als Anzeige („Europe/Berlin (automatisch)“). Änderungen gelten sofort (Stepper nach kurzer Ruhe, ein Request) und werden bei Fehler zurückgesetzt, Meldung per Snackbar.
 4. **Benachrichtigungen ›** („nur auf diesem Gerät“, Unterseite; Zusammenfassung z. B. „4 aktiv · 9:00, 13:00, 20:00, 21:30“): je Typ Schalter + Uhrzeit (24 h), „Ordner für die Planung“. `POST_NOTIFICATIONS` wird beim Einschalten angefragt; bei Ablehnung ein Dialog mit Weg in die Systemeinstellungen.
@@ -320,6 +326,7 @@ Gemeinsam: Jede Info erscheint nur in einem Widget, keine Routinen-Ansicht, Glas
 | **Liste** | 3×2 bis 4×4 | Offene Todos eines Ordners ohne Dringende. Kopf „‹ Ordnername ›“ wechselt den Ordner (rundum). Zwei Seiten „Einmalig“ / „Wiederkehrend“ per Chevron unten mittig. Zeile: Abhak-Kreis + Text, Wichtig = Balken. Abhaken blendet sofort aus, bei Fehler kommt das Todo zurück. Tippen auf den Text öffnet die App im Ordner. Leer: „Nichts offen“. Konfiguration: Glas-Stil + Startordner. |
 | **Dringend** | 4×1 und 2×2 | `GET /todos/urgent`, pro Instanz „Alle Ordner“ oder ein Ordner. Zeile: Text (max. 2 Zeilen, größte Schrift), Ordnername in Ordnerfarbe, Deadline rechts („heute“, „noch 2 Tage“, „3 Tage überfällig“, überfällig in Warnfarbe). 4×1: dringendstes Todo + „+N“; 2×2: scrollbare Liste. Abhaken per Kreis. Tippen öffnet die App im Ordner des Todos. Leer: „Keine dringenden Todos“. |
 | **Heute \| Morgen** | 3×2 bis 4×4 | Eingeplante, **offene einmalige** Todos (`/todos/planned`), keine Routinen/Vorschläge. Kopf: „Heute“/„Morgen“ + Datum des logischen Tages; bei Heute „2 von 5“. Umschalten per Chevron (Seite pro Instanz gemerkt). Zeile wie im Listen-Widget, dazu Ordnername klein in Ordnerfarbe. Kreis = abhaken; Tippen auf Zeile oder Kopf öffnet die Fokus-Seite im passenden Modus. Leer: Heute „Nichts geplant – tippen zum Planen“ (alles erledigt: „Alles geschafft“), Morgen „Noch nichts für morgen“. Kurz nach `reset_hour` wechselt „Morgen“ von selbst zu „Heute“. |
+| **Heatmap** | 2×2, in der Breite ziehbar bis 4×2 | Dieselbe Erledigt-Heatmap wie auf der Fokus-Seite (Montag oben, heutige Woche rechts, Zukunftstage leer) mit den Farben des aktiven Themes und den Schwellen aus den Heatmap-Einstellungen. Die Zahl der Wochen-Spalten ergibt sich aus der tatsächlichen Breite (bei 2×2 mindestens 5 Wochen, breiter mehr), Monatskürzel über den Spalten, wenn Platz ist, Fußzeile „N erledigt“ für den sichtbaren Zeitraum. Daten: `GET /stats/completions?days=<sichtbare Tage>`. Bei Fehler letzter Stand mit „Stand HH:MM“, ohne Anmeldung „In Koe anmelden“. Aktualisiert nach jedem Abhaken, beim Tageswechsel, periodisch und bei Änderung von Theme oder Heatmap-Einstellungen. Tippen öffnet die Fokus-Seite. |
 
 **Glas-Stil:** „Weißes Glas“ oder „Schwarzes Glas“, pro Instanz, unabhängig vom App-Theme. Einfarbige, leicht transparente Fläche (kein Verlauf, kein Rand), Eckenradius wie System-Widgets. Das Mikrofon-Icon nutzt die Akzentfarbe des aktiven Themes (hell auf Weiß, dunkel auf Schwarz). Die Vorschau in der Widget-Auswahl ist statisch.
 

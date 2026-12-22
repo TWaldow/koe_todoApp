@@ -27,7 +27,7 @@ import androidx.work.WorkerParameters
 import retrofit2.HttpException
 import java.util.concurrent.TimeUnit
 
-// Letzter erfolgreicher Stand der Daten-Widgets (Fokus, Liste, Dringend) und das automatische
+// Letzter erfolgreicher Stand der Daten-Widgets (Fokus, Liste, Dringend, Heatmap) und das automatische
 // Nachladen, wenn das Backend nicht erreichbar war (siehe ARCHITECTURE.md, "Widgets").
 
 /**
@@ -181,21 +181,44 @@ internal object WidgetCache {
             }.getOrNull()
         }
 
+    // --- Heatmap -------------------------------------------------------------------------
+
+    @Serializable
+    private class HeatmapDto(val counts: Map<String, Int>, val today: String)
+
+    private const val HEATMAP_KEY = "heatmap"
+
+    fun putHeatmap(context: Context, tag: Int, data: HeatmapData.Loaded) = write(
+        context, HEATMAP_KEY, tag, HeatmapDto.serializer(),
+        HeatmapDto(data.counts.mapKeys { it.key.toString() }, data.today.toString()),
+    )
+
+    fun heatmap(context: Context): HeatmapData.Loaded? =
+        read(context, HEATMAP_KEY, HeatmapDto.serializer())?.let { (dto, savedAt) ->
+            runCatching {
+                HeatmapData.Loaded(
+                    counts = dto.counts.mapKeys { LocalDate.parse(it.key) },
+                    today = LocalDate.parse(dto.today),
+                    staleSince = savedAt,
+                )
+            }.getOrNull()
+        }
+
     // --- Modelle -------------------------------------------------------------------------
 
     @Serializable
     private class FolderDto(
         val id: Int,
         val name: String,
-        val colorFamily: String,
+        val colorSlot: Int,
         val colorShade: Int,
         val isSystem: Boolean,
         val position: Int,
     ) {
-        fun toModel() = Folder(id, name, colorFamily, colorShade, isSystem, position)
+        fun toModel() = Folder(id, name, colorSlot, colorShade, isSystem, position)
 
         companion object {
-            fun of(f: Folder) = FolderDto(f.id, f.name, f.colorFamily, f.colorShade, f.isSystem, f.position)
+            fun of(f: Folder) = FolderDto(f.id, f.name, f.colorSlot, f.colorShade, f.isSystem, f.position)
         }
     }
 

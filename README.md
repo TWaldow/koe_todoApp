@@ -100,9 +100,12 @@ Jedes Gerät/jede Person hat ein Profil mit eigenen Ordnern und Todos; es gibt k
 docker compose exec backend python -m app.admin create-profile "Name"   # Profil + „Allgemein“; gibt den Token EINMAL aus
 docker compose exec backend python -m app.admin list-profiles
 docker compose exec backend python -m app.admin rotate-token "Name"     # neuer Token, der alte ist sofort ungültig
+docker compose exec backend python -m app.admin seed-demo [--name Demo] [--reset]   # Demo-Profil für Screenshots
 ```
 
 Den Token trägt die Person in der App unter „Profil-Code eingeben“ ein.
+
+`seed-demo` legt das Profil „Demo“ an (falls es fehlt; Token wird einmal ausgegeben) und füllt es mit Beispieldaten: 6 Ordner, rund 30 Todos (Routinen, Fristen, Heute/Morgen-Planung) und eine Erledigt-Historie der letzten 13 Wochen. Alle Datumswerte hängen am heutigen logischen Tag. Hat das Profil schon Daten, bricht der Befehl ab; mit `--reset` werden nur Ordner, Todos und Erledigungen dieses Profils ersetzt, andere Profile bleiben unberührt.
 
 **Nach dem Update auf v0.5.0:** Die Migration 0002 macht den bisherigen `API_TOKEN` zum Token des Profils „Terry“ und ordnet alle vorhandenen Daten zu. Den eigenen Token einmal in der App eingeben; auf dem Pi abrufbar per `grep API_TOKEN backend/.env`.
 

@@ -51,6 +51,7 @@ import com.twaldow.koe.data.settings.WidgetSettings
 import com.twaldow.koe.domain.model.PlanDay
 import com.twaldow.koe.domain.model.Todo
 import com.twaldow.koe.ui.theme.KoeThemeDefinition
+import com.twaldow.koe.ui.theme.colorHexIn
 
 /**
  * Fokus-Widget "Heute | Morgen" (spec-v1.md §4 "Widgets"): die eingeplanten, offenen einmaligen
@@ -220,7 +221,7 @@ private fun FocusRow(
             GlanceModifier
                 .width(3.dp)
                 .height(28.dp)
-                .background(ColorProvider(if (todo.important && folder != null) hex(folder.colorHex) else Color.Transparent)),
+                .background(ColorProvider(if (todo.important && folder != null) hex(folder.colorHexIn(p.theme)) else Color.Transparent)),
         )
         CheckCircle(
             // Cache-Stand: nicht abhaken (Server evtl. nicht erreichbar), Tippen öffnet die App.

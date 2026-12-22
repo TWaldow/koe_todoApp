@@ -84,6 +84,7 @@ import com.twaldow.koe.BuildConfig
 import com.twaldow.koe.data.settings.HeatmapSettings
 import com.twaldow.koe.data.settings.LabSettings
 import com.twaldow.koe.data.settings.ShortcutSettings
+import com.twaldow.koe.data.settings.ThemeSettings
 import com.twaldow.koe.data.settings.VoiceSettings
 import com.twaldow.koe.data.settings.WidgetSettings
 import com.twaldow.koe.ui.common.DevBadge
@@ -101,6 +102,7 @@ import androidx.core.content.ContextCompat
 import com.twaldow.koe.widget.RecordTileService
 import com.twaldow.koe.widget.RecordWidgetReceiver
 import com.twaldow.koe.widget.FocusWidgetReceiver
+import com.twaldow.koe.widget.HeatmapWidgetReceiver
 import com.twaldow.koe.widget.ListWidgetReceiver
 import com.twaldow.koe.widget.UrgentWidgetReceiver
 import java.time.LocalDate
@@ -142,6 +144,7 @@ fun SettingsScreen(
     var editBeforeSaving by remember { mutableStateOf(VoiceSettings.isEditAfterRecordingEnabled(context)) }
     var recordShortcutEnabled by remember { mutableStateOf(ShortcutSettings.isRecordShortcutEnabled(context)) }
     var backgroundBlurEnabled by remember { mutableStateOf(WidgetSettings.isBackgroundBlurEnabled(context)) }
+    var iconFollowsTheme by remember { mutableStateOf(ThemeSettings.isIconFollowsThemeBlocking(context)) }
     var labUnlocked by remember { mutableStateOf(LabSettings.isUnlocked(context)) }
     var showHourPicker by remember { mutableStateOf(false) }
     var showSwitchProfileDialog by remember { mutableStateOf(false) }
@@ -207,6 +210,16 @@ fun SettingsScreen(
                         )
                     }
                 }
+                SwitchRow(
+                    icon = Icons.Filled.Star,
+                    title = "App-Icon an Theme anpassen",
+                    subtitle = "Wechselt, sobald die App im Hintergrund ist. Manche Launcher entfernen das Icon dabei vom Homescreen.",
+                    checked = iconFollowsTheme,
+                    onCheckedChange = {
+                        iconFollowsTheme = it
+                        scope.launch { ThemeSettings.setIconFollowsTheme(context, it) }
+                    },
+                )
                 SegmentedRow(
                     icon = DARK_MODE_ICON,
                     title = "Darstellung",
@@ -555,6 +568,12 @@ private fun WidgetSheet(onDismiss: () -> Unit, onPick: (Class<*>) -> Unit) {
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 leadingContent = { Icon(Icons.Filled.Star, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                 headlineContent = { Text("Heute", style = MaterialTheme.typography.titleMedium) },
+            )
+            ListItem(
+                modifier = Modifier.clickable { onPick(HeatmapWidgetReceiver::class.java) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                leadingContent = { Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                headlineContent = { Text("Heatmap", style = MaterialTheme.typography.titleMedium) },
             )
         }
     }

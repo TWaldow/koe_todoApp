@@ -3,7 +3,7 @@ from datetime import date, datetime, time
 from sqlalchemy import CheckConstraint, DateTime, Enum as SAEnum, ForeignKey, Index, String, Text, UniqueConstraint, func, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.color_palette import DEFAULT_COLOR_FAMILY, DEFAULT_COLOR_SHADE, FAMILIES
+from app.color_palette import DEFAULT_COLOR_SHADE, DEFAULT_COLOR_SLOT, SHADE_COUNT, SLOT_COUNT
 from app.database import Base
 from app.enums import DueType, Recurrence
 
@@ -32,9 +32,9 @@ class Folder(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     profile_id: Mapped[int] = mapped_column(ForeignKey("profiles.id"))
     name: Mapped[str] = mapped_column(String(100))
-    # Palettenverweis statt Hex-Wert (siehe app/color_palette.py) - die App löst ihn je Theme
+    # Farb-Platz (1-6) + Stufe (1-5) statt Hex-Wert - die App löst sie je Theme
     # in einen Hex-Wert auf.
-    color_family: Mapped[str] = mapped_column(String(16), default=DEFAULT_COLOR_FAMILY)
+    color_slot: Mapped[int] = mapped_column(default=DEFAULT_COLOR_SLOT)
     color_shade: Mapped[int] = mapped_column(default=DEFAULT_COLOR_SHADE)
     is_system: Mapped[bool] = mapped_column(default=False)
     position: Mapped[int] = mapped_column(default=0)
@@ -47,11 +47,8 @@ class Folder(Base):
     __table_args__ = (
         UniqueConstraint("profile_id", "name", name="folder_name_unique_per_profile"),
         CheckConstraint("name <> ''", name="folder_name_not_empty"),
-        CheckConstraint(
-            "color_family IN (" + ", ".join(f"'{f}'" for f in FAMILIES) + ")",
-            name="folder_color_family_valid",
-        ),
-        CheckConstraint("color_shade BETWEEN 1 AND 5", name="folder_color_shade_range"),
+        CheckConstraint(f"color_slot BETWEEN 1 AND {SLOT_COUNT}", name="folder_color_slot_range"),
+        CheckConstraint(f"color_shade BETWEEN 1 AND {SHADE_COUNT}", name="folder_color_shade_range"),
     )
 
 

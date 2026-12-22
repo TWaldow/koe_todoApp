@@ -32,13 +32,53 @@
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.Koe"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Launcher-Einstiege: genau ein Alias ist aktiv (Standard: Arctic). Welcher, steuert
+             AppIconSwitcher, sobald die App im Hintergrund ist (Einstellung "App-Icon an Theme
+             anpassen"). Alle Aliase zeigen auf MainActivity; Intents, Widgets und Benachrichtigungen
+             adressieren MainActivity direkt und funktionieren daher mit jedem Alias. -->
+        <activity-alias
+            android:name=".ArcticIcon"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".PolarSkiesIcon"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_polar_skies"
+            android:roundIcon="@mipmap/ic_launcher_polar_skies_round"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".VolcanicGlowIcon"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_volcanic_glow"
+            android:roundIcon="@mipmap/ic_launcher_volcanic_glow_round"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Aufnahme-Screen fuer Widget und App-Shortcut (spec-v1.md §4): eigener Task,
              nicht in den Recents, nur eine Instanz. -->
@@ -150,6 +190,27 @@
                 android:resource="@xml/focus_widget_info" />
         </receiver>
 
+
+        <activity
+            android:name=".widget.config.HeatmapWidgetConfigActivity"
+            android:exported="true"
+            android:label="Heatmap-Widget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".widget.HeatmapWidgetReceiver"
+            android:exported="true"
+            android:label="Heatmap">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/heatmap_widget_info" />
+        </receiver>
         <!-- Button "Erledigt" der Dringend-Benachrichtigungen (spec-v1.md §4 "Benachrichtigungen"). -->
         <receiver
             android:name=".notifications.NotificationActionReceiver"

@@ -30,17 +30,27 @@ data class ThemeRoles(
 )
 
 /**
- * Ein wechselbares Farbthema: Name, die genutzten [ColorFamily]s und je eine [ThemeRoles] für
- * Hell/Dunkel. Weitere Themes sind einfach neue Einträge in [KoeThemes] - nicht jedes Theme
- * muss alle Familien nutzen, ungenutzte bleiben für spätere Themes frei.
+ * Ein wechselbares Farbthema: Name, die 6 Farb-Plätze ([slots]) und je eine [ThemeRoles] für
+ * Hell/Dunkel. Weitere Themes sind einfach neue Einträge in [KoeThemes].
  */
 data class KoeThemeDefinition(
     val name: String,
-    val families: List<ColorFamily>,
+    /** Genau 6 Familien (Platz 1-6), alle als Ordnerfarbe wählbar; Platz 6 ist zugleich die
+     * Heatmap-Farbe. Ordner speichern nur Platz + Stufe (spec-v1.md §1 "Farb-Plätze"). */
+    val slots: List<ColorFamily>,
     val light: ThemeRoles,
     val dark: ThemeRoles,
     /** Hintergrundbild + leicht sichtbarer Name in Landessprache für den Theme-Button in den
      * Einstellungen (spec-v1.md §4 "Einstellungen"). Optional, falls ein Theme (noch) keins hat. */
     val imageRes: Int? = null,
     val nativeLabel: String? = null,
-)
+    /** Name des Launcher-Aliases im Manifest (siehe [com.twaldow.koe.util.AppIconSwitcher]). */
+    val iconAlias: String,
+) {
+    init {
+        require(slots.size == 6) { "Ein Theme braucht genau 6 Farb-Plätze" }
+    }
+
+    /** Familie auf Platz [slot] (1-6); ungültige Plätze fallen auf Platz 3 zurück. */
+    fun family(slot: Int): ColorFamily = slots[(if (slot in 1..6) slot else 3) - 1]
+}
