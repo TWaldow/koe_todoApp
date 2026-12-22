@@ -78,6 +78,8 @@ Prüfen: `curl http://<magicdns-name>:8000/health` (dev: `:8001`) liefert `{"sta
 
 **Prod-Daten nach Dev kopieren** (Migrationen vor einem Release testen): `bash ~/koe-dev/scripts/copy_prod_to_dev.sh`. Es liest Prod nur (`pg_dump`), fragt vor dem Überschreiben nach, leert die Dev-DB, spielt den Dump ein und startet das Dev-Backend neu (dabei läuft die Migration).
 
+**Migrationen: Schema prüfen:** `docker compose exec backend python -m app.schema_check` vergleicht die Datenbank mit den Modellen (fehlende Tabellen, Spalten, Constraints, Indizes, auch Check-Constraints) und beendet sich mit Exit-Code 1, wenn etwas abweicht. Wichtig bei Datenbanken aus der Zeit vor Alembic, deren Constraints fehlen können.
+
 #### Dozzle (Logs) über Tailscale
 
 Dozzle läuft nur mit dem Compose-Profil `logs` (`COMPOSE_PROFILES=logs`, nur in der Prod-`.env`) und sieht ohnehin alle Container des Pis, auch die der Dev-Umgebung. Es lauscht nur auf `127.0.0.1:8080` des Pis (nicht im LAN erreichbar) und läuft ohne Anmeldung, der Schutz ist allein die Tailscale-ACL. Im Tailnet wird es per `tailscale serve` (HTTPS über MagicDNS) veröffentlicht. Voraussetzung im Tailscale-Admin: MagicDNS und HTTPS-Zertifikate aktiv; Tailscale-Version mit `tailscale version` prüfen (Befehl unten gilt ab 1.52).
