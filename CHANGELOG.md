@@ -4,7 +4,7 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe docs/CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
-## v0.6.0 (in Arbeit)
+## v0.5.4 (in Arbeit)
 
 > **Hinweis zum Update:** Pi-Deploy nötig (Migration `0005`). Vorher ein Backup der Datenbank (`pg_dump`), danach `docker compose exec backend python -m app.schema_check` (Exit-Code 0 erwartet). Die App muss neu installiert werden.
 

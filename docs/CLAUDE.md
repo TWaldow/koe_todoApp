@@ -11,7 +11,7 @@ Persönliche, ADHS-freundliche Sprach-Todo-App für Android (Kotlin + Jetpack Co
 
 ## Aktueller Stand
 
-- Version v0.5.3 (released, Tag `v0.5.3`); auf `dev`: v0.6.0 in Arbeit (Themes, Farb-Plätze, App-Icon je Theme). Nächster Schritt: siehe PLAN.md.
+- Version v0.5.3 (released, Tag `v0.5.3`); auf `dev`: v0.5.4 in Arbeit (Themes, Farb-Plätze, App-Icon je Theme). Nächster Schritt: siehe PLAN.md.
 - Fertig: Backend, App (Ordner, Todos, Sprache), Widgets (Aufnahme, Liste, Dringend, Heute|Morgen), Quick-Panel-Kachel (Aufnahme vom Sperrbildschirm), lokale Benachrichtigungen, Fokus-Ansicht Heute/Morgen.
 - Pi-Deploy nötig, wenn das Backend geändert wurde (v0.4.1: `/todos/suggestions`, `/todos/open`, `carried_over`).
 - Offen: Überfällig-Label noch Rot statt Warnfarbe; `question`-Rückfrage von Haiku nicht umgesetzt.
@@ -20,7 +20,7 @@ Persönliche, ADHS-freundliche Sprach-Todo-App für Android (Kotlin + Jetpack Co
 ## Versionierung
 
 - Einzige Quelle: `VERSION` im Repo-Root (z. B. `0.4.1`, ohne „v“). Android und Backend lesen sie, siehe [ARCHITECTURE.md](ARCHITECTURE.md#2-infrastruktur).
-- SemVer: neuer Feature-Block → MINOR, Fixes und Kleines → PATCH. Ohne genannte Nummer wird PATCH erhöht.
+- Jedes Release erhöht nur PATCH, z. B. 0.5.3 → 0.5.4 → … → 0.5.300; MINOR/MAJOR ausschließlich auf ausdrückliche Anweisung von Terry.
 
 **Regel bei JEDEM Merge/Push auf `main`:**
 1. `VERSION` erhöhen.

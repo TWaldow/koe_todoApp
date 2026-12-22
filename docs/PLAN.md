@@ -14,7 +14,7 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 
 ## Als Nächstes
 
-- **v0.6.0 (in Arbeit, auf `dev` zum Testen):** drei Themes (Arctic Mountains neu, Polar Skies, Volcanic Glow), Farb-Plätze statt Familien (Migration `0005`), App-Icon je Theme (optional). Pi-Deploy nötig.
+- **v0.5.4 (in Arbeit, auf `dev` zum Testen):** drei Themes (Arctic Mountains neu, Polar Skies, Volcanic Glow), Farb-Plätze statt Familien (Migration `0005`), App-Icon je Theme (optional). Pi-Deploy nötig.
 - Überfällig-Label auf die Theme-Warnfarbe (Bernstein) umstellen; der Code färbt noch Rot (`overdueLabelColorHex`).
 - Haiku-`question`: Rückfrage im Backend auslösen und in der UI beantwortbar machen (das Backend setzt `question` bisher nie, TODO in `voice.py`).
 - Sperrbildschirm-Aufnahme (Kachel, Keyguard-Widget, Ergebnis-Benachrichtigung).
@@ -32,7 +32,7 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 - Wochenbalken und Heatmap als Widget (die Historie in `completions` gibt es schon; nutzen ungenutzte Palettenfarben).
 - „Nächster Termin“-Widget (gekoppelt an das Kalender-Feature).
 - Akzentfarbe wählbar.
-- Seitentaste: per `activity-alias` (seit v0.6.0 gibt es Launcher-Aliase je Theme, siehe ARCHITECTURE) als Ziel für „Doppeltippen → App öffnen“ (Samsung), siehe unten „Aufnahme per Geste“.
+- Seitentaste: per `activity-alias` (seit v0.5.4 gibt es Launcher-Aliase je Theme, siehe ARCHITECTURE) als Ziel für „Doppeltippen → App öffnen“ (Samsung), siehe unten „Aufnahme per Geste“.
 - DB-Backup per Cron; Tests ausbauen.
 - Teilen des Aufnahme-Buttons an Ort und Stelle (nebeneinander).
 - Ordner-Reihenfolge per Ziehen (jetzt in v0.5.0, siehe „Als Nächstes“).
