@@ -4,6 +4,17 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe docs/CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.5.1 – 2026-12-22
+
+> **Hinweis zum Update:** kein Pi-Deploy nötig (Backend unverändert), nur die App neu installieren.
+
+### Geändert
+- **Heatmap-Farben aus einer Theme-Grundfarbe:** Statt vier fester Farben je Modus hat jedes Theme nur noch eine Grundfarbe (`heatmapBase`, bei Arctic Mountains das Eisblau `#C1E8FF`); die vier Stufen werden daraus berechnet (gleicher Farbton, nur dunkler). Hellmodus: Stufe 1 = Grundfarbe, Stufe 4 am dunkelsten; Dunkelmodus umgekehrt.
+- **Legende:** unter der Heatmap auf der Fokus-Seite zeigt „Weniger ▢▢▢▢▢ Mehr“ die leere Zelle und die vier Stufen. Die Heatmap-Einstellungen nutzen dieselbe Farbberechnung.
+
+### Intern
+- Neues Skript `scripts/build_apk.ps1` (baut `assembleProdDebug`, legt `releases/Koe-<VERSION>.apk` ab); `backend/backups/` und `releases/` sind gitignored.
+
 ## v0.5.0 – 2026-12-22
 
 > **Hinweis zum Update**
