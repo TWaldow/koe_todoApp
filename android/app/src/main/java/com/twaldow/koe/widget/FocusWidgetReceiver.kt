@@ -63,6 +63,7 @@ class FocusRolloverWorker(context: Context, params: WorkerParameters) : Coroutin
         // Zuerst neu planen: auch ein Fehlschlag unten unterbricht die Kette nicht.
         FocusRollover.enqueue(applicationContext, 1 - FocusRollover.slotOf(this))
         runCatching { FocusWidget().reloadAll(applicationContext) }
+        runCatching { HeatmapWidget().reloadAll(applicationContext) }
         return Result.success()
     }
 }

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vorschau in der Widget-Auswahl: Glas-Fläche (Standard "Weißes Glas") mit angedeuteter
+     Heatmap (7 Zeilen x 9 Spalten) und Fußzeile. Statisch. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/widget_glass_white" />
+    <item android:left="16dp" android:top="24dp" android:right="170dp" android:bottom="162dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="16dp" android:top="42dp" android:right="170dp" android:bottom="144dp"><shape android:shape="rectangle"><solid android:color="#3EC6B7" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="16dp" android:top="60dp" android:right="170dp" android:bottom="126dp"><shape android:shape="rectangle"><solid android:color="#9DE2DA" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="16dp" android:top="78dp" android:right="170dp" android:bottom="108dp"><shape android:shape="rectangle"><solid android:color="#14B8A6" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="16dp" android:top="96dp" android:right="170dp" android:bottom="90dp"><shape android:shape="rectangle"><solid android:color="#6DD4C8" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="16dp" android:top="114dp" android:right="170dp" android:bottom="72dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="16dp" android:top="132dp" android:right="170dp" android:bottom="54dp"><shape android:shape="rectangle"><solid android:color="#3EC6B7" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="34dp" android:top="24dp" android:right="152dp" android:bottom="162dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="34dp" android:top="42dp" android:right="152dp" android:bottom="144dp"><shape android:shape="rectangle"><solid android:color="#14B8A6" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="34dp" android:top="60dp" android:right="152dp" android:bottom="126dp"><shape android:shape="rectangle"><solid android:color="#3EC6B7" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="34dp" android:top="78dp" android:right="152dp" android:bottom="108dp"><shape android:shape="rectangle"><solid android:color="#6DD4C8" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="34dp" android:top="96dp" android:right="152dp" android:bottom="90dp"><shape android:shape="rectangle"><solid android:color="#9DE2DA" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="34dp" android:top="114dp" android:right="152dp" android:bottom="72dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="34dp" android:top="132dp" android:right="152dp" android:bottom="54dp"><shape android:shape="rectangle"><solid android:color="#14B8A6" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="52dp" android:top="24dp" android:right="134dp" android:bottom="162dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="52dp" android:top="42dp" android:right="134dp" android:bottom="144dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="52dp" android:top="60dp" android:right="134dp" android:bottom="126dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="52dp" android:top="78dp" android:right="134dp" android:bottom="108dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="52dp" android:top="96dp" android:right="134dp" android:bottom="90dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="52dp" android:top="114dp" android:right="134dp" android:bottom="72dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="52dp" android:top="132dp" android:right="134dp" android:bottom="54dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="70dp" android:top="24dp" android:right="116dp" android:bottom="162dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="70dp" android:top="42dp" android:right="116dp" android:bottom="144dp"><shape android:shape="rectangle"><solid android:color="#9DE2DA" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="70dp" android:top="60dp" android:right="116dp" android:bottom="126dp"><shape android:shape="rectangle"><solid android:color="#6DD4C8" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="70dp" android:top="78dp" android:right="116dp" android:bottom="108dp"><shape android:shape="rectangle"><solid android:color="#3EC6B7" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="70dp" android:top="96dp" android:right="116dp" android:bottom="90dp"><shape android:shape="rectangle"><solid android:color="#14B8A6" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="70dp" android:top="114dp" android:right="116dp" android:bottom="72dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="70dp" android:top="132dp" android:right="116dp" android:bottom="54dp"><shape android:shape="rectangle"><solid android:color="#9DE2DA" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="88dp" android:top="24dp" android:right="98dp" android:bottom="162dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="88dp" android:top="42dp" android:right="98dp" android:bottom="144dp"><shape android:shape="rectangle"><solid android:color="#6DD4C8" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="88dp" android:top="60dp" android:right="98dp" android:bottom="126dp"><shape android:shape="rectangle"><solid android:color="#14B8A6" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="88dp" android:top="78dp" android:right="98dp" android:bottom="108dp"><shape android:shape="rectangle"><solid android:color="#9DE2DA" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="88dp" android:top="96dp" android:right="98dp" android:bottom="90dp"><shape android:shape="rectangle"><solid android:color="#3EC6B7" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="88dp" android:top="114dp" android:right="98dp" android:bottom="72dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="88dp" android:top="132dp" android:right="98dp" android:bottom="54dp"><shape android:shape="rectangle"><solid android:color="#6DD4C8" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="106dp" android:top="24dp" android:right="80dp" android:bottom="162dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="106dp" android:top="42dp" android:right="80dp" android:bottom="144dp"><shape android:shape="rectangle"><solid android:color="#3EC6B7" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="106dp" android:top="60dp" android:right="80dp" android:bottom="126dp"><shape android:shape="rectangle"><solid android:color="#9DE2DA" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="106dp" android:top="78dp" android:right="80dp" android:bottom="108dp"><shape android:shape="rectangle"><solid android:color="#14B8A6" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="106dp" android:top="96dp" android:right="80dp" android:bottom="90dp"><shape android:shape="rectangle"><solid android:color="#6DD4C8" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="106dp" android:top="114dp" android:right="80dp" android:bottom="72dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="106dp" android:top="132dp" android:right="80dp" android:bottom="54dp"><shape android:shape="rectangle"><solid android:color="#3EC6B7" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="124dp" android:top="24dp" android:right="62dp" android:bottom="162dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="124dp" android:top="42dp" android:right="62dp" android:bottom="144dp"><shape android:shape="rectangle"><solid android:color="#14B8A6" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="124dp" android:top="60dp" android:right="62dp" android:bottom="126dp"><shape android:shape="rectangle"><solid android:color="#3EC6B7" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="124dp" android:top="78dp" android:right="62dp" android:bottom="108dp"><shape android:shape="rectangle"><solid android:color="#6DD4C8" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="124dp" android:top="96dp" android:right="62dp" android:bottom="90dp"><shape android:shape="rectangle"><solid android:color="#9DE2DA" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="124dp" android:top="114dp" android:right="62dp" android:bottom="72dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="124dp" android:top="132dp" android:right="62dp" android:bottom="54dp"><shape android:shape="rectangle"><solid android:color="#14B8A6" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="142dp" android:top="24dp" android:right="44dp" android:bottom="162dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="142dp" android:top="42dp" android:right="44dp" android:bottom="144dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="142dp" android:top="60dp" android:right="44dp" android:bottom="126dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="142dp" android:top="78dp" android:right="44dp" android:bottom="108dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="142dp" android:top="96dp" android:right="44dp" android:bottom="90dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="142dp" android:top="114dp" android:right="44dp" android:bottom="72dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="142dp" android:top="132dp" android:right="44dp" android:bottom="54dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="160dp" android:top="24dp" android:right="26dp" android:bottom="162dp"><shape android:shape="rectangle"><solid android:color="#E1E9F1" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="160dp" android:top="42dp" android:right="26dp" android:bottom="144dp"><shape android:shape="rectangle"><solid android:color="#9DE2DA" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="160dp" android:top="60dp" android:right="26dp" android:bottom="126dp"><shape android:shape="rectangle"><solid android:color="#6DD4C8" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="160dp" android:top="78dp" android:right="26dp" android:bottom="108dp"><shape android:shape="rectangle"><solid android:color="#3EC6B7" /><corners android:radius="3dp" /></shape></item>
+    <item android:left="16dp" android:top="170dp" android:right="120dp" android:bottom="14dp">
+        <shape android:shape="rectangle"><solid android:color="#996A7078" /><corners android:radius="3dp" /></shape>
+    </item>
+</layer-list>

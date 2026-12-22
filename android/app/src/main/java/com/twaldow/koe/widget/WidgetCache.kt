@@ -27,7 +27,7 @@ import androidx.work.WorkerParameters
 import retrofit2.HttpException
 import java.util.concurrent.TimeUnit
 
-// Letzter erfolgreicher Stand der Daten-Widgets (Fokus, Liste, Dringend) und das automatische
+// Letzter erfolgreicher Stand der Daten-Widgets (Fokus, Liste, Dringend, Heatmap) und das automatische
 // Nachladen, wenn das Backend nicht erreichbar war (siehe ARCHITECTURE.md, "Widgets").
 
 /**
@@ -176,6 +176,29 @@ internal object WidgetCache {
                 UrgentData.Loaded(
                     folder = dto.folder?.toModel(),
                     items = dto.items.map { UrgentItem(it.todo.toModel(), it.folder.toModel()) },
+                    staleSince = savedAt,
+                )
+            }.getOrNull()
+        }
+
+    // --- Heatmap -------------------------------------------------------------------------
+
+    @Serializable
+    private class HeatmapDto(val counts: Map<String, Int>, val today: String)
+
+    private const val HEATMAP_KEY = "heatmap"
+
+    fun putHeatmap(context: Context, tag: Int, data: HeatmapData.Loaded) = write(
+        context, HEATMAP_KEY, tag, HeatmapDto.serializer(),
+        HeatmapDto(data.counts.mapKeys { it.key.toString() }, data.today.toString()),
+    )
+
+    fun heatmap(context: Context): HeatmapData.Loaded? =
+        read(context, HEATMAP_KEY, HeatmapDto.serializer())?.let { (dto, savedAt) ->
+            runCatching {
+                HeatmapData.Loaded(
+                    counts = dto.counts.mapKeys { LocalDate.parse(it.key) },
+                    today = LocalDate.parse(dto.today),
                     staleSince = savedAt,
                 )
             }.getOrNull()

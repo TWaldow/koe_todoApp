@@ -190,6 +190,27 @@
                 android:resource="@xml/focus_widget_info" />
         </receiver>
 
+
+        <activity
+            android:name=".widget.config.HeatmapWidgetConfigActivity"
+            android:exported="true"
+            android:label="Heatmap-Widget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".widget.HeatmapWidgetReceiver"
+            android:exported="true"
+            android:label="Heatmap">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/heatmap_widget_info" />
+        </receiver>
         <!-- Button "Erledigt" der Dringend-Benachrichtigungen (spec-v1.md §4 "Benachrichtigungen"). -->
         <receiver
             android:name=".notifications.NotificationActionReceiver"

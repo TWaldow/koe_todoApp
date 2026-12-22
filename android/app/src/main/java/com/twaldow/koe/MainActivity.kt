@@ -160,7 +160,10 @@ class MainActivity : ComponentActivity() {
                             selectedTheme = selectedTheme,
                             onThemeChange = { theme ->
                                 selectedTheme = theme
-                                themeScope.launch { ThemeSettings.setSelectedTheme(context, theme) }
+                                themeScope.launch {
+                                    ThemeSettings.setSelectedTheme(context, theme)
+                                    WidgetRefresh.all(context)
+                                }
                             },
                         )
                     }
