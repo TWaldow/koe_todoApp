@@ -17,6 +17,12 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 - Überfällig-Label auf die Theme-Warnfarbe (Bernstein) umstellen; der Code färbt noch Rot (`overdueLabelColorHex`).
 - Haiku-`question`: Rückfrage im Backend auslösen und in der UI beantwortbar machen (das Backend setzt `question` bisher nie, TODO in `voice.py`).
 - Sperrbildschirm-Aufnahme (Kachel, Keyguard-Widget, Ergebnis-Benachrichtigung).
+- **v0.5.0** (in dieser Reihenfolge):
+  1. Umgebungen (prod/dev) + Alembic.
+  2. Profile pro Gerät: Token pro Profil, Admin-Skript, Profilname in den Einstellungen, Ordnername eindeutig pro Profil, eigenes „Allgemein“ je Profil, Voice-Kontext nur aus dem eigenen Profil. Bestehende Daten und bisheriger Token → Terrys Profil.
+  3. Tabelle `completions` + Heatmap unter dem Heute/Morgen-Toggle: letzte 3 Monate, pro Profil, Stufen 0 leer (neutraler Ton) / 1–2 / 3–4 / 5 / 6+ in ICE-Abstufungen; später auch als Widget.
+  4. Ordner-Reihenfolge per Ziehen in der Ordnerverwaltung (`position` existiert bereits).
+  5. Heute-Todos auf dem Sperrbildschirm: erst Recherche-Spike, Rückfall: ruhige Dauer-Benachrichtigung.
 
 ## Geplant
 
@@ -26,7 +32,7 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 - Seitentaste: per `activity-alias` als Ziel für „Doppeltippen → App öffnen“ (Samsung), siehe unten „Aufnahme per Geste“.
 - DB-Backup per Cron; Tests ausbauen.
 - Teilen des Aufnahme-Buttons an Ort und Stelle (nebeneinander).
-- Ordner-Reihenfolge per Ziehen.
+- Ordner-Reihenfolge per Ziehen (jetzt in v0.5.0, siehe „Als Nächstes“).
 - Erledigt-Archiv mit Wiederherstellen.
 - Offline: Spracheingabe lokal parken und senden, sobald das Backend wieder erreichbar ist (oder ganz lokale Speicherung mit Sync).
 - „Neu“-Markierung für neue Todos und Ordner (offen: wann gilt ein Todo als gesehen?).
@@ -35,6 +41,9 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 - Popup mit Kategorie-Buttons, wenn die KI unsicher ist (dieselbe Idee wie die `question`-Rückfrage).
 
 ## Geparkt
+
+### Beschreibung pro Todo
+- Optionales Beschreibungsfeld je Todo, von Haiku aus der Sprachaufnahme befüllt, wenn genug Informationen da sind. Grundlage für Benachrichtigungen und den Assistenten-Charakter.
 
 ### Termine / Kalender (Stand 14.12.2026)
 - Termine gehören in den Kalender, nicht in die Todo-Liste. Keine eigene Termin-Liste in Koe.

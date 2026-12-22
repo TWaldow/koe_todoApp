@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import com.twaldow.koe.ui.common.DevBadge
 import com.twaldow.koe.ui.common.hubEnter
 import com.twaldow.koe.ui.common.hubExit
 import com.twaldow.koe.ui.common.listPlacementSpec
@@ -774,6 +775,7 @@ private fun NavigationHub(
                 )
                 Spacer(Modifier.width(12.dp))
                 Text("Einstellungen", color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                DevBadge(Modifier.padding(end = 12.dp))
                 Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

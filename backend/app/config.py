@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,6 +10,8 @@ class EnvSettings(BaseSettings): #liest die .env-Datei und
     test_database_url: str = ""
     api_token: str
     anthropic_api_key: str = ""
+    # Umgebung dieses Backends (prod = main, dev = Branch dev), siehe docs/ARCHITECTURE.md.
+    koe_env: Literal["prod", "dev"] = "prod"
 
 
 env = EnvSettings()

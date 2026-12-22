@@ -119,6 +119,8 @@ fun ValueRow(
     subtitle: String? = null,
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     leadingOverride: (@Composable () -> Unit)? = null,
+    /** Optionaler Zusatz vor dem Wert/Pfeil, z. B. das DEV-Badge. */
+    trailingExtra: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     showChevron: Boolean = onClick != null,
 ) {
@@ -128,9 +130,10 @@ fun ValueRow(
         leadingContent = leadingOverride ?: { RowIcon(icon) },
         headlineContent = { RowTitle(title) },
         supportingContent = subtitle?.let { { RowSubtitle(it, subtitleColor) } },
-        trailingContent = if (value != null || showChevron) {
+        trailingContent = if (value != null || showChevron || trailingExtra != null) {
             {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    trailingExtra?.invoke()
                     if (value != null) {
                         Text(
                             value,

@@ -5,3 +5,4 @@ psycopg[binary]>=3.2
 pydantic-settings>=2.4
 tzdata
 anthropic
+alembic>=1.13

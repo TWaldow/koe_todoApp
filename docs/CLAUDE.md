@@ -28,9 +28,24 @@ Persönliche, ADHS-freundliche Sprach-Todo-App für Android (Kotlin + Jetpack Co
 3. Release-Commit `release: vX.Y.Z – <kurz>`.
 4. Annotierten Tag `vX.Y.Z` setzen, mit `git push --follow-tags` pushen.
 
+## Branches und Umgebungen
+
+- `main` = Prod. Nur Releases landen dort (Release-Regel oben).
+- `dev` = dauerhafter Test-/Integrations-Branch, wird nie gelöscht. Läuft auf dem Pi als Dev-Umgebung.
+- Features entstehen als `feature/*` von `dev` und werden nach `dev` gemerged.
+- Release = `dev` → `main`, mit Tag. Danach `main` zurück nach `dev` mergen, falls nötig.
+- Auf dem Pi: `~/koe-prod` (main) und `~/koe-dev` (dev), jeweils eigene `backend/.env`. Details: [ARCHITECTURE.md](ARCHITECTURE.md#2-infrastruktur) (Absatz „Umgebungen“), Einrichtung: README.
+
+## Migrationsregel (Alembic)
+
+- Schemaänderungen **nur noch als Alembic-Revision** (`backend/alembic/versions/`). Kein `create_all`, kein `ALTER … IF NOT EXISTS` im Backend; die Baseline `0001` bleibt unverändert.
+- Neue Revision: `alembic revision -m "<kurz>"` und von Hand schreiben, `upgrade()` und `downgrade()`; das Modell in `models.py` gleichzeitig anpassen.
+- Vor jedem Release: `scripts/copy_prod_to_dev.sh` ausführen (Prod-Daten nach Dev) und die Migration auf Dev testen (Startlog in Dozzle, `/health`, App-Stichprobe).
+- Vor dem Deploy auf Prod: Backup der Prod-DB (`pg_dump` aus dem Prod-Container).
+
 ## Deploy (Pi)
 
-`git pull` auf `main`, dann `bash scripts/deploy.sh`. Prüfen mit `GET /health` (Feld `version`) oder der Startzeile in Dozzle.
+Pro Checkout: `git pull` (Prod: `main`, Dev: `dev`), dann `bash scripts/deploy.sh`. Prüfen mit `GET /health` (Felder `version` und `env`) oder der Startzeile „Koe Backend vX (env)“ in Dozzle. Die Migration läuft beim Containerstart automatisch (`app/db_migrate.py`).
 
 ## Arbeitsregeln
 
