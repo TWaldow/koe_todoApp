@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
@@ -92,6 +93,7 @@ import com.twaldow.koe.ui.theme.KoeThemes
 import com.twaldow.koe.util.RecordShortcut
 import com.twaldow.koe.util.needsDarkText
 import com.twaldow.koe.viewmodel.MainViewModel
+import com.twaldow.koe.data.settings.ProfileStore
 import com.twaldow.koe.viewmodel.ServerStatus
 import com.twaldow.koe.viewmodel.SettingsViewModel
 import androidx.core.content.ContextCompat
@@ -141,6 +143,8 @@ fun SettingsScreen(
     var backgroundBlurEnabled by remember { mutableStateOf(WidgetSettings.isBackgroundBlurEnabled(context)) }
     var labUnlocked by remember { mutableStateOf(LabSettings.isUnlocked(context)) }
     var showHourPicker by remember { mutableStateOf(false) }
+    var showSwitchProfileDialog by remember { mutableStateOf(false) }
+    val profileSession by ProfileStore.session.collectAsState()
     var showWidgetSheet by remember { mutableStateOf(false) }
     var versionTaps by remember { mutableIntStateOf(0) }
     var lastVersionTap by remember { mutableLongStateOf(0L) }
@@ -303,6 +307,17 @@ fun SettingsScreen(
             SettingsSection("Verbindung & Info") {
                 val status = state.serverStatus
                 ValueRow(
+                    icon = Icons.Filled.Person,
+                    title = "Profil: ${profileSession?.name.orEmpty()}",
+                    trailingExtra = if (IS_DEV_ENV) ({ DevBadge() }) else null,
+                    showChevron = false,
+                )
+                ValueRow(
+                    icon = Icons.Filled.Person,
+                    title = "Profil wechseln",
+                    onClick = { showSwitchProfileDialog = true },
+                )
+                ValueRow(
                     icon = Icons.Filled.Refresh,
                     title = "Server",
                     subtitle = when (status) {
@@ -396,6 +411,26 @@ fun SettingsScreen(
             onPick = { hour ->
                 showHourPicker = false
                 settingsViewModel.setResetHour(hour)
+            },
+        )
+    }
+
+    if (showSwitchProfileDialog) {
+        AlertDialog(
+            onDismissRequest = { showSwitchProfileDialog = false },
+            title = { Text("Profil wechseln?") },
+            text = {
+                Text("Der Profil-Code wird von diesem Gerät gelöscht. Zum erneuten Anmelden brauchst du ihn wieder.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showSwitchProfileDialog = false
+                    // Die Activity startet danach neu und zeigt den Einstieg (MainActivity).
+                    scope.launch { ProfileStore.clear() }
+                }) { Text("Wechseln") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSwitchProfileDialog = false }) { Text("Abbrechen") }
             },
         )
     }

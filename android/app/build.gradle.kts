@@ -6,8 +6,9 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-//  ist nicht committed (siehe .example). Backend-URL und
-// API-Token landen so in BuildConfig statt hartcodiert im Quellcode.
+// local.properties ist nicht committed (siehe .example). Die Backend-URL landet so in
+// BuildConfig statt hartcodiert im Quellcode. Den Profil-Code (Token) gibt es nicht mehr
+// im Build: die App speichert ihn nach der Eingabe im DataStore (data/settings/ProfileStore.kt).
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) {
@@ -52,11 +53,6 @@ android {
                 "BASE_URL",
                 "\"${localProperties.getProperty("koe.baseUrl", "http://10.0.2.2:8000/")}\""
             )
-            buildConfigField(
-                "String",
-                "API_TOKEN",
-                "\"${localProperties.getProperty("koe.apiToken", "")}\""
-            )
         }
         create("dev") {
             dimension = "env"
@@ -64,16 +60,11 @@ android {
             versionNameSuffix = "-dev"
             // App-Name "Koe Dev": src/dev/res/values/strings.xml
             buildConfigField("String", "KOE_ENV", "\"dev\"")
-            // Dev-Backend: Port 8001 und eigener Token (backend/.env im ~/koe-dev-Checkout).
+            // Dev-Backend: Port 8001, eigene Datenbank und eigene Profile (~/koe-dev).
             buildConfigField(
                 "String",
                 "BASE_URL",
                 "\"${localProperties.getProperty("koe.devBaseUrl", "http://10.0.2.2:8001/")}\""
-            )
-            buildConfigField(
-                "String",
-                "API_TOKEN",
-                "\"${localProperties.getProperty("koe.devApiToken", "")}\""
             )
         }
     }

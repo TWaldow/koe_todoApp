@@ -5,6 +5,8 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
+        <!-- Der Profil-Code (Token) gehört nicht in ein Backup. -->
+        <exclude domain="file" path="datastore/profile_settings.preferences_pb"/>
         <!-- TODO: Use <include> and <exclude> to control what is backed up.
         <include .../>
         <exclude .../>

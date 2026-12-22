@@ -5,6 +5,7 @@ import android.util.Log
 import com.twaldow.koe.data.repository.FolderRepository
 import com.twaldow.koe.data.repository.TodoRepository
 import com.twaldow.koe.data.settings.NotificationSettings
+import com.twaldow.koe.data.settings.ProfileStore
 import com.twaldow.koe.data.settings.NotificationType
 import com.twaldow.koe.domain.model.PlanDay
 import com.twaldow.koe.domain.model.Todo
@@ -22,7 +23,8 @@ internal object NotificationRunner {
     /** @return `true`, wenn eine Benachrichtigung gesendet wurde. */
     suspend fun run(context: Context, type: NotificationType): Boolean = try {
         NotificationBuilder.ensureChannels(context)
-        when (type) {
+        // Ohne Profil-Code gibt es nichts zu sagen (und kein Request ginge raus).
+        if (ProfileStore.token() == null) false else when (type) {
             NotificationType.URGENT_MORNING, NotificationType.URGENT_NOON -> urgent(context, type)
             NotificationType.PLAN -> plan(context)
             NotificationType.TOMORROW -> tomorrow(context)

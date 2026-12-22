@@ -7,6 +7,7 @@ import com.twaldow.koe.data.remote.dto.FolderDto
 import com.twaldow.koe.data.remote.dto.FolderUpdateRequest
 import com.twaldow.koe.data.remote.dto.HealthDto
 import com.twaldow.koe.data.remote.dto.PlanRequest
+import com.twaldow.koe.data.remote.dto.ProfileDto
 import com.twaldow.koe.data.remote.dto.SettingsDto
 import com.twaldow.koe.data.remote.dto.SettingsUpdateRequest
 import com.twaldow.koe.data.remote.dto.TodoCreateRequest
@@ -17,6 +18,7 @@ import com.twaldow.koe.data.remote.dto.VoiceResponse
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
@@ -86,6 +88,10 @@ interface KoeApi {
 
     @PATCH("settings")
     suspend fun updateSettings(@Body body: SettingsUpdateRequest): SettingsDto
+
+    /** Mit explizitem [auth]: prüft einen noch nicht gespeicherten Profil-Code beim Einstieg. */
+    @GET("profiles/me")
+    suspend fun getMe(@Header("Authorization") auth: String): ProfileDto
 
     @GET("health")
     suspend fun getHealth(): HealthDto
