@@ -2,6 +2,11 @@ package com.twaldow.koe.ui.focus
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -28,7 +33,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.twaldow.koe.ui.theme.LocalKoeDarkTheme
 import com.twaldow.koe.ui.theme.LocalKoeRoles
+import com.twaldow.koe.ui.theme.heatmapLevelColors
 import com.twaldow.koe.widget.formatFocusDate
 import kotlinx.coroutines.delay
 import java.time.DayOfWeek
@@ -69,7 +76,8 @@ fun CompletionHeatmap(
 ) {
     val roles = LocalKoeRoles.current
     val empty = remember(roles) { parseHex(roles.heatmapEmpty) }
-    val levels = remember(roles) { roles.heatmap.map(::parseHex) }
+    val dark = LocalKoeDarkTheme.current
+    val levels = remember(roles, dark) { heatmapLevelColors(roles.heatmapBase, dark) }
     val firstMonday = remember(today) {
         today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks((WEEKS - 1).toLong())
     }
@@ -151,6 +159,21 @@ fun CompletionHeatmap(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
             )
+
+            // Legende rechtsbündig: Weniger [leer][1][2][3][4] Mehr, Zellen in Heatmap-Größe.
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(CellGap, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val legendStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
+                val legendColor = MaterialTheme.colorScheme.onSurfaceVariant
+                Text("Weniger", style = legendStyle, color = legendColor, modifier = Modifier.padding(end = 3.dp))
+                (listOf(empty) + levels).forEach { c ->
+                    Box(modifier = Modifier.size(cell).background(c, RoundedCornerShape(CellRadius)))
+                }
+                Text("Mehr", style = legendStyle, color = legendColor, modifier = Modifier.padding(start = 3.dp))
+            }
         }
     }
 }
