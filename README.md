@@ -53,7 +53,7 @@ git clone -b dev <repo-url> ~/koe-dev
 cp backend/.env.example backend/.env       # in jedem Checkout, dann Werte setzen
 ```
 
-In `backend/.env` die Umgebungs-Werte setzen (Prod- und Dev-Block stehen kommentiert in `.env.example`: `KOE_ENV`, `COMPOSE_PROJECT_NAME`, `BACKEND_PORT`, `DB_PORT`, `PGDATA_VOLUME`, `COMPOSE_PROFILES`). Dev bekommt einen **eigenen `API_TOKEN`**. Der Ordner heißt `koe-prod` statt `backend`, deshalb setzt `COMPOSE_PROJECT_NAME=backend` den bisherigen Projektnamen fest.
+In `backend/.env` die Umgebungs-Werte setzen (Prod- und Dev-Block stehen kommentiert in `.env.example`: `KOE_ENV`, `COMPOSE_PROJECT_NAME`, `BACKEND_PORT`, `DB_PORT`, `PGDATA_VOLUME`, `COMPOSE_PROFILES`). `API_TOKEN` braucht nur noch die Migration 0002 (der Token wird zum Token des Startprofils „Terry“); Dev bekommt einen eigenen Wert. Der Ordner heißt `koe-prod` statt `backend`, deshalb setzt `COMPOSE_PROJECT_NAME=backend` den bisherigen Projektnamen fest.
 
 **Volume-Check (Prod, vor dem ersten Start mit Compose-Änderung):** Prod muss sein bestehendes Datenvolume weiterverwenden, sonst startet es mit leerer Datenbank.
 
@@ -90,6 +90,20 @@ sudo tailscale serve --https=443 off                           # nur diese Freig
 
 Danach: `https://<magicdns-name>/` im Browser eines Tailnet-Geräts. Ältere Tailscale-Versionen (< 1.52) nutzen `tailscale serve https / http://127.0.0.1:8080`. Die ACL muss für das Gerät, das die Logs ansieht, Port 443 auf `tag:koe-server` erlauben (zusätzlich zu den Ports 8000 und 8001 der Apps).
 
+#### Profile (Admin-CLI)
+
+Jedes Gerät/jede Person hat ein Profil mit eigenen Ordnern und Todos; es gibt keinen API-Endpunkt zum Anlegen. Auf dem Pi, im jeweiligen Checkout (`~/koe-prod/backend` bzw. `~/koe-dev/backend`):
+
+```
+docker compose exec backend python -m app.admin create-profile "Name"   # Profil + „Allgemein“; gibt den Token EINMAL aus
+docker compose exec backend python -m app.admin list-profiles
+docker compose exec backend python -m app.admin rotate-token "Name"     # neuer Token, der alte ist sofort ungültig
+```
+
+Den Token trägt die Person in der App unter „Profil-Code eingeben“ ein.
+
+**Nach dem Update auf v0.5.0:** Die Migration 0002 macht den bisherigen `API_TOKEN` zum Token des Profils „Terry“ und ordnet alle vorhandenen Daten zu. Den eigenen Token einmal in der App eingeben; auf dem Pi abrufbar per `grep API_TOKEN backend/.env`.
+
 Lokal entwickeln (ohne Docker): `cd backend`, `python -m app.db_migrate`, dann `uvicorn app.main:koe --host 0.0.0.0 --port 8000`. Tests: `pytest` im Ordner `backend/tests` (legen das Schema selbst an, ohne Alembic).
 
 ### Android-App
@@ -97,8 +111,8 @@ Lokal entwickeln (ohne Docker): `cd backend`, `python -m app.db_migrate`, dann `
 1. `android/local.properties.example` nach `android/local.properties` kopieren und ausfüllen:
    - `sdk.dir`: Pfad zum Android SDK
    - `koe.baseUrl`: `http://<pi-name>.<tailnet>.ts.net:8000/` (Prod; Alternativen für Emulator oder LAN stehen auskommentiert in der Datei)
-   - `koe.apiToken`: muss zu `API_TOKEN` in `~/koe-prod/backend/.env` passen
-   - `koe.devBaseUrl` (Port 8001) und `koe.devApiToken`: für die Dev-App, passend zu `~/koe-dev/backend/.env`
+   - `koe.devBaseUrl` (Port 8001): für die Dev-App
+   - Der Token steht nicht mehr in `local.properties`: die App fragt ihn beim ersten Start ab (Profil-Code, siehe „Profile“).
 2. Gerät per USB oder drahtlosem Debugging verbinden (`adb devices`).
 3. Bauen und installieren. Es gibt zwei Flavors: `prod` (App „Koe“) und `dev` (App „Koe Dev“, Paket `com.twaldow.koe.dev`, zeigt ein „DEV“-Badge). Beide lassen sich parallel installieren.
    ```
@@ -108,6 +122,8 @@ Lokal entwickeln (ohne Docker): `cd backend`, `python -m app.db_migrate`, dann `
    adb install -r app/build/outputs/apk/dev/debug/app-dev-debug.apk
    ```
    Oder in Android Studio „Run“ mit der Build-Variante `prodDebug` bzw. `devDebug` (Build Variants).
+
+4. Beim ersten Start „Profil-Code eingeben“ (Token aus der Admin-CLI). Wechseln: Einstellungen → „Profil wechseln“.
 
 Tests: `cd android && ./gradlew :app:testProdDebugUnitTest`.
 

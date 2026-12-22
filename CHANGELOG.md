@@ -14,6 +14,18 @@ wann welcher Teil der Version steigt.
   - Android: Product Flavors `prod` und `dev` („Koe Dev“, parallel installierbar, Port 8001), „DEV“-Badge in Einstellungen und Hub.
   - Docs: Branch- und Migrationsregeln in `docs/CLAUDE.md`, Umgebungen in `ARCHITECTURE.md` und README, v0.5.0 in `PLAN.md`.
 
+- **Profile:** jedes Gerät/jede Person hat ein eigenes Profil mit eigenen Ordnern und Todos (Tabelle `profiles`, `profile_id` an `folders` und `todos`, Ordnername eindeutig je Profil, eigenes „Allgemein“ je Profil). Token pro Profil (nur der SHA-256 wird gespeichert), `GET /profiles/me`, Admin-CLI `python -m app.admin` (`create-profile`, `list-profiles`, `rotate-token`). Ordner-, Todo-, Fokus-, Vorschlags-, Dringend-, Routinen- und Sprach-Endpunkte (inkl. Haiku-Kontext und per Sprache angelegte Ordner) arbeiten nur im eigenen Profil.
+- Android: Der Token kommt nicht mehr aus `local.properties`/BuildConfig, sondern wird im DataStore gespeichert; Einstiegs-Screen „Profil-Code eingeben“, Einstellungen mit „Profil: <Name>“ und „Profil wechseln“. Widgets zeigen ohne Token „In Koe anmelden“, Kachel und Shortcut öffnen die App; bei `401` Hinweis und zurück zum Einstieg.
+
+### Geändert
+- `scripts/copy_prod_to_dev.sh`: Standardpfade relativ (Dev = Checkout des Skripts, Prod = Nachbarordner `koe-prod`), startet das Dev-Backend über `scripts/deploy.sh` neu (korrekte Version statt „vdev“).
+- `API_TOKEN` wird nur noch von der Migration 0002 gelesen.
+
+### Entfernt
+- Versehentlich eingecheckte Datei `backend/1.13`.
+
+**Pi-Deploy nötig, Migration 0002, Token einmal in der App eingeben** (Token des bisherigen `API_TOKEN` gehört danach zum Profil „Terry“).
+
 Pi-Umbau nötig, siehe README („Backend“). Gradle-Tasks heißen jetzt `assembleProdDebug`/`assembleDevDebug`.
 
 ## v0.4.7

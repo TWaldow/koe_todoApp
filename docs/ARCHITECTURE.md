@@ -46,7 +46,7 @@ flowchart LR
 | `dozzle` (nur Profil `logs`, nur Prod) | `amir20/dozzle` | `127.0.0.1:8080` (nur lokal) | Log-Ansicht im Browser. Im Tailnet per `tailscale serve` (HTTPS, Port 443) veröffentlicht, siehe unten. Socket `:ro`, Aktionen und Shell aus (`DOZZLE_ENABLE_ACTIONS/SHELL=false`); `:ro` am Mount allein beschränkt die Docker-API nicht |
 
 - `backend` startet erst, wenn `db` gesund ist (Healthcheck `pg_isready`). Alle Dienste: `restart: unless-stopped`.
-- Konfiguration in `backend/.env` (nicht im Repo): `API_TOKEN`, `ANTHROPIC_API_KEY`, Postgres-Zugang. Das Compose setzt `DATABASE_URL` selbst auf den Host `db`.
+- Konfiguration in `backend/.env` (nicht im Repo): `ANTHROPIC_API_KEY`, Postgres-Zugang; `API_TOKEN` wird nur noch von der Alembic-Revision 0002 gelesen (Startprofil). Das Compose setzt `DATABASE_URL` selbst auf den Host `db`.
 
 **Tailscale**
 - Pi und Handy sind im selben Tailnet. Das Handy hat Tailscale als Always-on-VPN, die App enthält keine VPN-Logik.
@@ -74,12 +74,13 @@ Das Schema verwaltet Alembic (siehe Absatz „Umgebungen“ unten); das Backend 
   | `DB_PORT` (nur 127.0.0.1) | 5432 | 5433 |
   | `PGDATA_VOLUME` | `backend_pgdata` (bestehendes Volume) | `koe-dev_pgdata` |
   | `COMPOSE_PROFILES` | `logs` (Dozzle) | leer |
-  | `API_TOKEN` | eigener | eigener, anderer Wert |
+  | `API_TOKEN` (nur Migration 0002) | eigener | eigener, anderer Wert |
 
 - `KOE_ENV` (`prod|dev`, Default `prod`) liest `app/config.py`. `/health` liefert zusätzlich `env`, der Startlog lautet „Koe Backend vX (env)“. Das Image heißt `koe-backend-<env>:vX.Y.Z`, damit sich beide Checkouts nicht das Image überschreiben.
-- **Datenbank-Schema (Alembic):** `backend/alembic/` (Konfiguration `alembic.ini`, URL und Metadaten kommen aus `app.config`/`app.database`). Die Baseline `0001` bildet das Schema von v0.4.7 ab. `app/db_migrate.py` läuft im Container vor uvicorn: existieren Tabellen, aber keine `alembic_version` (bestehende Prod-DB), wird auf `0001` gestempelt; danach immer `upgrade head`. `lifespan` in `main.py` macht nur noch das Seeding (Ordner „Allgemein“, settings-Zeile).
-- **Android:** Product Flavors `prod` und `dev` (`build.gradle.kts`). Dev: `applicationIdSuffix ".dev"`, App-Name „Koe Dev“ (`src/dev/res/values/strings.xml`), `BuildConfig.BASE_URL` auf Port 8001 mit eigenem Token (`koe.devBaseUrl`, `koe.devApiToken` in `local.properties`), `BuildConfig.KOE_ENV`. Beide Apps sind parallel installierbar: das Manifest hat nur relative Klassennamen und keine Provider/Authorities, Widgets und Kachel sind je App eigene Komponenten. In Dev zeigen Einstellungen (neben der Version) und Hub ein „DEV“-Badge (`ui/common/DevBadge.kt`).
-- **Daten:** `scripts/copy_prod_to_dev.sh` kopiert Prod nach Dev (Prod nur gelesen, Rückfrage vor dem Überschreiben, danach Dev-Backend-Neustart mit Migration). Workflow und Regeln: [CLAUDE.md](CLAUDE.md).
+- **Datenbank-Schema (Alembic):** `backend/alembic/` (Konfiguration `alembic.ini`, URL und Metadaten kommen aus `app.config`/`app.database`). Die Baseline `0001` bildet das Schema von v0.4.7 ab, `0002` führt Profile ein (siehe unten). `app/db_migrate.py` läuft im Container vor uvicorn: existieren Tabellen, aber keine `alembic_version` (bestehende Prod-DB), wird auf `0001` gestempelt; danach immer `upgrade head`. `lifespan` in `main.py` legt nur noch die settings-Zeile an; „Allgemein“ entsteht je Profil beim Anlegen des Profils (`app/profiles.py`).
+- **Android:** Product Flavors `prod` und `dev` (`build.gradle.kts`). Dev: `applicationIdSuffix ".dev"`, App-Name „Koe Dev“ (`src/dev/res/values/strings.xml`), `BuildConfig.BASE_URL` auf Port 8001 (`koe.devBaseUrl` in `local.properties`), `BuildConfig.KOE_ENV`. Beide Apps sind parallel installierbar: das Manifest hat nur relative Klassennamen und keine Provider/Authorities, Widgets und Kachel sind je App eigene Komponenten. In Dev zeigen Einstellungen (neben der Version) und Hub ein „DEV“-Badge (`ui/common/DevBadge.kt`).
+- **Profile und Token-Fluss:** Tabelle `profiles` (`name`, `token_hash` = SHA-256 des Tokens, nie der Klartext); `folders` und `todos` tragen `profile_id` (FK, NOT NULL), Ordnername ist je Profil eindeutig. Revision `0002` legt das Startprofil „Terry“ an (Token-Hash aus `API_TOKEN`, bricht ohne ab), ordnet alle bestehenden Ordner und Todos zu und setzt dann die Constraints. Profile und Tokens verwaltet nur die Admin-CLI (`docker compose exec backend python -m app.admin create-profile|list-profiles|rotate-token`); der Token wird einmal ausgegeben (`secrets.token_urlsafe(32)`). Ablauf einer Anfrage: Die App gibt den Token einmal beim Einstieg ein (`GET /profiles/me` prüft ihn) und speichert ihn mit dem Profilnamen im DataStore (`ProfileStore`, nicht im Backup). Der OkHttp-Interceptor liest ihn daraus und sendet `Authorization: Bearer <Token>`; Widgets, Kachel, Benachrichtigungen und Aufnahme-Screen laufen über dieselben Repositories und damit denselben Token. Das Backend hasht ihn, `current_profile` (`auth.py`) liefert das Profil, jede Abfrage filtert nach `profile.id`. `401` im Betrieb löscht den Token und führt zurück zum Einstieg.
+- **Daten:** `scripts/copy_prod_to_dev.sh` kopiert Prod nach Dev (Prod nur gelesen, Rückfrage vor dem Überschreiben, danach Dev-Backend-Neustart über `scripts/deploy.sh` mit Migration; Dev = Checkout des Skripts, Prod = Nachbarordner `koe-prod`). Workflow und Regeln: [CLAUDE.md](CLAUDE.md).
 
 **Logging**
 - Eine Zeile pro Request (Methode, Pfad, Status, Dauer) auf stdout; Docker rotiert (`json-file`, 3 × 10 MB). Ansehen per Dozzle.
@@ -100,9 +101,9 @@ Kotlin, Jetpack Compose, `minSdk` 34. Pakete unter `android/app/src/main/java/co
 | UI | `ui/` | Compose-Screens: Haupt-Pager (Fokus-Seite + Ordner), Bearbeiten, Ordner, Einstellungen, Aufnahme |
 | ViewModel | `viewmodel/` | Zustand und Aktionen: `MainViewModel`, `FocusViewModel`, `SettingsViewModel`, `VoiceRecordingViewModel` |
 | Repository | `data/repository/` | Ein Repository je Bereich (Ordner, Todos, Voice, Settings), wandelt DTOs in Modelle |
-| Remote | `data/remote/` | Retrofit-Interface `KoeApi`, `NetworkModule` (Basis-URL und Token aus `local.properties`), DTOs |
+| Remote | `data/remote/` | Retrofit-Interface `KoeApi`, `NetworkModule` (Basis-URL aus `local.properties`, Token aus dem `ProfileStore`), DTOs |
 | Domain | `domain/` | Modelle (`Todo`, `Folder`), Mapper, Enums |
-| Einstellungen | `data/settings/` | Nur lokal: Theme (DataStore), Widget, Benachrichtigungen, Aufnahme, Labor (SharedPreferences) |
+| Einstellungen | `data/settings/` | Nur lokal: Profil-Code und -Name (DataStore, `ProfileStore`), Theme (DataStore), Widget, Benachrichtigungen, Aufnahme, Labor (SharedPreferences) |
 | Hilfen | `util/` | Fehlertexte (`NetworkErrors`), Netz-Status, Kontrast, Gruppierung, App-Shortcut |
 
 - **Datenfluss:** UI → ViewModel → Repository → `KoeApi` → Backend. Die Reihenfolge der Todos bestimmt das Backend, die App sortiert nicht.
@@ -157,9 +158,10 @@ FastAPI + SQLAlchemy 2 + PostgreSQL (Python 3.12). Code in `backend/app/`.
 
 | Baustein | Datei | Aufgabe |
 |---|---|---|
-| Einstieg | `main.py` | App `koe`, Request-Log, `/health`, Start: Tabellen anlegen, fehlende Spalten ergänzen, Ordner „Allgemein“ und Settings-Zeile seeden |
-| Router | `routers/` | `folders`, `todos`, `voice`, `settings`, `calender` (Stub, 501). Jeder Router verlangt den Bearer-Token (`auth.py`) |
-| Models | `models.py` | Tabellen `Folder`, `Todo`, `ServerSettings` |
+| Einstieg | `main.py` | App `koe`, Request-Log, `/health`, Start: settings-Zeile seeden |
+| Router | `routers/` | `profiles` (`GET /profiles/me`), `folders`, `todos`, `voice`, `settings`, `calender` (Stub, 501). Jeder Router hängt über `current_profile` (`auth.py`) am Profil des Bearer-Tokens |
+| Models | `models.py` | Tabellen `Profile`, `Folder`, `Todo`, `ServerSettings` |
+| Admin | `admin.py`, `profiles.py` | CLI für Profile und gemeinsamer Helfer zum Anlegen (Profil + „Allgemein“ + Token) |
 | Schemas | `schemas.py` | Pydantic-Ein-/Ausgabeformate (Validierung) |
 | Logik Erledigt | `recurrence.py` | Periodenbeginn und `is_done` (wird beim Lesen berechnet, nichts wird zurückgesetzt) |
 | Logik Dringend/Planung | `routers/todos.py`, `serializers.py` | Dringend-Filter, Vorschläge, logischer Tag, `planned_day`, `carried_over` |
@@ -293,7 +295,7 @@ Ein Schnittstellenstil, bei dem man per HTTP (GET, POST, PATCH, DELETE) auf Adre
 Die Schnittstelle, über die die App mit dem Backend spricht; ein Endpunkt ist eine einzelne Adresse darin.
 
 **Bearer Token**
-Ein geheimer Schlüssel, den die App bei jeder Anfrage im Header mitschickt, damit das Backend sie erkennt.
+Ein geheimer Schlüssel, den die App bei jeder Anfrage im Header mitschickt, damit das Backend sie erkennt. Bei Koe hat jedes Profil seinen eigenen (in der App „Profil-Code“).
 
 **FastAPI**
 Ein Python-Framework, mit dem das Backend seine Endpunkte bereitstellt.
