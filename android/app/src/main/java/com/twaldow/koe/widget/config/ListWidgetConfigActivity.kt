@@ -20,6 +20,7 @@ import com.twaldow.koe.data.settings.ThemeSettings
 import com.twaldow.koe.data.settings.WidgetSettings
 import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.ui.theme.KoeTheme
+import com.twaldow.koe.ui.theme.colorHex
 import com.twaldow.koe.util.describeError
 import com.twaldow.koe.widget.ListWidget
 import com.twaldow.koe.widget.ListWidgetKeys

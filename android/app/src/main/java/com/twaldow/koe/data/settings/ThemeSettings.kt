@@ -29,6 +29,17 @@ object ThemeSettings {
         context.themeDataStore.data.map { it[KEY_DARK_THEME] ?: false }.first()
     }
 
+    private val KEY_ICON_FOLLOWS_THEME = booleanPreferencesKey("icon_follows_theme")
+
+    /** "App-Icon an Theme anpassen" (Standard aus), siehe [com.twaldow.koe.util.AppIconSwitcher]. */
+    fun isIconFollowsThemeBlocking(context: Context): Boolean = runBlocking {
+        context.themeDataStore.data.map { it[KEY_ICON_FOLLOWS_THEME] ?: false }.first()
+    }
+
+    suspend fun setIconFollowsTheme(context: Context, enabled: Boolean) {
+        context.themeDataStore.edit { it[KEY_ICON_FOLLOWS_THEME] = enabled }
+    }
+
     suspend fun setDarkTheme(context: Context, enabled: Boolean) {
         context.themeDataStore.edit { it[KEY_DARK_THEME] = enabled }
     }

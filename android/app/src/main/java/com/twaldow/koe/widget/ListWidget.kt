@@ -47,6 +47,7 @@ import com.twaldow.koe.data.settings.WidgetGlassStyle
 import com.twaldow.koe.data.settings.WidgetSettings
 import com.twaldow.koe.domain.model.Todo
 import com.twaldow.koe.ui.theme.KoeThemeDefinition
+import com.twaldow.koe.ui.theme.colorHexIn
 
 /**
  * Listen-Widget (spec-v1.md §4 "Widgets"): offene Todos eines Ordners, Kopfzeile ‹ Ordner ›
@@ -179,7 +180,7 @@ private fun ListContent(
                             style = TextStyle(color = ColorProvider(p.muted), fontSize = 11.sp, fontWeight = FontWeight.Bold),
                             modifier = GlanceModifier.padding(start = 12.dp, top = if (row.index == 0) 2.dp else 10.dp, bottom = 4.dp),
                         )
-                        is ListRow.Item -> TodoRow(context, row.todo, folder.id, folder.colorHex, p, loadedData?.staleSince != null)
+                        is ListRow.Item -> TodoRow(context, row.todo, folder.id, folder.colorHexIn(p.theme), p, loadedData?.staleSince != null)
                     }
                 }
             }

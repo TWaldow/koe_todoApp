@@ -112,7 +112,9 @@ import com.twaldow.koe.ui.voice.VoiceAddButton
 import com.twaldow.koe.util.ObserveNetworkAvailability
 import com.twaldow.koe.util.describeError
 import com.twaldow.koe.util.needsDarkText
-import com.twaldow.koe.ui.theme.ColorFamily
+import com.twaldow.koe.ui.theme.LocalKoeTheme
+import com.twaldow.koe.ui.theme.colorHex
+import com.twaldow.koe.ui.theme.colorHexIn
 import com.twaldow.koe.ui.theme.LocalKoeDarkTheme
 import com.twaldow.koe.util.overdueLabelColorHex
 import com.twaldow.koe.viewmodel.MainUiState
@@ -210,10 +212,10 @@ fun MainScreen(
         navController.navigate("edit_todo") { launchSingleTop = true }
     }
 
-    fun saveFolderEdit(folder: Folder, name: String, colorFamily: String, colorShade: Int) {
+    fun saveFolderEdit(folder: Folder, name: String, colorSlot: Int, colorShade: Int) {
         scope.launch {
             try {
-                folderRepository.updateFolder(folder.id, name = name, colorFamily = colorFamily, colorShade = colorShade)
+                folderRepository.updateFolder(folder.id, name = name, colorSlot = colorSlot, colorShade = colorShade)
                 editingFolder = null
                 viewModel.refresh()
             } catch (e: Exception) {
@@ -222,10 +224,10 @@ fun MainScreen(
         }
     }
 
-    fun saveNewFolder(name: String, colorFamily: String, colorShade: Int) {
+    fun saveNewFolder(name: String, colorSlot: Int, colorShade: Int) {
         scope.launch {
             try {
-                folderRepository.createFolder(name, colorFamily, colorShade)
+                folderRepository.createFolder(name, colorSlot, colorShade)
                 showCreateFolderDialog = false
                 viewModel.refresh()
             } catch (e: Exception) {
@@ -250,7 +252,7 @@ fun MainScreen(
             VoiceAddButton(
                 folderId = if (focusPageActive) null else uiState.currentFolder?.id,
                 folderColorHex = if (focusPageActive) colorToHex(MaterialTheme.colorScheme.primary)
-                else uiState.currentFolder?.colorHex ?: ColorFamily.STEEL.hex(1),
+                else uiState.currentFolder?.colorHex ?: LocalKoeTheme.current.family(3).hex(1),
                 onManualAdd = { onAdd(if (focusPageActive) focusState.mode else null) },
                 onCreated = {
                     viewModel.refresh()
@@ -469,22 +471,22 @@ fun MainScreen(
     editingFolder?.let { folder ->
         FolderEditDialog(
             initialName = folder.name,
-            initialColorFamily = folder.colorFamily,
+            initialColorSlot = folder.colorSlot,
             initialColorShade = folder.colorShade,
             title = "Ordner bearbeiten",
             onDismiss = { editingFolder = null },
-            onSave = { name, colorFamily, colorShade -> saveFolderEdit(folder, name, colorFamily, colorShade) },
+            onSave = { name, colorSlot, colorShade -> saveFolderEdit(folder, name, colorSlot, colorShade) },
         )
     }
 
     if (showCreateFolderDialog) {
         FolderEditDialog(
             initialName = "",
-            initialColorFamily = ColorFamily.STEEL.key,
+            initialColorSlot = 3,
             initialColorShade = 1,
             title = "Neuer Ordner",
             onDismiss = { showCreateFolderDialog = false },
-            onSave = { name, colorFamily, colorShade -> saveNewFolder(name, colorFamily, colorShade) },
+            onSave = { name, colorSlot, colorShade -> saveNewFolder(name, colorSlot, colorShade) },
         )
     }
 }
@@ -522,7 +524,8 @@ private fun FolderHeader(
     onEditFolder: (() -> Unit)?,
 ) {
     // Seite 0 ist die Fokus-Seite (neutrale Kapsel, "Heute"/"Morgen"), Seite n + 1 der n-te Ordner.
-    fun pageColor(page: Int): Color = if (page == 0) neutralColor else parseColor(folders[page - 1].colorHex)
+    val theme = LocalKoeTheme.current
+    fun pageColor(page: Int): Color = if (page == 0) neutralColor else parseColor(folders[page - 1].colorHexIn(theme))
     val pageCount = folders.size + 1
     val currentPage = pagerState.currentPage
     val pageOffset = pagerState.currentPageOffsetFraction

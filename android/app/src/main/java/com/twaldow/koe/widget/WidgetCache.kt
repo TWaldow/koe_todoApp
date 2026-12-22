@@ -187,15 +187,15 @@ internal object WidgetCache {
     private class FolderDto(
         val id: Int,
         val name: String,
-        val colorFamily: String,
+        val colorSlot: Int,
         val colorShade: Int,
         val isSystem: Boolean,
         val position: Int,
     ) {
-        fun toModel() = Folder(id, name, colorFamily, colorShade, isSystem, position)
+        fun toModel() = Folder(id, name, colorSlot, colorShade, isSystem, position)
 
         companion object {
-            fun of(f: Folder) = FolderDto(f.id, f.name, f.colorFamily, f.colorShade, f.isSystem, f.position)
+            fun of(f: Folder) = FolderDto(f.id, f.name, f.colorSlot, f.colorShade, f.isSystem, f.position)
         }
     }
 

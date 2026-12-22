@@ -46,6 +46,7 @@ import com.twaldow.koe.data.settings.WidgetGlassStyle
 import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.domain.model.PlanDay
 import com.twaldow.koe.ui.theme.KoeThemeDefinition
+import com.twaldow.koe.ui.theme.colorHexIn
 import com.twaldow.koe.util.contrastRatio
 import com.twaldow.koe.util.needsDarkText
 
@@ -59,6 +60,8 @@ internal class WidgetPalette(
     val warning: Color,
     /** Grundfarbe des Glases (Hex), für die Kontrastprüfung der Ordnerfarbe. */
     val glassBaseHex: String,
+    /** Aktives Theme, löst Ordnerfarben (Platz + Stufe) auf. */
+    val theme: KoeThemeDefinition,
 )
 
 internal fun widgetPalette(style: WidgetGlassStyle, theme: KoeThemeDefinition): WidgetPalette = when (style) {
@@ -67,12 +70,14 @@ internal fun widgetPalette(style: WidgetGlassStyle, theme: KoeThemeDefinition): 
         muted = Color(0xFF6A7078),
         warning = hex(theme.light.warningStrong),
         glassBaseHex = "#FFFFFF",
+        theme = theme,
     )
     WidgetGlassStyle.BLACK -> WidgetPalette(
         primary = Color(0xFFF2F4F7),
         muted = Color(0xFFA3AAB3),
         warning = hex(theme.dark.warning),
         glassBaseHex = "#000000",
+        theme = theme,
     )
 }
 
@@ -116,7 +121,7 @@ internal fun CenteredLine(base: GlanceModifier, message: String, p: WidgetPalett
  */
 @Composable
 internal fun FolderLabel(folder: Folder, p: WidgetPalette, fontSize: TextUnit) {
-    val folderHex = folder.colorHex
+    val folderHex = folder.colorHexIn(p.theme)
     if (contrastRatio(folderHex, p.glassBaseHex) >= MIN_FOLDER_TEXT_CONTRAST) {
         Text(
             text = folder.name,

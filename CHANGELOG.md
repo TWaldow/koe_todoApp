@@ -4,6 +4,21 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe docs/CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.6.0 (in Arbeit)
+
+> **Hinweis zum Update:** Pi-Deploy nötig (Migration `0005`). Vorher ein Backup der Datenbank (`pg_dump`), danach `docker compose exec backend python -m app.schema_check` (Exit-Code 0 erwartet). Die App muss neu installiert werden.
+
+### Neu
+- **Drei Themes:** Arctic Mountains (neue, klarere Palette ersetzt die alte), Polar Skies und Volcanic Glow, alle in der Theme-Auswahl mit Bild und Name in Landessprache. Bilder `theme_polar_skies.webp` und `theme_volcanic_glow.webp`.
+- **Farb-Plätze:** Eine Ordnerfarbe ist Platz 1–6 + Stufe 1–5. Jedes Theme legt für die 6 Plätze je eine Farbfamilie fest, Platz 6 ist die Heatmap-Farbe. Beim Themewechsel wechseln die Ordnerfarben mit. Die Farbauswahl zeigt die 6 Plätze des aktiven Themes.
+- **App-Icon je Theme (optional):** Schalter „App-Icon an Theme anpassen“ in den Einstellungen (Standard aus). Umschaltung per `activity-alias`, erst wenn die App in den Hintergrund geht; bei aus immer das Arctic-Icon.
+
+### Geändert
+- **API:** `color_slot` (1–6) ersetzt `color_family` bei Ordnern (Standard 3, Stufe 1, auch bei Ordnern per Sprache). Das Backend kennt keine Hex-Werte mehr. Alembic `0005` übernimmt die Daten (abyss→1, slate→2, steel→3, mist→4, ice→5, aurora→6) und entfernt `color_family` samt Constraint `folder_color_family_valid`.
+
+### Intern
+- `migrate_folder_colors.py` entfernt, `color_palette.py` auf Platz-Konstanten reduziert. Der Launcher-Eintrag liegt jetzt in drei `activity-alias` statt in `MainActivity`.
+
 ## v0.5.3 – 2026-12-22
 
 > **Hinweis zum Update:** Pi-Deploy nötig (Migration `0004`). Vorher ein Backup der Datenbank (`pg_dump`), danach `docker compose exec backend python -m app.schema_check` (Exit-Code 0 erwartet). Die App muss neu installiert werden.

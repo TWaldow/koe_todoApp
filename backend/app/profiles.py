@@ -5,7 +5,7 @@ import secrets
 from sqlalchemy.orm import Session
 
 from app.auth import hash_token
-from app.color_palette import DEFAULT_COLOR_FAMILY, DEFAULT_COLOR_SHADE
+from app.color_palette import DEFAULT_COLOR_SHADE, DEFAULT_COLOR_SLOT
 from app.models import Folder, Profile
 
 
@@ -21,7 +21,7 @@ def create_profile(db: Session, name: str) -> tuple[Profile, str]:
         Folder(
             profile_id=profile.id,
             name="Allgemein",
-            color_family=DEFAULT_COLOR_FAMILY,
+            color_slot=DEFAULT_COLOR_SLOT,
             color_shade=DEFAULT_COLOR_SHADE,
             is_system=True,
             position=0,
