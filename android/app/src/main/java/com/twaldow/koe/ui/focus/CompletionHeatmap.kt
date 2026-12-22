@@ -42,12 +42,15 @@ private val CellRadius = 3.dp
 private val MonthRowHeight = 14.dp
 private val MonthNames = listOf("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez")
 
-/** Stufe einer Zelle: -1 = leer, sonst Index in die vier Theme-Farben (1–2, 3–4, 5, 6+). */
-internal fun heatLevel(count: Int): Int = when {
-    count <= 0 -> -1
-    count <= 2 -> 0
-    count <= 4 -> 1
-    count == 5 -> 2
+/**
+ * Stufe einer Zelle: -1 = leer, sonst Index in die vier Theme-Farben. [thresholds] sind die vier
+ * Untergrenzen "Schwach/Mittel/Stark/Voll ab" (Standard 1/3/5/6, siehe HeatmapSettings).
+ */
+internal fun heatLevel(count: Int, thresholds: List<Int>): Int = when {
+    count < thresholds[0] -> -1
+    count < thresholds[1] -> 0
+    count < thresholds[2] -> 1
+    count < thresholds[3] -> 2
     else -> 3
 }
 
@@ -61,6 +64,7 @@ internal fun heatLevel(count: Int): Int = when {
 fun CompletionHeatmap(
     counts: Map<LocalDate, Int>,
     today: LocalDate,
+    thresholds: List<Int>,
     modifier: Modifier = Modifier,
 ) {
     val roles = LocalKoeRoles.current
@@ -125,7 +129,7 @@ fun CompletionHeatmap(
                     for (row in 0..6) {
                         val day = firstMonday.plusWeeks(week.toLong()).plusDays(row.toLong())
                         if (day.isAfter(today)) continue
-                        val level = heatLevel(counts[day] ?: 0)
+                        val level = heatLevel(counts[day] ?: 0, thresholds)
                         drawRoundRect(
                             color = if (level < 0) empty else levels[level.coerceAtMost(levels.lastIndex)],
                             topLeft = Offset(week * step, row * step),
