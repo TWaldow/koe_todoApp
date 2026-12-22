@@ -5,4 +5,5 @@
     <string name="urgent_widget_description">Zeigt deine dringenden Todos auf dem Homescreen.</string>
     <string name="list_widget_description">Zeigt die offenen Todos eines Ordners und hakt sie direkt auf dem Homescreen ab.</string>
     <string name="focus_widget_description">Zeigt, was für heute oder morgen geplant ist, und hakt es direkt auf dem Homescreen ab.</string>
+    <string name="heatmap_widget_description">Zeigt deine erledigten Todos als Heatmap auf dem Homescreen.</string>
 </resources>

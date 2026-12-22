@@ -12,6 +12,7 @@ wann welcher Teil der Version steigt.
 - **Drei Themes:** Arctic Mountains (neue, klarere Palette ersetzt die alte), Polar Skies und Volcanic Glow, alle in der Theme-Auswahl mit Bild und Name in Landessprache. Bilder `theme_polar_skies.webp` und `theme_volcanic_glow.webp`.
 - **Farb-Plätze:** Eine Ordnerfarbe ist Platz 1–6 + Stufe 1–5. Jedes Theme legt für die 6 Plätze je eine Farbfamilie fest, Platz 6 ist die Heatmap-Farbe. Beim Themewechsel wechseln die Ordnerfarben mit. Die Farbauswahl zeigt die 6 Plätze des aktiven Themes.
 - **App-Icon je Theme (optional):** Schalter „App-Icon an Theme anpassen“ in den Einstellungen (Standard aus). Umschaltung per `activity-alias`, erst wenn die App in den Hintergrund geht; bei aus immer das Arctic-Icon.
+- **Heatmap-Widget** (2×2, in der Breite ziehbar bis 4×2): dieselbe Heatmap wie auf der Fokus-Seite mit Theme-Farben und den Schwellen aus den Heatmap-Einstellungen, Spaltenzahl aus der Breite, Monatskürzel, Fußzeile „N erledigt“, Glas-Stil pro Instanz. Cache und Nachladen wie die anderen Daten-Widgets, Tippen öffnet die Fokus-Seite, Eintrag „Heatmap“ im Sheet „Widget hinzufügen“.
 
 ### Geändert
 - **API:** `color_slot` (1–6) ersetzt `color_family` bei Ordnern (Standard 3, Stufe 1, auch bei Ordnern per Sprache). Das Backend kennt keine Hex-Werte mehr. Alembic `0005` übernimmt die Daten (abyss→1, slate→2, steel→3, mist→4, ice→5, aurora→6) und entfernt `color_family` samt Constraint `folder_color_family_valid`.

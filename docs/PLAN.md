@@ -14,7 +14,7 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 
 ## Als Nächstes
 
-- **v0.5.4 (in Arbeit, auf `dev` zum Testen):** drei Themes (Arctic Mountains neu, Polar Skies, Volcanic Glow), Farb-Plätze statt Familien (Migration `0005`), App-Icon je Theme (optional). Pi-Deploy nötig.
+- **v0.5.4 (in Arbeit, auf `dev` zum Testen):** drei Themes (Arctic Mountains neu, Polar Skies, Volcanic Glow), Farb-Plätze statt Familien (Migration `0005`), App-Icon je Theme (optional), Heatmap-Widget (erledigt). Pi-Deploy nötig.
 - Überfällig-Label auf die Theme-Warnfarbe (Bernstein) umstellen; der Code färbt noch Rot (`overdueLabelColorHex`).
 - Haiku-`question`: Rückfrage im Backend auslösen und in der UI beantwortbar machen (das Backend setzt `question` bisher nie, TODO in `voice.py`).
 - Sperrbildschirm-Aufnahme (Kachel, Keyguard-Widget, Ergebnis-Benachrichtigung).
@@ -29,7 +29,7 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 
 - Heute-Todos auf dem Sperrbildschirm: Fokus-Widget zusätzlich als keyguard-Widget (Android 16 QPR2+, z. B. Pixel); auf Geräten ohne Unterstützung (Samsung One UI) optional stille Dauer-Benachrichtigung „Heute“ – nach dem Release prüfen.
 - Einstellungen pro Profil (Dringend-Schwelle, Tagesbeginn, Zeitzone liegen noch global in der `settings`-Zeile).
-- Wochenbalken und Heatmap als Widget (die Historie in `completions` gibt es schon; nutzen ungenutzte Palettenfarben).
+- Wochenbalken als Widget (die Historie in `completions` gibt es schon).
 - „Nächster Termin“-Widget (gekoppelt an das Kalender-Feature).
 - Akzentfarbe wählbar.
 - Seitentaste: per `activity-alias` (seit v0.5.4 gibt es Launcher-Aliase je Theme, siehe ARCHITECTURE) als Ziel für „Doppeltippen → App öffnen“ (Samsung), siehe unten „Aufnahme per Geste“.

@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.twaldow.koe.data.settings.HeatmapSettings
+import com.twaldow.koe.widget.WidgetRefresh
 import com.twaldow.koe.ui.theme.LocalKoeRoles
 import com.twaldow.koe.ui.theme.heatmapLevelColors
 
@@ -58,6 +59,7 @@ fun HeatmapSettingsScreen(navController: NavHostController) {
     fun change(next: List<Int>) {
         thresholds = next
         HeatmapSettings.setThresholds(context, next)
+        WidgetRefresh.all(context)
     }
 
     SettingsSubpage(title = "Heatmap", navController = navController) {
