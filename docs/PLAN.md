@@ -10,6 +10,7 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 - **v0.3.1/0.3.2:** Listen-Widget, Dringend-Widget (+ Fixes).
 - **v0.3.3:** lokale Benachrichtigungen. **v0.3.4:** App-Icon. **v0.3.5:** Aufnahme-Polish. **v0.3.6:** Wellen-Rand am Aufnahme-Button.
 - **v0.4.0:** Fokus-Ansicht Heute/Morgen. **v0.4.1:** Fokus-Widget, Morgen-Ansicht angepasst.
+- **v0.5.0:** Umgebungen prod/dev + Alembic, Profile pro Gerät (Token pro Profil), Erledigt-Heatmap mit Einstellungen, Ordner-Reihenfolge per Ziehen, Einstellungen mit Unterseiten, Widget-Cache bei fehlender Verbindung.
 
 ## Als Nächstes
 
@@ -17,12 +18,12 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 - Überfällig-Label auf die Theme-Warnfarbe (Bernstein) umstellen; der Code färbt noch Rot (`overdueLabelColorHex`).
 - Haiku-`question`: Rückfrage im Backend auslösen und in der UI beantwortbar machen (das Backend setzt `question` bisher nie, TODO in `voice.py`).
 - Sperrbildschirm-Aufnahme (Kachel, Keyguard-Widget, Ergebnis-Benachrichtigung).
-- **v0.5.0** (in dieser Reihenfolge):
-  1. Umgebungen (prod/dev) + Alembic.
+- **v0.5.0** (released; offen bleibt Punkt 5, verschoben):
+  1. **Erledigt:** Umgebungen (prod/dev) + Alembic.
   2. **Erledigt:** Profile pro Gerät: Token pro Profil, Admin-Skript, Profilname in den Einstellungen, Ordnername eindeutig pro Profil, eigenes „Allgemein“ je Profil, Voice-Kontext nur aus dem eigenen Profil. Bestehende Daten und bisheriger Token → Terrys Profil.
   3. **Erledigt:** Tabelle `completions` + Heatmap unter dem Heute/Morgen-Toggle: letzte 3 Monate, pro Profil, Stufen 0 leer (neutraler Ton) / 1–2 / 3–4 / 5 / 6+ in ICE-Abstufungen; später auch als Widget.
   4. **Erledigt:** Ordner-Reihenfolge per Ziehen in der Ordnerverwaltung (`position` existiert bereits).
-  5. Heute-Todos auf dem Sperrbildschirm: erst Recherche-Spike, Rückfall: ruhige Dauer-Benachrichtigung.
+  5. Offen: Heute-Todos auf dem Sperrbildschirm: erst Recherche-Spike, Rückfall: ruhige Dauer-Benachrichtigung.
 
 ## Geplant
 

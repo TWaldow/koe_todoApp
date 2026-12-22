@@ -4,9 +4,15 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe docs/CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
-## v0.5.0 (in Arbeit)
+## v0.5.0 – 2026-12-22
 
-### Hinzugefügt
+> **Hinweis zum Update**
+> - **Pi-Deploy nötig** (Backend und App geändert).
+> - **Migrationen 0001–0003** laufen automatisch beim Start (`0001` stempelt die bestehende Prod-DB, `0002` Profile, `0003` Erledigt-Historie).
+> - **Prod-Umstellung auf das neue Compose-Setup:** `~/koe-prod` (Branch `main`) mit eigener `.env` (Block „prod“ aus `backend/.env.example`: Port 8000, `KOE_ENV=prod`, eigenes DB-Volume), Details im README („Backend“). `API_TOKEN` bleibt für Migration 0002 gesetzt.
+> - **Token einmal in der App eingeben:** der bisherige `API_TOKEN` gehört danach zum Profil „Terry“. Gradle-Tasks heißen jetzt `assembleProdDebug`/`assembleDevDebug`.
+
+### Neu
 - **Umgebungen prod/dev und Alembic (Infrastruktur, keine neuen Features):**
   - Zwei Umgebungen auf dem Pi (`~/koe-prod` auf `main`, `~/koe-dev` auf `dev`) mit eigener `.env`, eigenem Port (8000/8001), eigener Datenbank und eigenem Token. `KOE_ENV` (`prod|dev`), `/health` liefert `env`, Startlog „Koe Backend vX (env)“.
   - Datenbank-Schema per Alembic: Baseline `0001` bildet das bisherige Schema ab, `app/db_migrate.py` läuft vor uvicorn (stempelt eine bestehende Datenbank auf `0001`, danach `upgrade head`). `create_all` und die `ALTER … IF NOT EXISTS` im Backend sind entfernt.
@@ -27,14 +33,11 @@ wann welcher Teil der Version steigt.
 - `API_TOKEN` wird nur noch von der Migration 0002 gelesen.
 
 ### Behoben
+- Versehentlich eingecheckte Datei `backend/1.13` entfernt.
 - Widgets (Fokus, Liste, Dringend) werden bei fehlender Verbindung nicht mehr leer: Sie zeigen den letzten erfolgreichen Stand mit „Stand HH:MM“ (Abhak-Kreise gedimmt, Tippen öffnet die App) und aktualisieren sich selbst, sobald wieder Netz und Backend da sind (WorkManager, Backoff ab 1 min). Der Cache wird bei Login, „Profil wechseln“ und 401 gelöscht.
 
-### Entfernt
-- Versehentlich eingecheckte Datei `backend/1.13`.
 
-**Pi-Deploy nötig, Migrationen 0002 und 0003, Token einmal in der App eingeben** (Token des bisherigen `API_TOKEN` gehört danach zum Profil „Terry“).
 
-Pi-Umbau nötig, siehe README („Backend“). Gradle-Tasks heißen jetzt `assembleProdDebug`/`assembleDevDebug`.
 
 ## v0.4.7
 
