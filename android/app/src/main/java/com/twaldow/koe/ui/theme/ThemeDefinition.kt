@@ -25,8 +25,8 @@ data class ThemeRoles(
     val onError: String,
     /** Heatmap (Fokus-Seite): leere Zelle, ein neutraler, dezenter Ton. */
     val heatmapEmpty: String,
-    /** Heatmap: die Farbe, die im Theme die Rolle des Eisblaus hat; jedes Theme setzt hier seine Entsprechung. Die vier Stufen leitet [heatmapLevelColors] daraus ab. */
-    val heatmapBase: String,
+    /** Heatmap: jedes Theme legt hier seine eigene Heatmap-Farbe fest. Stufe 4 ist die Grundfarbe der Familie, Stufe 1–3 mischt [heatmapLevelColors] mit dem Hintergrund. */
+    val heatmapFamily: ColorFamily,
 )
 
 /**

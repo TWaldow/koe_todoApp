@@ -33,7 +33,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.twaldow.koe.ui.theme.LocalKoeDarkTheme
 import com.twaldow.koe.ui.theme.LocalKoeRoles
 import com.twaldow.koe.ui.theme.heatmapLevelColors
 import com.twaldow.koe.widget.formatFocusDate
@@ -76,8 +75,7 @@ fun CompletionHeatmap(
 ) {
     val roles = LocalKoeRoles.current
     val empty = remember(roles) { parseHex(roles.heatmapEmpty) }
-    val dark = LocalKoeDarkTheme.current
-    val levels = remember(roles, dark) { heatmapLevelColors(roles.heatmapBase, dark) }
+    val levels = remember(roles) { heatmapLevelColors(roles.heatmapFamily, roles.background) }
     val firstMonday = remember(today) {
         today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks((WEEKS - 1).toLong())
     }
