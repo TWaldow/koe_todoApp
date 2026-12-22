@@ -125,6 +125,8 @@ Lokal entwickeln (ohne Docker): `cd backend`, `python -m app.db_migrate`, dann `
 
 4. Beim ersten Start „Profil-Code eingeben“ (Token aus der Admin-CLI). Wechseln: Einstellungen → „Profil wechseln“.
 
+APK für die Weitergabe bauen: `powershell -File scripts\build_apk.ps1` (baut `assembleProdDebug` und legt `releases/Koe-<VERSION>.apk` ab; der Ordner ist gitignored).
+
 Tests: `cd android && ./gradlew :app:testProdDebugUnitTest`.
 
 ## Versionierung

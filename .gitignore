@@ -58,3 +58,5 @@ captures/
 .DS_Store
 Thumbs.db
 *.log
+backend/backups/
+releases/
