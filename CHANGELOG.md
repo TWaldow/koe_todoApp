@@ -4,9 +4,9 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe docs/CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
-## v0.5.3 (in Arbeit)
+## v0.5.3 – 2026-12-22
 
-> **Hinweis:** Pi-Deploy nötig (Migration `0004`), danach App neu installieren.
+> **Hinweis zum Update:** Pi-Deploy nötig (Migration `0004`). Vorher ein Backup der Datenbank (`pg_dump`), danach `docker compose exec backend python -m app.schema_check` (Exit-Code 0 erwartet). Die App muss neu installiert werden.
 
 ### Neu
 - **Neue Farbfamilie `aurora`** (Polarlicht-Türkis, Grundfarbe `#14B8A6`, fünf Stufen) als sechste Ordnerfarbe wählbar. Backend: Palette erweitert, Alembic-Revision `0004` erweitert den Check-Constraint `folder_color_family_valid` (Downgrade setzt Ordner mit `aurora` auf `steel`/1).
