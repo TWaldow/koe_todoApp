@@ -1,6 +1,6 @@
 from datetime import date, datetime, time
 
-from sqlalchemy import CheckConstraint, DateTime, Enum as SAEnum, ForeignKey, String, Text, UniqueConstraint, func, select
+from sqlalchemy import CheckConstraint, DateTime, Enum as SAEnum, ForeignKey, Index, String, Text, UniqueConstraint, func, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.color_palette import DEFAULT_COLOR_FAMILY, DEFAULT_COLOR_SHADE, FAMILIES
@@ -116,3 +116,19 @@ class ServerSettings(Base):
         CheckConstraint("reset_hour BETWEEN 0 AND 23", name="settings_reset_hour_range"),
         CheckConstraint("urgent_days BETWEEN 0 AND 14", name="settings_urgent_days_range"),
     )
+
+class Completion(Base):
+    """Eine Erledigung (Historie für die Heatmap). `completed_at` am Todo wird bei Routinen
+    pro Periode überschrieben und bei „uncomplete“ geleert; hier bleibt jede Erledigung erhalten.
+    `todo_id` wird beim Löschen des Todos null, die Historie bleibt. `day` ist der logische Tag
+    (reset_hour, Zeitzone) zum Zeitpunkt des Abhakens."""
+
+    __tablename__ = "completions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    profile_id: Mapped[int] = mapped_column(ForeignKey("profiles.id"))
+    todo_id: Mapped[int | None] = mapped_column(ForeignKey("todos.id", ondelete="SET NULL"))
+    completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    day: Mapped[date]
+
+    __table_args__ = (Index("ix_completions_profile_day", "profile_id", "day"),)

@@ -17,6 +17,8 @@ wann welcher Teil der Version steigt.
 - **Profile:** jedes Gerät/jede Person hat ein eigenes Profil mit eigenen Ordnern und Todos (Tabelle `profiles`, `profile_id` an `folders` und `todos`, Ordnername eindeutig je Profil, eigenes „Allgemein“ je Profil). Token pro Profil (nur der SHA-256 wird gespeichert), `GET /profiles/me`, Admin-CLI `python -m app.admin` (`create-profile`, `list-profiles`, `rotate-token`). Ordner-, Todo-, Fokus-, Vorschlags-, Dringend-, Routinen- und Sprach-Endpunkte (inkl. Haiku-Kontext und per Sprache angelegte Ordner) arbeiten nur im eigenen Profil.
 - Android: Der Token kommt nicht mehr aus `local.properties`/BuildConfig, sondern wird im DataStore gespeichert; Einstiegs-Screen „Profil-Code eingeben“, Einstellungen mit „Profil: <Name>“ und „Profil wechseln“. Widgets zeigen ohne Token „In Koe anmelden“, Kachel und Shortcut öffnen die App; bei `401` Hinweis und zurück zum Einstieg.
 
+- **Erledigt-Heatmap** auf der Fokus-Seite (unter Heute/Morgen): letzte 13 Wochen im GitHub-Stil, vier Stufen in den Theme-Farben (Arctic: ICE), „N erledigt in 3 Monaten“, Tippen auf eine Zelle zeigt „<Anzahl> erledigt am <Datum>“. Backend: neue Tabelle `completions` (Revision `0003`, Backfill aus `completed_at`), `complete`/`uncomplete` pflegen sie, `GET /stats/completions?days=91`.
+
 ### Geändert
 - `scripts/copy_prod_to_dev.sh`: Standardpfade relativ (Dev = Checkout des Skripts, Prod = Nachbarordner `koe-prod`), startet das Dev-Backend über `scripts/deploy.sh` neu (korrekte Version statt „vdev“).
 - `API_TOKEN` wird nur noch von der Migration 0002 gelesen.
@@ -27,7 +29,7 @@ wann welcher Teil der Version steigt.
 ### Entfernt
 - Versehentlich eingecheckte Datei `backend/1.13`.
 
-**Pi-Deploy nötig, Migration 0002, Token einmal in der App eingeben** (Token des bisherigen `API_TOKEN` gehört danach zum Profil „Terry“).
+**Pi-Deploy nötig, Migrationen 0002 und 0003, Token einmal in der App eingeben** (Token des bisherigen `API_TOKEN` gehört danach zum Profil „Terry“).
 
 Pi-Umbau nötig, siehe README („Backend“). Gradle-Tasks heißen jetzt `assembleProdDebug`/`assembleDevDebug`.
 

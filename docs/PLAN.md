@@ -20,14 +20,14 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 - **v0.5.0** (in dieser Reihenfolge):
   1. Umgebungen (prod/dev) + Alembic.
   2. **Erledigt:** Profile pro Gerät: Token pro Profil, Admin-Skript, Profilname in den Einstellungen, Ordnername eindeutig pro Profil, eigenes „Allgemein“ je Profil, Voice-Kontext nur aus dem eigenen Profil. Bestehende Daten und bisheriger Token → Terrys Profil.
-  3. Tabelle `completions` + Heatmap unter dem Heute/Morgen-Toggle: letzte 3 Monate, pro Profil, Stufen 0 leer (neutraler Ton) / 1–2 / 3–4 / 5 / 6+ in ICE-Abstufungen; später auch als Widget.
+  3. **Erledigt:** Tabelle `completions` + Heatmap unter dem Heute/Morgen-Toggle: letzte 3 Monate, pro Profil, Stufen 0 leer (neutraler Ton) / 1–2 / 3–4 / 5 / 6+ in ICE-Abstufungen; später auch als Widget.
   4. Ordner-Reihenfolge per Ziehen in der Ordnerverwaltung (`position` existiert bereits).
   5. Heute-Todos auf dem Sperrbildschirm: erst Recherche-Spike, Rückfall: ruhige Dauer-Benachrichtigung.
 
 ## Geplant
 
 - Einstellungen pro Profil (Dringend-Schwelle, Tagesbeginn, Zeitzone liegen noch global in der `settings`-Zeile).
-- Abschluss-Historie im Backend → Heatmap im GitHub-Stil und Wochenbalken (nutzen ungenutzte Palettenfarben).
+- Wochenbalken und Heatmap als Widget (die Historie in `completions` gibt es schon; nutzen ungenutzte Palettenfarben).
 - „Nächster Termin“-Widget (gekoppelt an das Kalender-Feature).
 - Weitere Farbthemen mit eigener Palette; Akzentfarbe wählbar.
 - Seitentaste: per `activity-alias` als Ziel für „Doppeltippen → App öffnen“ (Samsung), siehe unten „Aufnahme per Geste“.

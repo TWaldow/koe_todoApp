@@ -57,6 +57,19 @@ Regeln:
 - Ändert sich `recurrence`, wird `recurrence_anchor` auf heute gesetzt.
 - `planned_for` gibt es nur bei `recurrence = none`; wird ein Todo wiederkehrend, wird es geleert.
 
+### Completion (Erledigt-Historie)
+Eine Zeile je Erledigung, Grundlage der Heatmap. `completed_at` am Todo taugt dafür nicht (bei Routinen pro Periode überschrieben, bei „uncomplete“ geleert).
+
+| Feld | Typ | Hinweis |
+|---|---|---|
+| id | int | |
+| profile_id | FK `profiles`, NOT NULL | |
+| todo_id | FK `todos`, nullable | `ON DELETE SET NULL`: die Historie bleibt, wenn das Todo gelöscht wird |
+| completed_at | timestamptz | |
+| day | date | logischer Tag (`reset_hour`, Zeitzone) zum Zeitpunkt des Abhakens |
+
+Index auf `(profile_id, day)`.
+
 ### Settings
 
 **Server** (eine Zeile, für alle Profile gemeinsam; Einstellungen pro Profil sind geplant):
@@ -116,6 +129,7 @@ Nichts wird zurückgesetzt. `is_done` wird beim Lesen aus `completed_at` berechn
 | einmalig | – | `completed_at ≠ null` |
 
 - Beginnt eine neue Periode, ist `completed_at` zu alt und das Todo wieder offen.
+- `complete` legt zusätzlich eine `completions`-Zeile an (in derselben Transaktion; ein schon erledigtes Todo erneut abzuhaken zählt nicht doppelt). `uncomplete` löscht die jüngste Zeile dieses Todos im aktuellen logischen Tag, falls es eine gibt.
 - **Einmalige** bleiben sichtbar, solange sie offen sind oder heute (logischer Tag) erledigt wurden (durchgestrichen). Danach ausgeblendet, nicht gelöscht.
 - **Wiederkehrende, erledigte** bleiben durchgestrichen am Ende ihres Unterabschnitts (Täglich/Wöchentlich/Monatlich) sichtbar und rutschen nach vorn, wenn die Periode neu beginnt.
 
@@ -165,8 +179,9 @@ Alle Endpunkte außer `/health` verlangen `Authorization: Bearer <Profil-Token>`
 | PATCH | `/todos/{id}` | bearbeiten |
 | DELETE | `/todos/{id}` | löschen |
 | POST | `/todos/{id}/plan` | `{"day": "today" \| "tomorrow" \| null}`; `422` bei wiederkehrenden |
-| POST | `/todos/{id}/complete` | abhaken (`completed_at = now`) |
-| POST | `/todos/{id}/uncomplete` | Haken entfernen |
+| POST | `/todos/{id}/complete` | abhaken (`completed_at = now`, dazu eine Zeile in `completions`) |
+| POST | `/todos/{id}/uncomplete` | Haken entfernen (jüngste Erledigung des heutigen logischen Tags aus `completions` löschen) |
+| GET | `/stats/completions?days=91` | Erledigungen je logischem Tag, `[{day, count}]` nur für Tage mit `count > 0`, eigenes Profil, bis einschließlich heute; `days` 1–366 |
 | POST | `/voice-todos` | Transkript → Todos |
 | POST | `/voice-todos/correct` | Spracherkennungsfehler korrigieren |
 | GET / PATCH | `/settings` | Server-Settings lesen / ändern (Teil-Update) |
@@ -238,6 +253,8 @@ Der Pager hat eine Seite mehr als Ordner: Seite 0 ist die Fokus-Ansicht, danach 
 
 ### Fokus-Ansicht „Heute | Morgen“
 Ruhige Ansicht, kein Ordner. Umschalter „Heute | Morgen“ (Standard Heute).
+
+**Heatmap:** direkt unter dem Umschalter, in beiden Modi. Die letzten 13 Wochen als Spalten (Montag oben, Sonntag unten, heutige Woche rechts, Zukunftstage unsichtbar), Monatskürzel über den Spalten, in denen ein Monat beginnt. Stufen nach Erledigungen am Tag: 0 leer (neutraler Ton), 1–2 / 3–4 / 5 / 6+ in vier Theme-Farben (Arctic: ICE-Abstufung, Hell und Dunkel getrennt; Rollen `heatmapEmpty`, `heatmap` im Theme). Darunter „N erledigt in 3 Monaten“; Tippen auf eine Zelle zeigt kurz „<Anzahl> erledigt am <Datum>“.
 
 **Heute**
 - Oben eingeklappt „Routinen (N offen)“ (normal abhakbar).

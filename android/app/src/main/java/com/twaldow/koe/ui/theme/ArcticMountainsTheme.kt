@@ -28,6 +28,9 @@ val ArcticMountainsTheme = KoeThemeDefinition(
         warningStrong = "#B85C1E",
         error = "#B3261E",
         onError = "#FFFFFF",
+        // ICE-Familie, auf hellem Grund nach unten ins Satte erweitert, damit die Stufen lesbar bleiben.
+        heatmapEmpty = "#E1E9F1",
+        heatmap = listOf("#BFE6FF", "#75CCFF", "#29B0FF", "#0B7FC7"),
     ),
     dark = ThemeRoles(
         background = "#12161C",
@@ -44,6 +47,9 @@ val ArcticMountainsTheme = KoeThemeDefinition(
         warningStrong = "#F0A04B",
         error = "#F2B8B5",
         onError = "#601410",
+        // Auf dunklem Grund heißt heller = mehr: von gedämpftem Blau bis zum blassen Eis (ICE).
+        heatmapEmpty = "#232B36",
+        heatmap = listOf("#25506E", "#2F86BD", "#4FBEFF", "#C1E8FF"),
     ),
     imageRes = R.drawable.theme_arctic_mountains,
     nativeLabel = "北極の山々",

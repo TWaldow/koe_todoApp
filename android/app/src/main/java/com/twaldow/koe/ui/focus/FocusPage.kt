@@ -120,6 +120,15 @@ fun FocusPage(
             }
         }
 
+        // Erledigt-Heatmap, in beiden Modi sichtbar (erst, wenn die Daten da sind).
+        state.heatmapToday?.let { today ->
+            CompletionHeatmap(
+                counts = state.completions,
+                today = today,
+                modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
+            )
+        }
+
         Crossfade(targetState = state.mode, animationSpec = quickSpec(), label = "focusMode", modifier = Modifier.weight(1f)) { mode ->
             when {
                 state.error != null && state.today.isEmpty() && state.tomorrow.isEmpty() && state.suggestions.isEmpty() ->

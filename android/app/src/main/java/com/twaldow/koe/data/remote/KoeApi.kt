@@ -1,5 +1,6 @@
 package com.twaldow.koe.data.remote
 
+import com.twaldow.koe.data.remote.dto.CompletionDayDto
 import com.twaldow.koe.data.remote.dto.CorrectRequest
 import com.twaldow.koe.data.remote.dto.CorrectResponse
 import com.twaldow.koe.data.remote.dto.FolderCreateRequest
@@ -52,6 +53,9 @@ interface KoeApi {
 
     @GET("todos/planned")
     suspend fun getPlannedTodos(@Query("day") day: String): List<TodoDto>
+
+    @GET("stats/completions")
+    suspend fun getCompletionCounts(@Query("days") days: Int): List<CompletionDayDto>
 
     @GET("todos/suggestions")
     suspend fun getSuggestions(): List<TodoDto>

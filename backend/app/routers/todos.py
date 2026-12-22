@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app import schemas
 from app.database import get_db
 from app.enums import DueType, Recurrence
-from app.models import Folder, Profile, ServerSettings, Todo
+from app.models import Completion, Folder, Profile, ServerSettings, Todo
 
 from app.auth import current_profile
 from app import recurrence
@@ -377,10 +377,15 @@ def plan_todo(
 def complete_todo(
     todo_id: int, db: Session = Depends(get_db), profile: Profile = Depends(current_profile)
 ):
-    """Abhaken: `completed_at = now`."""
+    """Abhaken: `completed_at = now` und eine Zeile in `completions` (Heatmap-Historie), in einer
+    Transaktion. Ein erneutes Abhaken eines schon erledigten Todos zählt nicht doppelt."""
     todo = get_todo_or_404(db, profile, todo_id)
-    todo.completed_at = datetime.now(timezone.utc)
     today, day_start = logical_now(db)
+    already_done = recurrence.is_done(todo, today, day_start)
+    now = datetime.now(timezone.utc)
+    todo.completed_at = now
+    if not already_done:
+        db.add(Completion(profile_id=profile.id, todo_id=todo.id, completed_at=now, day=today))
     db.commit()
     db.refresh(todo)
     return to_read(todo, today, day_start)
@@ -390,10 +395,19 @@ def complete_todo(
 def uncomplete_todo(
     todo_id: int, db: Session = Depends(get_db), profile: Profile = Depends(current_profile)
 ):
-    """Haken entfernen: `completed_at = null`."""
+    """Haken entfernen: `completed_at = null` und die jüngste Erledigung dieses Todos im aktuellen
+    logischen Tag aus `completions` löschen (falls vorhanden), in einer Transaktion."""
     todo = get_todo_or_404(db, profile, todo_id)
     todo.completed_at = None
     today, day_start = logical_now(db)
+    latest = db.scalar(
+        select(Completion)
+        .where(Completion.todo_id == todo.id, Completion.profile_id == profile.id, Completion.day == today)
+        .order_by(Completion.completed_at.desc(), Completion.id.desc())
+        .limit(1)
+    )
+    if latest is not None:
+        db.delete(latest)
     db.commit()
     db.refresh(todo)
     return to_read(todo, today, day_start)

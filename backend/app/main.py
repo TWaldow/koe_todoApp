@@ -7,7 +7,7 @@ from app import models
 from app.config import env
 from app.database import SessionLocal
 from app.logging_setup import setup_logging
-from app.routers import calender, folders, profiles, settings, todos, voice
+from app.routers import calender, folders, profiles, settings, stats, todos, voice
 from app.version import VERSION
 
 setup_logging()
@@ -54,5 +54,5 @@ def health():
     return {"status": "ok", "version": VERSION, "env": env.koe_env}
 
 
-for r in (profiles, folders, todos, settings, voice, calender):
+for r in (profiles, folders, todos, settings, voice, calender, stats):
     koe.include_router(r.router)

@@ -15,6 +15,10 @@ import androidx.compose.ui.graphics.Color
  * `MaterialTheme.colorScheme`-Rollen brauchen, z. B. [com.twaldow.koe.ui.common.floatingShadow]. */
 val LocalKoeDarkTheme = compositionLocalOf { false }
 
+/** Rollen des aktuellen Themes (Hell/Dunkel schon gewählt) für Farben ohne Material3-Gegenstück,
+ * z. B. die Heatmap. Gesetzt von [KoeTheme]. */
+val LocalKoeRoles = compositionLocalOf { ArcticMountainsTheme.light }
+
 private fun ThemeRoles.toColorScheme(dark: Boolean) = if (dark) {
     darkColorScheme(
         background = Color(android.graphics.Color.parseColor(background)),
@@ -75,7 +79,7 @@ fun KoeTheme(
     content: @Composable () -> Unit
 ) {
     val roles = if (darkTheme) theme.dark else theme.light
-    CompositionLocalProvider(LocalKoeDarkTheme provides darkTheme) {
+    CompositionLocalProvider(LocalKoeDarkTheme provides darkTheme, LocalKoeRoles provides roles) {
         MaterialTheme(
             colorScheme = roles.toColorScheme(darkTheme).animated(),
             typography = Typography,

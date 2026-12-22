@@ -218,3 +218,13 @@ class ProfileRead(BaseModel):
 
     id: int
     name: str
+
+
+# ---------- Statistik ----------
+
+
+class CompletionDay(BaseModel):
+    """Anzahl Erledigungen an einem logischen Tag (nur Tage mit count > 0)."""
+
+    day: date
+    count: int
