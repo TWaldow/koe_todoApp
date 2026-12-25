@@ -151,6 +151,10 @@ Tests: `cd android && ./gradlew :app:testProdDebugUnitTest`.
 - Theme-Hintergrund „Arctic Mountains“ (`android/app/src/main/res/drawable-nodpi/theme_arctic_mountains.webp`): Quelle Unsplash, Link fehlt noch.
 - App-Icon (vorläufig): Zeichen 声 aus **Noto Sans JP** (Medium), SIL Open Font License 1.1 ([Quelle](https://github.com/google/fonts/tree/main/ofl/notosansjp)), als Vektorpfad in `ic_launcher_foreground.xml` und `ic_stat_koe.xml`; Hintergrund = abgedunkeltes Theme-Foto.
 
+## Copyright
+
+Copyright (c) 2026 Terry-Wells Waldow. Alle Rechte vorbehalten. Der Quellcode darf ohne ausdrückliche schriftliche Erlaubnis nicht kopiert, verändert, verbreitet, veröffentlicht oder kommerziell genutzt werden, siehe [LICENSE](LICENSE). Lizenzen von Drittbibliotheken und Schriften bleiben davon unberührt.
+
 ## Status
 
-In Entwicklung, persönliches Projekt. Eine Veröffentlichung als Open Source ist angedacht.
+In Entwicklung, persönliches Projekt.
