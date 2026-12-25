@@ -14,6 +14,14 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 
 ## Als Nächstes
 
+- **v0.5.5 (geplant)**, jeder Punkt später in einem eigenen Branch:
+  1. **Heatmap nach Punkten:** normales Todo/Routine = 1, „wichtig“ = 2, mit Deadline (auch dringend) = 3; es zählt der höchste Wert, nicht die Summe. Stufen in 5-Punkte-Schritten (1–4 / 5–9 / 10–14 / 15+), in den Heatmap-Einstellungen anpassbar. Die Punkte werden beim Abhaken in `completions` gespeichert (spätere Änderungen am Todo ändern die Historie nicht); Altdaten = 1 Punkt.
+  2. **Heatmap-Details:** Antippen eines Kästchens zeigt „N Punkte · M erledigt“ (`/stats/completions` liefert pro Tag `count` und `points`).
+  3. **Heatmap in der App:** Wochentags-Beschriftung links in Zeile 2, 4 und 6 (Di, Do, Sa).
+  4. **Heatmap-Widget, Bug:** Beim Breiterziehen (z. B. 4×2) wachsen nur die Monate mit, die Kästchen skalieren nicht, und die neuesten Wochen (z. B. Nov/Dez) liegen außerhalb des sichtbaren Bereichs (wie ein Fenster, das größer als der Bildschirm ist); bei 2×2 sind sie sichtbar. Die aktuelle Woche muss immer rechts sichtbar sein.
+  5. **Heatmap-Widget:** zusätzlich oder vorerst eine 1×1-Variante testen.
+  6. **Dringend-Widget:** Beschriftung „Dringend“ sichtbar, Text größer und auffälliger.
+  7. **Lizenz:** erledigt (MIT → Copyright).
 - **v0.5.4 (released):** drei Themes (Arctic Mountains neu, Polar Skies, Volcanic Glow), Farb-Plätze statt Familien (Migration `0005`), App-Icon je Theme (optional), Heatmap-Widget (erledigt). Pi-Deploy nötig.
 - Überfällig-Label auf die Theme-Warnfarbe (Bernstein) umstellen; der Code färbt noch Rot (`overdueLabelColorHex`).
 - Haiku-`question`: Rückfrage im Backend auslösen und in der UI beantwortbar machen (das Backend setzt `question` bisher nie, TODO in `voice.py`).
@@ -27,6 +35,7 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 
 ## Geplant
 
+- **v0.5.6:** automatische DB-Backups (täglicher `pg_dump` per Cron, Rotation 7 Tage/4 Wochen, Kopie per Tailscale auf ein zweites Gerät, Restore-Skript + Test, README-Anleitung „Pi ist tot“).
 - Heute-Todos auf dem Sperrbildschirm: Fokus-Widget zusätzlich als keyguard-Widget (Android 16 QPR2+, z. B. Pixel); auf Geräten ohne Unterstützung (Samsung One UI) optional stille Dauer-Benachrichtigung „Heute“ – nach dem Release prüfen.
 - Einstellungen pro Profil (Dringend-Schwelle, Tagesbeginn, Zeitzone liegen noch global in der `settings`-Zeile).
 - Wochenbalken als Widget (die Historie in `completions` gibt es schon).
@@ -44,6 +53,8 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 - Popup mit Kategorie-Buttons, wenn die KI unsicher ist (dieselbe Idee wie die `question`-Rückfrage).
 
 ## Geparkt
+
+- iOS-Version über Kotlin Multiplatform/Compose Multiplatform; Widgets als eigenes Swift/WidgetKit-Projekt; braucht Mac + Apple-Developer-Account.
 
 ### Beschreibung pro Todo
 - Optionales Beschreibungsfeld je Todo, von Haiku aus der Sprachaufnahme befüllt, wenn genug Informationen da sind. Grundlage für Benachrichtigungen und den Assistenten-Charakter.
