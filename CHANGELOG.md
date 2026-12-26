@@ -4,6 +4,13 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe docs/CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.5.6 – 2026-12-26
+
+> **Hinweis zum Update:** Pi-Deploy nötig (Web-Dateien im Image), keine Migration.
+
+### Behoben
+- **Web-Ansicht:** stürzte beim Öffnen von Heute, Morgen und den Listen ab („can't convert null to object“); Überschriften und leere Listen sind jetzt null-sicher.
+
 ## v0.5.5 – 2026-12-26
 
 > **Hinweis zum Update:** Pi-Deploy nötig (Migration `0006`, das Image enthält jetzt `backend/web/`). Vorher ein Backup der Datenbank (`pg_dump`), danach `docker compose exec backend python -m app.schema_check` (Exit-Code 0 erwartet). Die Web-Ansicht liegt unter `:8000/web/` (Dev `:8001/web/`). Die App muss neu installiert werden.

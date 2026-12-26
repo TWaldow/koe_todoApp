@@ -11,7 +11,7 @@ Persönliche, ADHS-freundliche Sprach-Todo-App für Android (Kotlin + Jetpack Co
 
 ## Aktueller Stand
 
-- Version v0.5.5 (released, Tag `v0.5.5`). Nächster Schritt: siehe PLAN.md.
+- Version v0.5.6 (released, Tag `v0.5.6`). Nächster Schritt: siehe PLAN.md.
 - Fertig: Backend, App (Ordner, Todos, Sprache), Widgets (Aufnahme, Liste, Dringend, Heute|Morgen), Quick-Panel-Kachel (Aufnahme vom Sperrbildschirm), lokale Benachrichtigungen, Fokus-Ansicht Heute/Morgen.
 - Pi-Deploy nötig, wenn das Backend geändert wurde (v0.4.1: `/todos/suggestions`, `/todos/open`, `carried_over`).
 - Offen: Überfällig-Label noch Rot statt Warnfarbe; `question`-Rückfrage von Haiku nicht umgesetzt.

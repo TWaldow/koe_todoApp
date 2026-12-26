@@ -12,6 +12,7 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 - **v0.4.0:** Fokus-Ansicht Heute/Morgen. **v0.4.1:** Fokus-Widget, Morgen-Ansicht angepasst.
 - **v0.5.0:** Umgebungen prod/dev + Alembic, Profile pro Gerät (Token pro Profil), Erledigt-Heatmap mit Einstellungen, Ordner-Reihenfolge per Ziehen, Einstellungen mit Unterseiten, Widget-Cache bei fehlender Verbindung.
 - **v0.5.5:** Web-Ansicht für den PC unter `/web` (Lesen, Abhaken, Themes), automatisches Übernehmen offener Heute-Todos (Profil-Schalter, Migration `0006`), Fokus Morgen mit Plus-Kreis statt Häkchen, Heatmap-Wochentage, Heatmap-Widget (4×2-Fix, 1×1), Widget-Icons in Theme-Farbe, Dringend-Widget lesbarer. Pi-Deploy nötig.
+- **v0.5.6:** Hotfix: Web-Ansicht stürzte beim Öffnen von Heute/Morgen/Listen ab (null props). Pi-Deploy nötig, keine Migration.
 
 ## Als Nächstes
 
@@ -31,7 +32,7 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 ## Geplant
 
 - **Web-Ansicht, Anlegen und Bearbeiten:** Todos im Web anlegen, bearbeiten, löschen und einplanen (bisher nur Lesen und Abhaken).
-- **v0.5.6:** automatische DB-Backups (täglicher `pg_dump` per Cron, Rotation 7 Tage/4 Wochen, Kopie per Tailscale auf ein zweites Gerät, Restore-Skript + Test, README-Anleitung „Pi ist tot“).
+- **v0.5.7:** automatische DB-Backups (täglicher `pg_dump` per Cron, Rotation 7 Tage/4 Wochen, Kopie per Tailscale auf ein zweites Gerät, Restore-Skript + Test, README-Anleitung „Pi ist tot“).
 - Heute-Todos auf dem Sperrbildschirm: Fokus-Widget zusätzlich als keyguard-Widget (Android 16 QPR2+, z. B. Pixel); auf Geräten ohne Unterstützung (Samsung One UI) optional stille Dauer-Benachrichtigung „Heute“ – nach dem Release prüfen.
 - Einstellungen pro Profil (Dringend-Schwelle, Tagesbeginn, Zeitzone liegen noch global in der `settings`-Zeile).
 - Wochenbalken als Widget (die Historie in `completions` gibt es schon).
