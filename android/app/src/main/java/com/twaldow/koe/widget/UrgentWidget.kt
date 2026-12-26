@@ -3,6 +3,7 @@ package com.twaldow.koe.widget
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
@@ -33,6 +34,7 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
@@ -40,13 +42,14 @@ import androidx.glance.unit.ColorProvider
 import com.twaldow.koe.data.settings.ThemeSettings
 import com.twaldow.koe.data.settings.WidgetGlassStyle
 import com.twaldow.koe.data.settings.WidgetSettings
+import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.ui.theme.KoeThemeDefinition
 
 /** Ab dieser Höhe zeigt das Widget die Liste (2x2), darunter nur das dringendste Todo (4x1). */
 private val LIST_MIN_HEIGHT = 100.dp
 
 /** Ab dieser Höhe darf der Todo-Text im kompakten Widget zwei Zeilen haben (3 Zeilen insgesamt). */
-private val COMPACT_TWO_LINES_MIN_HEIGHT = 88.dp
+private val COMPACT_TWO_LINES_MIN_HEIGHT = 92.dp
 
 /**
  * Dringend-Widget (spec-v1.md §4 "Widgets"): zeigt dringende Todos, "Alle Ordner" oder ein
@@ -198,12 +201,12 @@ private fun CompactContent(
         modifier = base.padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(modifier = GlanceModifier.padding(start = 8.dp).clickable(open)) { FolderLabel(first.folder, p, 12.sp) }
+        Box(modifier = GlanceModifier.padding(start = 8.dp).clickable(open)) { UrgentHeading(p, first.folder, 12.sp) }
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             UrgentCheck(first.todo.id, p, staleSince != null, open)
             Text(
                 text = first.todo.text,
-                style = TextStyle(color = ColorProvider(p.primary), fontSize = 16.sp),
+                style = TextStyle(color = ColorProvider(p.primary), fontSize = 18.sp, fontWeight = FontWeight.Medium),
                 maxLines = if (twoLines) 2 else 1,
                 modifier = GlanceModifier.defaultWeight().clickable(open),
             )
@@ -229,10 +232,8 @@ private fun ListContent(
     error: String?,
 ) {
     Column(modifier = base.padding(horizontal = 10.dp, vertical = 12.dp)) {
-        data.folder?.let {
-            Box(modifier = GlanceModifier.padding(start = 6.dp)) { FolderLabel(it, p, 13.sp) }
-            Spacer(modifier = GlanceModifier.height(6.dp))
-        }
+        Box(modifier = GlanceModifier.padding(start = 6.dp)) { UrgentHeading(p, data.folder, 13.sp) }
+        Spacer(modifier = GlanceModifier.height(6.dp))
         ErrorLine(error, p)
         LazyColumn(modifier = GlanceModifier.defaultWeight().fillMaxWidth()) {
             items(items, itemId = { it.todo.id.toLong() }) { item ->
@@ -245,7 +246,7 @@ private fun ListContent(
                         UrgentCheck(item.todo.id, p, data.staleSince != null, open)
                         Text(
                             text = item.todo.text,
-                            style = TextStyle(color = ColorProvider(p.primary), fontSize = 15.sp),
+                            style = TextStyle(color = ColorProvider(p.primary), fontSize = 17.sp, fontWeight = FontWeight.Medium),
                             maxLines = 2,
                             modifier = GlanceModifier.defaultWeight().clickable(open),
                         )
@@ -257,6 +258,25 @@ private fun ListContent(
             }
         }
         data.staleSince?.let { StaleFooter(it, p) }
+    }
+}
+
+/**
+ * Überschrift "Dringend" in der Theme-Warnfarbe, damit klar ist, was das Widget zeigt. Optional
+ * gefolgt von einem Ordnernamen (4x1: Ordner des dringendsten Todos, 2x2: gewählter Ordner).
+ */
+@Composable
+private fun UrgentHeading(p: WidgetPalette, folder: Folder?, folderSize: TextUnit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = "Dringend",
+            style = TextStyle(color = ColorProvider(p.warning), fontSize = 13.sp, fontWeight = FontWeight.Bold),
+            maxLines = 1,
+        )
+        if (folder != null) {
+            Text(text = "  ·  ", style = TextStyle(color = ColorProvider(p.muted), fontSize = folderSize))
+            FolderLabel(folder, p, folderSize)
+        }
     }
 }
 
