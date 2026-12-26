@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.twaldow.koe.data.settings.HeatmapSettings
 import com.twaldow.koe.domain.model.Folder
 import com.twaldow.koe.domain.model.PlanDay
+import com.twaldow.koe.domain.model.carriedHint
 import com.twaldow.koe.domain.model.Todo
 import com.twaldow.koe.ui.common.floatingPress
 import com.twaldow.koe.ui.common.floatingShadow
@@ -703,7 +704,7 @@ private fun FocusTodoRow(
                 }
                 Text(text = deadlineLabelText(days), style = MaterialTheme.typography.labelSmall, color = labelColor)
             }
-            val sub = listOfNotNull(folder?.name, hint).joinToString(" · ")
+            val sub = listOfNotNull(folder?.name, hint ?: todo.carriedHint()).joinToString(" · ")
             if (sub.isNotEmpty()) {
                 Text(
                     text = sub,

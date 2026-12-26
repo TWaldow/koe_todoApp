@@ -27,6 +27,8 @@ data class SettingsUiState(
     val resetHour: Int = 4,
     /** Zeitzone, wie sie auf dem Server steht (nach dem Abgleich mit dem Gerät). */
     val timezone: String = ZoneId.systemDefault().id,
+    /** Profil-Schalter „Unerledigtes automatisch übernehmen“ (`/profiles/me`). */
+    val autoCarryOver: Boolean = false,
     val serverStatus: ServerStatus = ServerStatus.Checking,
     /** Kurzlebige Fehlermeldung (Snackbar), wird per [SettingsViewModel.clearMessage] geleert. */
     val message: String? = null,
@@ -59,6 +61,8 @@ class SettingsViewModel(
     private fun loadSettings() {
         viewModelScope.launch {
             try {
+                val autoCarry = repository.getAutoCarryOver()
+                _uiState.update { it.copy(autoCarryOver = autoCarry) }
                 val settings = repository.getSettingsSyncingTimezone(ZoneId.systemDefault().id)
                 savedUrgentDays = settings.urgentDays
                 _uiState.update {
@@ -121,6 +125,21 @@ class SettingsViewModel(
                 _uiState.update { it.copy(resetHour = saved) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(resetHour = previous, message = describeError(TAG, e)) }
+            }
+        }
+    }
+
+    fun setAutoCarryOver(enabled: Boolean, onSaved: () -> Unit) {
+        val previous = _uiState.value.autoCarryOver
+        if (enabled == previous) return
+        _uiState.update { it.copy(autoCarryOver = enabled) }
+        viewModelScope.launch {
+            try {
+                val saved = repository.setAutoCarryOver(enabled)
+                _uiState.update { it.copy(autoCarryOver = saved) }
+                onSaved()
+            } catch (e: Exception) {
+                _uiState.update { it.copy(autoCarryOver = previous, message = describeError(TAG, e)) }
             }
         }
     }

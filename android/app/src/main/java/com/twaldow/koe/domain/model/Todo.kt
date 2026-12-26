@@ -21,4 +21,13 @@ data class Todo(
     val plannedDay: PlanDay? = null,
     /** Gestern (oder früher) geplant, nicht geschafft, noch offen (Kennzeichen in den Vorschlägen). */
     val carriedOver: Boolean = false,
+    /** Automatisch übernommen (Profil-Schalter): Tage seit dem ursprünglichen Plantag, sonst null. */
+    val carriedDays: Int? = null,
 )
+
+/** Dezenter Hinweis für automatisch übernommene Todos: „von gestern“ bzw. „seit N Tagen“. */
+fun Todo.carriedHint(): String? = when {
+    carriedDays == null || carriedDays < 1 -> null
+    carriedDays == 1 -> "von gestern"
+    else -> "seit $carriedDays Tagen"
+}

@@ -49,6 +49,7 @@ import com.twaldow.koe.data.settings.ThemeSettings
 import com.twaldow.koe.data.settings.WidgetGlassStyle
 import com.twaldow.koe.data.settings.WidgetSettings
 import com.twaldow.koe.domain.model.PlanDay
+import com.twaldow.koe.domain.model.carriedHint
 import com.twaldow.koe.domain.model.Todo
 import com.twaldow.koe.ui.theme.KoeThemeDefinition
 import com.twaldow.koe.ui.theme.colorHexIn
@@ -237,6 +238,9 @@ private fun FocusRow(
                 maxLines = 2,
             )
             if (folder != null) FolderLabel(folder, p, 10.sp)
+            todo.carriedHint()?.let {
+                Text(text = it, style = TextStyle(color = ColorProvider(p.muted), fontSize = 10.sp), maxLines = 1)
+            }
         }
     }
 }
