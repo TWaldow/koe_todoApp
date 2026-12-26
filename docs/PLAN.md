@@ -11,20 +11,12 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 - **v0.3.3:** lokale Benachrichtigungen. **v0.3.4:** App-Icon. **v0.3.5:** Aufnahme-Polish. **v0.3.6:** Wellen-Rand am Aufnahme-Button.
 - **v0.4.0:** Fokus-Ansicht Heute/Morgen. **v0.4.1:** Fokus-Widget, Morgen-Ansicht angepasst.
 - **v0.5.0:** Umgebungen prod/dev + Alembic, Profile pro Gerät (Token pro Profil), Erledigt-Heatmap mit Einstellungen, Ordner-Reihenfolge per Ziehen, Einstellungen mit Unterseiten, Widget-Cache bei fehlender Verbindung.
+- **v0.5.5:** Web-Ansicht für den PC unter `/web` (Lesen, Abhaken, Themes), automatisches Übernehmen offener Heute-Todos (Profil-Schalter, Migration `0006`), Fokus Morgen mit Plus-Kreis statt Häkchen, Heatmap-Wochentage, Heatmap-Widget (4×2-Fix, 1×1), Widget-Icons in Theme-Farbe, Dringend-Widget lesbarer. Pi-Deploy nötig.
 
 ## Als Nächstes
 
-- **v0.5.5 (geplant)**, jeder Punkt später in einem eigenen Branch:
-  1. **Heatmap in der App (umgesetzt, Test ausstehend):** Wochentags-Beschriftung links in Zeile 2, 4 und 6 (Di, Do, Sa).
-  2. **Heatmap-Widget, Bug (umgesetzt, Test ausstehend):** Beim Breiterziehen (z. B. 4×2) wachsen nur die Monate mit, die Kästchen skalieren nicht, und die neuesten Wochen (z. B. Nov/Dez) liegen außerhalb des sichtbaren Bereichs (wie ein Fenster, das größer als der Bildschirm ist); bei 2×2 sind sie sichtbar. Die aktuelle Woche muss immer rechts sichtbar sein.
-  3. **Heatmap-Widget klein (umgesetzt, Test ausstehend):** zusätzlich oder vorerst eine 1×1-Variante testen.
-  4. **Dringend-Widget (umgesetzt, Test ausstehend):** Beschriftung „Dringend“ sichtbar, Text größer und auffälliger.
-  5. **Unerledigtes automatisch übernehmen (umgesetzt, Test ausstehend):** neuer Schalter pro Profil „Unerledigtes automatisch übernehmen“ (Standard aus). Wenn an, bleiben offene, für heute geplante einmalige Todos nach dem Tageswechsel (`reset_hour`) für den neuen Tag geplant, statt still zurückzufallen; Hinweis „von gestern“ bzw. „seit N Tagen“. Umsetzung im Backend beim Abruf (kein Cron), Einstellung am Profil (Migration). Wenn aus: Verhalten wie bisher (Vorschlag „gestern geplant“).
-  6. **Fokus-Modus, Einplanen vs. Abhaken (umgesetzt, Test ausstehend):** Im Morgen-Modus sieht Einplanen aus wie Abhaken (Häkchen) – irritierend. Häkchen nur noch für „erledigt“; Einplanen bekommt ein eigenes Symbol (z. B. Plus → nach dem Tippen gefülltes Kalender-/Stern-Symbol), in beiden Modi einheitlich.
-  7. **Widget-Icons in Theme-Farbe (umgesetzt, Test ausstehend):** Mikrofon und andere Icons der Glas-Widgets sind fest blau (`#2E6AC6`/`#75CCFF` aus dem alten Arctic-Theme); sie sollen die Akzentfarbe des aktiven Themes nutzen wie der Rest der Widgets.
-  8. **Beobachten:** Taucht in den Widgets trotz Cache (seit v0.5.0) noch der Hinweis „Tailscale verbunden?“ auf? Falls ja → Bug.
-  9. **Lizenz:** erledigt (MIT → Copyright).
-  10. **Web-Ansicht für den PC (umgesetzt, Test ausstehend):** Lesen und Abhaken unter `/web`, Pi-Deploy nötig.
+- **v0.5.5 (Beobachten):** Punkt „Tailscale-Hinweis“ bleibt offen, alles andere ist released (siehe „Erledigt“).
+  - **Beobachten:** Taucht in den Widgets trotz Cache (seit v0.5.0) noch der Hinweis „Tailscale verbunden?“ auf? Falls ja → Bug.
 - **v0.5.4 (released):** drei Themes (Arctic Mountains neu, Polar Skies, Volcanic Glow), Farb-Plätze statt Familien (Migration `0005`), App-Icon je Theme (optional), Heatmap-Widget (erledigt). Pi-Deploy nötig.
 - Überfällig-Label auf die Theme-Warnfarbe (Bernstein) umstellen; der Code färbt noch Rot (`overdueLabelColorHex`).
 - Haiku-`question`: Rückfrage im Backend auslösen und in der UI beantwortbar machen (das Backend setzt `question` bisher nie, TODO in `voice.py`).

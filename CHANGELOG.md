@@ -4,9 +4,9 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe docs/CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
-## v0.5.5 (in Arbeit)
+## v0.5.5 – 2026-12-26
 
-> **Hinweis zum Update:** Pi-Deploy nötig (`backend/web/` kommt ins Image; Migration `0006`, vorher Backup der Datenbank). Die App muss neu installiert werden.
+> **Hinweis zum Update:** Pi-Deploy nötig (Migration `0006`, das Image enthält jetzt `backend/web/`). Vorher ein Backup der Datenbank (`pg_dump`), danach `docker compose exec backend python -m app.schema_check` (Exit-Code 0 erwartet). Die Web-Ansicht liegt unter `:8000/web/` (Dev `:8001/web/`). Die App muss neu installiert werden.
 
 ### Neu
 - **Unerledigtes automatisch übernehmen:** Neuer Schalter pro Profil (Einstellungen → Tag & Fristen, Standard aus). Ist er an, bleiben offene, für heute geplante Todos nach dem Tageswechsel für den neuen Tag geplant; in Heute und im Fokus-Widget steht „von gestern“ bzw. „seit N Tagen“. Backend: Migration `0006` (`profiles.auto_carry_over`, `todos.carried_since`), `PATCH /profiles/me`, Felder `carried_since`/`carried_days`; die Übernahme geschieht beim Abruf, ohne Cron.
@@ -14,13 +14,17 @@ wann welcher Teil der Version steigt.
 - **Fokus Morgen:** Einplanen sieht nicht mehr wie Abhaken aus: Vorschläge, „Alle offenen“ und „Schon für heute geplant“ haben einen Plus-Kreis statt Häkchen; ein angetipptes Todo wandert nach oben in „Für morgen geplant“ (dort normale Checkbox, Wischen entfernt mit „Rückgängig“).
 - **Heatmap (klein):** zweites Heatmap-Widget (1×1, nicht skalierbar) mit den letzten 5 Wochen als reine Kästchen, gleiche Farben, Stufen, Cache und Aktualisierung wie das große; Eintrag „Heatmap (klein)“ im Sheet „Widget hinzufügen“.
 
-### Behoben
-- **Heatmap-Widget (4×2):** Das Raster passt jetzt immer in die Breite (Zellgröße = Minimum aus Höhe und Breite, ganze dp, Sicherheitsrand) und ist rechtsbündig; die aktuelle Woche ist immer sichtbar, ältere fallen links weg. Zusätzlich ein eigener Cache je Heatmap-Widget.
-
 ### Geändert
 - **Heatmap in der App:** Wochentagskürzel „Di“, „Do“, „Sa“ links neben dem Raster (Zeile 2, 4, 6); im großen Heatmap-Widget nur, wenn bei der Größe genug Platz ist.
 - **Aufnahme-Widget:** Das Mikrofon nutzt die Akzentfarbe des aktiven Themes (hell auf Weißem, dunkel auf Schwarzem Glas) statt festem Blau.
 - **Dringend-Widget:** Überschrift „Dringend“ in der Warnfarbe des Themes, Todo-Text größer und fetter.
+
+### Behoben
+- **Heatmap-Widget (4×2):** Das Raster passt jetzt immer in die Breite (Zellgröße = Minimum aus Höhe und Breite, ganze dp, Sicherheitsrand) und ist rechtsbündig; die aktuelle Woche ist immer sichtbar, ältere fallen links weg. Zusätzlich ein eigener Cache je Heatmap-Widget.
+
+### Intern
+- Alembic `0006`: `profiles.auto_carry_over` und `todos.carried_since`; `PATCH /profiles/me`; Hilfsfunktion `carry_over()` in `serializers.py`.
+- `backend/web/` (statische Dateien) wird per `StaticFiles` unter `/web` ausgeliefert und im Dockerfile ins Image kopiert.
 
 ## v0.5.4 – 2026-12-22
 
