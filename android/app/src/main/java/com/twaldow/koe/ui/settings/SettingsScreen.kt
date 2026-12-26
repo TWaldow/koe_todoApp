@@ -280,6 +280,13 @@ fun SettingsScreen(
                     title = "Zeitzone",
                     subtitle = "${state.timezone} (automatisch)",
                 )
+                SwitchRow(
+                    icon = Icons.Filled.Refresh,
+                    title = "Unerledigtes automatisch übernehmen",
+                    subtitle = "Offene Todos von Heute bleiben nach dem Tageswechsel für den neuen Tag geplant, statt zurückzufallen. Sie zeigen „von gestern“ bzw. „seit N Tagen“.",
+                    checked = state.autoCarryOver,
+                    onCheckedChange = { settingsViewModel.setAutoCarryOver(it) { mainViewModel.onUrgentDaysChanged(state.urgentDays) } },
+                )
             }
 
             SettingsSection("Benachrichtigungen", badge = "nur auf diesem Gerät") {

@@ -6,9 +6,10 @@ wann welcher Teil der Version steigt.
 
 ## v0.5.5 (in Arbeit)
 
-> **Hinweis zum Update:** Pi-Deploy nötig (`backend/web/` kommt ins Image).
+> **Hinweis zum Update:** Pi-Deploy nötig (`backend/web/` kommt ins Image; Migration `0006`, vorher Backup der Datenbank). Die App muss neu installiert werden.
 
 ### Neu
+- **Unerledigtes automatisch übernehmen:** Neuer Schalter pro Profil (Einstellungen → Tag & Fristen, Standard aus). Ist er an, bleiben offene, für heute geplante Todos nach dem Tageswechsel für den neuen Tag geplant; in Heute und im Fokus-Widget steht „von gestern“ bzw. „seit N Tagen“. Backend: Migration `0006` (`profiles.auto_carry_over`, `todos.carried_since`), `PATCH /profiles/me`, Felder `carried_since`/`carried_days`; die Übernahme geschieht beim Abruf, ohne Cron.
 - **Web-Ansicht für den PC:** Das Backend liefert unter `/web` eine Ansicht für den Monitor aus (ohne Build, ohne externe Ressourcen). Anmeldung mit dem Profil-Code, Seitenleiste mit Heute, Morgen, Routinen und Ordnern, Liste wie in der App, rechts Dringend und Heatmap; Abhaken und Haken entfernen; drei Themes mit Hell/Dunkel/System; stilles Neuladen alle 60 s und beim Fokussieren. Anlegen und Bearbeiten folgen später.
 - **Fokus Morgen:** Einplanen sieht nicht mehr wie Abhaken aus: Vorschläge, „Alle offenen“ und „Schon für heute geplant“ haben einen Plus-Kreis statt Häkchen; ein angetipptes Todo wandert nach oben in „Für morgen geplant“ (dort normale Checkbox, Wischen entfernt mit „Rückgängig“).
 - **Heatmap (klein):** zweites Heatmap-Widget (1×1, nicht skalierbar) mit den letzten 5 Wochen als reine Kästchen, gleiche Farben, Stufen, Cache und Aktualisierung wie das große; Eintrag „Heatmap (klein)“ im Sheet „Widget hinzufügen“.

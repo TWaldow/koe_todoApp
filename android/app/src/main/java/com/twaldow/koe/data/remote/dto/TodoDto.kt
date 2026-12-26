@@ -27,6 +27,7 @@ data class TodoDto(
     @SerialName("days_until_due") val daysUntilDue: Int? = null,
     @SerialName("planned_day") val plannedDay: PlanDay? = null,
     @SerialName("carried_over") val carriedOver: Boolean = false,
+    @SerialName("carried_days") val carriedDays: Int? = null,
 )
 
 @Serializable

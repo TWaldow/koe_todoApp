@@ -10,6 +10,7 @@ import com.twaldow.koe.data.remote.dto.FolderUpdateRequest
 import com.twaldow.koe.data.remote.dto.HealthDto
 import com.twaldow.koe.data.remote.dto.PlanRequest
 import com.twaldow.koe.data.remote.dto.ProfileDto
+import com.twaldow.koe.data.remote.dto.ProfileUpdateRequest
 import com.twaldow.koe.data.remote.dto.SettingsDto
 import com.twaldow.koe.data.remote.dto.SettingsUpdateRequest
 import com.twaldow.koe.data.remote.dto.TodoCreateRequest
@@ -101,6 +102,13 @@ interface KoeApi {
     /** Mit explizitem [auth]: prüft einen noch nicht gespeicherten Profil-Code beim Einstieg. */
     @GET("profiles/me")
     suspend fun getMe(@Header("Authorization") auth: String): ProfileDto
+
+    /** Eigenes Profil mit dem gespeicherten Profil-Code (Standard-Header). */
+    @GET("profiles/me")
+    suspend fun getProfile(): ProfileDto
+
+    @PATCH("profiles/me")
+    suspend fun updateProfile(@Body body: ProfileUpdateRequest): ProfileDto
 
     @GET("health")
     suspend fun getHealth(): HealthDto

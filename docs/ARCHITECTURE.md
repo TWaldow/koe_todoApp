@@ -164,16 +164,16 @@ FastAPI + SQLAlchemy 2 + PostgreSQL (Python 3.12). Code in `backend/app/`.
 |---|---|---|
 | Einstieg | `main.py` | App `koe`, Request-Log, `/health`, Start: settings-Zeile seeden; bindet `backend/web/` ohne Auth unter `/web` ein (`StaticFiles`) |
 | Web-Ansicht | `../web/` | statische Seite (`index.html`, `styles.css`, ES-Module `app.js`, `api.js`, `theme.js`, `heatmap.js`), kein Build, keine externen Ressourcen; nutzt dieselbe API per Bearer-Token aus localStorage. Farben in `theme.js` spiegeln `ui/theme/` der App |
-| Router | `routers/` | `profiles` (`GET /profiles/me`), `folders`, `todos`, `stats` (`GET /stats/completions`), `voice`, `settings`, `calender` (Stub, 501). Jeder Router hängt über `current_profile` (`auth.py`) am Profil des Bearer-Tokens |
+| Router | `routers/` | `profiles` (`GET`/`PATCH /profiles/me`), `folders`, `todos`, `stats` (`GET /stats/completions`), `voice`, `settings`, `calender` (Stub, 501). Jeder Router hängt über `current_profile` (`auth.py`) am Profil des Bearer-Tokens |
 | Models | `models.py` | Tabellen `Profile`, `Folder`, `Todo`, `Completion`, `ServerSettings` |
 | Admin | `admin.py`, `profiles.py` | CLI für Profile und gemeinsamer Helfer zum Anlegen (Profil + „Allgemein“ + Token) |
 | Schemas | `schemas.py` | Pydantic-Ein-/Ausgabeformate (Validierung) |
 | Logik Erledigt | `recurrence.py` | Periodenbeginn und `is_done` (wird beim Lesen berechnet, nichts wird zurückgesetzt) |
-| Logik Dringend/Planung | `routers/todos.py`, `serializers.py` | Dringend-Filter, Vorschläge, logischer Tag, `planned_day`, `carried_over` |
+| Logik Dringend/Planung | `routers/todos.py`, `serializers.py` | Dringend-Filter, Vorschläge, logischer Tag, `planned_day`, `carried_over`, `carry_over()` (automatisches Übernehmen beim Abruf, Profil-Schalter `auto_carry_over`) |
 | Haiku | `claude_client.py` | `parse_transcript` (Text → Todos) und `correct_transcript` (Korrektur), Modell `claude-haiku-5-5` |
 | Sonstiges | `color_palette.py`, `version.py`, `logging_setup.py`, `config.py` | Farb-Platz-Konstanten (Platz 1–6, Stufe 1–5, Standard 3/1), Version, Logging, `.env`-Einlesen |
 
-- **Berechnet statt gespeichert:** `is_done`, `days_until_due`, `planned_day`, `carried_over` entstehen beim Lesen aus `completed_at`, Datum und Settings (Zeitzone, `reset_hour`). Es gibt keinen Reset-Job.
+- **Berechnet statt gespeichert:** `is_done`, `days_until_due`, `planned_day`, `carried_over`, `carried_days` entstehen beim Lesen aus `completed_at`, Datum und Settings (Zeitzone, `reset_hour`). Es gibt keinen Reset-Job.
 - **Haiku-Aufrufe:** genau zwei Stellen. `/voice-todos` gibt Datum, Ordnernamen und aktuellen Ordner mit und erwartet nur JSON. `/voice-todos/correct` fällt bei Fehler oder Timeout auf den Originaltext zurück.
 - **Tests:** `backend/tests/` (pytest, eigene Test-Datenbank über `TEST_DATABASE_URL`); Android: Unit-Tests unter `android/app/src/test/`.
 

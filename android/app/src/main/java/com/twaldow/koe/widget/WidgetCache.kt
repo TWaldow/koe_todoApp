@@ -233,16 +233,17 @@ internal object WidgetCache {
         val daysUntilDue: Int?,
         val plannedDay: PlanDay?,
         val carriedOver: Boolean,
+        val carriedDays: Int? = null,
     ) {
         fun toModel() = Todo(
             id, text, folderId, important, recurrence, dueType, dueDate?.let(LocalDate::parse),
-            isDone, daysUntilDue, plannedDay, carriedOver,
+            isDone, daysUntilDue, plannedDay, carriedOver, carriedDays,
         )
 
         companion object {
             fun of(t: Todo) = TodoDto(
                 t.id, t.text, t.folderId, t.important, t.recurrence, t.dueType, t.dueDate?.toString(),
-                t.isDone, t.daysUntilDue, t.plannedDay, t.carriedOver,
+                t.isDone, t.daysUntilDue, t.plannedDay, t.carriedOver, t.carriedDays,
             )
         }
     }
