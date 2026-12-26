@@ -13,6 +13,7 @@ Koe ist auch ein Lernprojekt für native Android-Entwicklung (Kotlin, Jetpack Co
 - Fokus-Ansicht „Heute | Morgen“ zum Planen des Tages.
 - Widgets: Aufnahme, Liste, Dringend, Heute | Morgen.
 - Lokale Erinnerungen (dringend, Planen, „Morgen steht an“).
+- Web-Ansicht für den PC-Monitor (Lesen und Abhaken), siehe „Web-Ansicht“.
 - Hell/Dunkel und wechselbares Farbthema (aktuell „Arctic Mountains“).
 
 Regeln im Detail: [docs/spec-v1.md](docs/spec-v1.md).
@@ -110,6 +111,10 @@ Den Token trägt die Person in der App unter „Profil-Code eingeben“ ein.
 **Nach dem Update auf v0.5.0:** Die Migration 0002 macht den bisherigen `API_TOKEN` zum Token des Profils „Terry“ und ordnet alle vorhandenen Daten zu. Den eigenen Token einmal in der App eingeben; auf dem Pi abrufbar per `grep API_TOKEN backend/.env`.
 
 Lokal entwickeln (ohne Docker): `cd backend`, `python -m app.db_migrate`, dann `uvicorn app.main:koe --host 0.0.0.0 --port 8000`. Tests: `pytest` im Ordner `backend/tests` (legen das Schema selbst an, ohne Alembic).
+
+### Web-Ansicht
+
+Das Backend liefert unter `/web` eine Ansicht für den PC-Monitor aus (statische Dateien aus `backend/web/`, kein Build-Schritt). Adresse: `http://<magicdns-name>:8000/web/` (Prod) bzw. `:8001/web/` (Dev), im Tailnet. Beim ersten Öffnen den Profil-Code eingeben (derselbe wie in der App); er wird im Browser gespeichert, „Abmelden“ löscht ihn. Die Seite zeigt Ordner, Heute, Morgen, Routinen, Dringend und die Heatmap und erlaubt Abhaken; Anlegen und Bearbeiten gibt es nur in der App. Nach dem Update: Pi-Deploy (`bash scripts/deploy.sh`), da `backend/web/` ins Image kopiert wird.
 
 ### Android-App
 

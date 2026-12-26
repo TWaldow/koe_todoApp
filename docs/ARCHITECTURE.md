@@ -162,7 +162,8 @@ FastAPI + SQLAlchemy 2 + PostgreSQL (Python 3.12). Code in `backend/app/`.
 
 | Baustein | Datei | Aufgabe |
 |---|---|---|
-| Einstieg | `main.py` | App `koe`, Request-Log, `/health`, Start: settings-Zeile seeden |
+| Einstieg | `main.py` | App `koe`, Request-Log, `/health`, Start: settings-Zeile seeden; bindet `backend/web/` ohne Auth unter `/web` ein (`StaticFiles`) |
+| Web-Ansicht | `../web/` | statische Seite (`index.html`, `styles.css`, ES-Module `app.js`, `api.js`, `theme.js`, `heatmap.js`), kein Build, keine externen Ressourcen; nutzt dieselbe API per Bearer-Token aus localStorage. Farben in `theme.js` spiegeln `ui/theme/` der App |
 | Router | `routers/` | `profiles` (`GET /profiles/me`), `folders`, `todos`, `stats` (`GET /stats/completions`), `voice`, `settings`, `calender` (Stub, 501). Jeder Router hängt über `current_profile` (`auth.py`) am Profil des Bearer-Tokens |
 | Models | `models.py` | Tabellen `Profile`, `Folder`, `Todo`, `Completion`, `ServerSettings` |
 | Admin | `admin.py`, `profiles.py` | CLI für Profile und gemeinsamer Helfer zum Anlegen (Profil + „Allgemein“ + Token) |
@@ -198,6 +199,7 @@ Koe - Todo/
 ├── backend/
 │   ├── Dockerfile, docker-compose.yml, requirements.txt
 │   ├── app/                 FastAPI-Code (siehe Abschnitt 4)
+│   ├── web/                 Web-Ansicht (statisch, unter /web ausgeliefert)
 │   └── tests/               pytest
 └── android/
     └── app/src/main/
