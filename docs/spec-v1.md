@@ -11,6 +11,7 @@ Nur gültige Regeln. Aufbau und Technik: [ARCHITECTURE.md](ARCHITECTURE.md). Beg
 | id | int, PK | |
 | name | text, 1–40 Zeichen, eindeutig | Anzeigename |
 | token_hash | text, eindeutig | SHA-256 des Tokens; der Klartext wird nie gespeichert |
+| auto_carry_over | bool | Standard `false`; Schalter „Unerledigtes automatisch übernehmen“ (siehe „Einplanen“) |
 | created_at | timestamptz | |
 
 - Jedes Gerät/jede Person hat ein Profil mit eigenen Ordnern und Todos. Alles Folgende (Ordner, Todos, Fokus, Vorschläge, Dringend, Routinen, Sprach-Kontext) gehört genau einem Profil.
@@ -47,6 +48,7 @@ Nur gültige Regeln. Aufbau und Technik: [ARCHITECTURE.md](ARCHITECTURE.md). Beg
 | due_date | date, nullable | |
 | due_time | time, nullable | nur `fixed`, erst mit Kalender-Feature |
 | planned_for | date, nullable | Fokus-Ansicht: Tag, für den das Todo eingeplant ist |
+| carried_since | date, nullable | ursprünglicher Plantag, an dem das Todo zum ersten Mal automatisch übernommen wurde (nur mit `auto_carry_over`) |
 | completed_at | timestamptz, nullable | |
 | created_at, updated_at | timestamptz | |
 
@@ -159,6 +161,7 @@ Einzige Quelle ist `GET /todos` (auch `view=routine`); die App übernimmt die Re
 ### Einplanen (Fokus-Ansicht)
 - Ein einmaliges Todo ist **heute, morgen oder gar nicht** eingeplant (`planned_for`). Neues Einplanen überschreibt.
 - **Nicht Geschafftes:** `planned_for` < heute und offen gilt als nicht geplant (beim Lesen berechnet, `planned_for = null`) und wird wieder Vorschlag.
+- **Automatisch übernehmen** (Profil-Schalter `auto_carry_over`, Standard aus): Ist er an, setzt das Backend bei jedem Abruf (kein Cron, eine idempotente Hilfsfunktion in derselben Transaktion) alle offenen einmaligen Todos des Profils mit `planned_for` < heute auf `planned_for = heute`. `carried_since` bekommt beim ersten Übernehmen den ursprünglichen Plantag und bleibt bei weiteren Übernahmen erhalten; es wird geleert, wenn das Todo erledigt, aus Heute entfernt oder manuell neu eingeplant wird. `TodoRead.carried_since` und `carried_days` (Tage seit `carried_since`) sind nur bei geplanten, offenen, übernommenen Todos gesetzt. Die App zeigt in Heute und im Fokus-Widget „von gestern“ (1 Tag) bzw. „seit N Tagen“. Ist der Schalter aus, gilt unverändert die Regel „Nicht Geschafftes“.
 - `TodoRead.planned_day` (`"today" | "tomorrow" | null`) ist das berechnete Feld für die App.
 - Routinen werden nie eingeplant (`422`).
 - **Grundregel:** Was für heute geplant ist, gehört zu Heute. In der Morgen-Ansicht steht es nur im Abschnitt „Schon für heute geplant“, nicht in Vorschlägen und nicht in „Alle offenen“.
@@ -166,12 +169,13 @@ Einzige Quelle ist `GET /todos` (auch `view=routine`); die App übernimmt die Re
 
 ## 3. API
 
-Alle Endpunkte außer `/health` verlangen `Authorization: Bearer <Profil-Token>`. Das Backend hasht den Token (SHA-256), sucht das Profil und liefert sonst `401`. Jeder Zugriff auf Ordner, Todos, Sprache und die Listen (Fokus, Vorschläge, Dringend, Routinen, „Alle offenen“) gilt nur dem eigenen Profil; fremde Ordner und Todos verhalten sich wie nicht vorhanden (`404`). Todo-Antworten enthalten berechnete Felder: `is_done`, `days_until_due`, `planned_day`, `carried_over`.
+Alle Endpunkte außer `/health` verlangen `Authorization: Bearer <Profil-Token>`. Das Backend hasht den Token (SHA-256), sucht das Profil und liefert sonst `401`. Jeder Zugriff auf Ordner, Todos, Sprache und die Listen (Fokus, Vorschläge, Dringend, Routinen, „Alle offenen“) gilt nur dem eigenen Profil; fremde Ordner und Todos verhalten sich wie nicht vorhanden (`404`). Todo-Antworten enthalten berechnete Felder: `is_done`, `days_until_due`, `planned_day`, `carried_over`, `carried_days`.
 
 | Methode | Pfad | Zweck |
 |---|---|---|
 | GET | `/health` | Lebenszeichen und Version (ohne Token) |
-| GET | `/profiles/me` | das Profil zum Token `{id, name}`; `401` bei unbekanntem Token. Kein Endpunkt legt Profile an |
+| GET | `/profiles/me` | das Profil zum Token `{id, name, auto_carry_over}`; `401` bei unbekanntem Token. Kein Endpunkt legt Profile an |
+| PATCH | `/profiles/me` | `{auto_carry_over: bool}`: Schalter „Unerledigtes automatisch übernehmen“ setzen; Antwort wie `GET` |
 | GET | `/folders` | alle Ordner, nach `position` |
 | PUT | `/folders/order` | Reihenfolge setzen `{folder_ids: [..]}`: genau alle Ordner des Profils, jeder einmal, sonst `422`; `position` = Index, eine Transaktion; Antwort wie `GET /folders` |
 | POST | `/folders` | anlegen `{name, color_slot, color_shade}` |
@@ -309,7 +313,7 @@ Ist auf dem Gerät kein Token gespeichert, zeigt die App statt der Oberfläche e
 Kollabierende Titelleiste, Zurück-Pfeil, edge-to-edge. Zeilen mit einem Icon, Titel, Untertitel nur wenn nötig, keine Entwicklersprache. **Unterseiten:** Eine Zeile mit Titel, kurzer Zusammenfassung des Werts und Chevron öffnet eine Unterseite (gleiche Kopfzeile, Zurück-Pfeil oder Back-Geste); so bleibt die Hauptseite kurz. Gruppen:
 1. **Aussehen:** Farbthema als horizontale Kartengalerie (Foto, Name in Landessprache, Haken); Schalter „App-Icon an Theme anpassen“ (Hinweis: manche Launcher entfernen das Icon dabei vom Homescreen); „Hell | Dunkel“; Zeile „Heatmap ›“ (Unterseite).
 2. **Aufnahme:** „Text vor dem Speichern prüfen“, „Aufnahme im App-Icon-Menü“.
-3. **Tag & Fristen** („auf dem Server“): „Dringend ab N Tagen“ (−/+, 0–14, Live-Vorschau mit Datum); „Neuer Tag beginnt um“ (Stundenauswahl 0–23); „Zeitzone“ nur als Anzeige („Europe/Berlin (automatisch)“). Änderungen gelten sofort (Stepper nach kurzer Ruhe, ein Request) und werden bei Fehler zurückgesetzt, Meldung per Snackbar.
+3. **Tag & Fristen** („auf dem Server“): „Dringend ab N Tagen“ (−/+, 0–14, Live-Vorschau mit Datum); „Neuer Tag beginnt um“ (Stundenauswahl 0–23); „Zeitzone“ nur als Anzeige („Europe/Berlin (automatisch)“). dazu der Schalter „Unerledigtes automatisch übernehmen“ (kurze Erklärung, liest und schreibt `/profiles/me`). Änderungen gelten sofort (Stepper nach kurzer Ruhe, ein Request) und werden bei Fehler zurückgesetzt, Meldung per Snackbar.
 4. **Benachrichtigungen ›** („nur auf diesem Gerät“, Unterseite; Zusammenfassung z. B. „4 aktiv · 9:00, 13:00, 20:00, 21:30“): je Typ Schalter + Uhrzeit (24 h), „Ordner für die Planung“. `POST_NOTIFICATIONS` wird beim Einschalten angefragt; bei Ablehnung ein Dialog mit Weg in die Systemeinstellungen.
 5. **Widgets:** „Kachel zum Quick Panel hinzufügen“ (`requestAddTileService`; bei Ablehnung oder Fehler ein Hinweis zum manuellen Hinzufügen). „Widget hinzufügen ›“ öffnet ein Sheet (Aufnahme, Dringend, Liste, Heute) und ruft `requestPinAppWidget()` auf; ohne Launcher-Unterstützung ein Hinweis zum manuellen Hinzufügen.
 6. **Verbindung & Info:** „Profil: <Name>“ (in Dev mit „DEV“-Badge) und „Profil wechseln“ (Rückfrage; löscht den Token auf dem Gerät und führt zurück zum Einstieg). „Server“ (`GET /health`): „Erreichbar“ oder „Nicht erreichbar – Tailscale aktiv?“, Tippen prüft erneut, kein Hostname. „Version“: „App X · Server Y“ (alter Server ohne Versionsfeld: nur App).
