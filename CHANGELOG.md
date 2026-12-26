@@ -4,6 +4,17 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/), Versioni
 [Semantic Versioning](https://semver.org/). Siehe docs/CLAUDE.md "Versionierung" für die Regel,
 wann welcher Teil der Version steigt.
 
+## v0.5.5 (in Arbeit)
+
+### Neu
+- **Heatmap (klein):** zweites Heatmap-Widget (1×1, nicht skalierbar) mit den letzten 5 Wochen als reine Kästchen, gleiche Farben, Stufen, Cache und Aktualisierung wie das große; Eintrag „Heatmap (klein)“ im Sheet „Widget hinzufügen“.
+
+### Behoben
+- **Heatmap-Widget (4×2):** Das Raster passt jetzt immer in die Breite (Zellgröße = Minimum aus Höhe und Breite, ganze dp, Sicherheitsrand) und ist rechtsbündig; die aktuelle Woche ist immer sichtbar, ältere fallen links weg. Zusätzlich ein eigener Cache je Heatmap-Widget.
+
+### Geändert
+- **Dringend-Widget:** Überschrift „Dringend“ in der Warnfarbe des Themes, Todo-Text größer und fetter.
+
 ## v0.5.4 – 2026-12-22
 
 > **Hinweis zum Update:** Pi-Deploy nötig (Migration `0005`). Vorher ein Backup der Datenbank (`pg_dump`), danach `docker compose exec backend python -m app.schema_check` (Exit-Code 0 erwartet). Die App muss neu installiert werden.

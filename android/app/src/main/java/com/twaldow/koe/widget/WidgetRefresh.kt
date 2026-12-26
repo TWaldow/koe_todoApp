@@ -23,6 +23,7 @@ object WidgetRefresh {
             runCatching { ListWidget().reloadAll(appContext) }
             runCatching { FocusWidget().reloadAll(appContext) }
             runCatching { HeatmapWidget().reloadAll(appContext) }
+            runCatching { HeatmapMiniWidget().reloadAll(appContext) }
         }
     }
 }

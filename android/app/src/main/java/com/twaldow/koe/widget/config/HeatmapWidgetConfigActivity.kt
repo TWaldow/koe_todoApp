@@ -16,12 +16,14 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import com.twaldow.koe.data.settings.ThemeSettings
 import com.twaldow.koe.data.settings.WidgetSettings
 import com.twaldow.koe.ui.theme.KoeTheme
+import com.twaldow.koe.widget.HeatmapMiniWidget
+import com.twaldow.koe.widget.HeatmapMiniWidgetReceiver
 import com.twaldow.koe.widget.HeatmapWidget
 import com.twaldow.koe.widget.reload
 import kotlinx.coroutines.launch
 
 /**
- * Konfiguration des Heatmap-Widgets (spec-v1.md §4 "Widget-Konfiguration"): nur der Glas-Stil, pro
+ * Konfiguration der Heatmap-Widgets (groß und klein, spec-v1.md §4 "Widget-Konfiguration"): nur der Glas-Stil, pro
  * Widget-Instanz. Optional (`configuration_optional`), Rahmen aus [WidgetConfigScaffold].
  */
 class HeatmapWidgetConfigActivity : ComponentActivity() {
@@ -34,6 +36,9 @@ class HeatmapWidgetConfigActivity : ComponentActivity() {
             finish()
             return
         }
+        // Eine Activity für beide Heatmap-Widgets: der Provider der Instanz sagt, welches es ist.
+        val mini = AppWidgetManager.getInstance(this).getAppWidgetInfo(appWidgetId)?.provider?.className ==
+            HeatmapMiniWidgetReceiver::class.java.name
         val darkTheme = ThemeSettings.isDarkThemeBlocking(this)
         val theme = ThemeSettings.selectedThemeBlocking(this)
         setContent {
@@ -42,13 +47,13 @@ class HeatmapWidgetConfigActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
                 var style by remember { mutableStateOf(WidgetSettings.glassStyle(context, appWidgetId)) }
                 WidgetConfigScaffold(
-                    title = "Heatmap-Widget",
+                    title = if (mini) "Heatmap (klein)" else "Heatmap-Widget",
                     onDone = {
                         WidgetSettings.setGlassStyle(context, appWidgetId, style)
                         scope.launch {
                             // Genau dieses Widget aktualisieren, nicht alle.
                             val glanceId = GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId)
-                            HeatmapWidget().reload(context, glanceId)
+                            (if (mini) HeatmapMiniWidget() else HeatmapWidget()).reload(context, glanceId)
                             finishConfiguration(appWidgetId)
                         }
                     },
