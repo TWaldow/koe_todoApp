@@ -46,6 +46,7 @@ private val CellMax = 16.dp
 private val CellGap = 3.dp
 private val CellRadius = 3.dp
 private val MonthRowHeight = 14.dp
+private val WeekdayColumnWidth = 20.dp
 private val MonthNames = listOf("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez")
 
 /**
@@ -91,13 +92,13 @@ fun CompletionHeatmap(
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val cell: Dp = minOf(CellMax, (maxWidth - CellGap * (WEEKS - 1)) / WEEKS)
+        val cell: Dp = minOf(CellMax, (maxWidth - WeekdayColumnWidth - CellGap * (WEEKS - 1)) / WEEKS)
         val gridWidth = cell * WEEKS + CellGap * (WEEKS - 1)
         val gridHeight = cell * 7 + CellGap * 6
 
-        Column(modifier = Modifier.align(Alignment.TopCenter).width(gridWidth)) {
+        Column(modifier = Modifier.align(Alignment.TopCenter).width(WeekdayColumnWidth + gridWidth)) {
             // Monatskürzel über der Spalte, in der ein Monat beginnt (Tag 1 liegt in dieser Woche).
-            Box(modifier = Modifier.fillMaxWidth().height(MonthRowHeight)) {
+            Box(modifier = Modifier.fillMaxWidth().padding(start = WeekdayColumnWidth).height(MonthRowHeight)) {
                 for (week in 0 until WEEKS) {
                     val monday = firstMonday.plusWeeks(week.toLong())
                     val first = (0 until 7).map { monday.plusDays(it.toLong()) }.firstOrNull { it.dayOfMonth == 1 }
@@ -114,6 +115,24 @@ fun CompletionHeatmap(
                 }
             }
 
+            Row {
+            // Wochentage links: Di, Do, Sa in Zeile 2, 4, 6 (Montag = Zeile 1), mittig zur Zellzeile.
+            Box(modifier = Modifier.width(WeekdayColumnWidth).height(gridHeight)) {
+                listOf(1 to "Di", 3 to "Do", 5 to "Sa").forEach { (row, label) ->
+                    Box(
+                        modifier = Modifier.offset(y = (cell + CellGap) * row).height(cell),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+            }
             Canvas(
                 modifier = Modifier
                     .width(gridWidth)
@@ -144,6 +163,7 @@ fun CompletionHeatmap(
                         )
                     }
                 }
+            }
             }
 
             val day = selected
