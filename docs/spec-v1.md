@@ -271,9 +271,9 @@ Ruhige Ansicht, kein Ordner. Umschalter „Heute | Morgen“ (Standard Heute).
 - Leer: „Noch nichts für heute geplant“ + Knopf „Planen“.
 
 **Morgen (Planungsmodus)**
-- Kein Abhaken; Tippen wählt aus/ab (`plan tomorrow` ↔ `null`), gewählt = gefüllter Kreis mit Haken.
+- Einplanen ist kein Erledigen: Zeilen in „Vorschläge“, „Alle offenen“ und „Schon für heute geplant“ tragen einen neutralen Plus-Kreis (kein Häkchen, kein Durchstreichen). Antippen plant für morgen ein (`plan tomorrow`): Die Zeile verschwindet aus ihrer Liste und erscheint oben in „Für morgen geplant“ (ruhige Platzierungs-Animation). Dort hat jedes Todo die normale Abhak-Checkbox (erledigt es); Entfernen per Wischen = „Aus Morgen entfernen“ (Snackbar „Rückgängig“).
 - Oben blass: „Routinen laufen morgen automatisch weiter“.
-- Abschnitte: „Für morgen (N)“ · „Vorschläge“ (`/todos/suggestions`, Übernommene mit „gestern geplant“ zuerst) · „Alle offenen“ (`/todos/open`, nach Ordner, einklappbar, standardmäßig zu) · „Schon für heute geplant (N)“ (einklappbar, standardmäßig zu; nur offene aus `/todos/planned?day=today`; Tippen wählt sie für morgen und überschreibt heute, Hinweis „von heute verschoben“).
+- Abschnitte: „Für morgen geplant (N)“ · „Vorschläge“ (`/todos/suggestions`, Übernommene mit „gestern geplant“ zuerst) · „Alle offenen“ (`/todos/open` ohne die für morgen Geplanten, nach Ordner, einklappbar, standardmäßig zu) · „Schon für heute geplant (N)“ (einklappbar, standardmäßig zu; nur offene aus `/todos/planned?day=today`; Antippen plant sie für morgen ein und überschreibt heute, Hinweis „von heute verschoben“).
 - **Sanfte Grenze:** Beim 6. gewählten Todo fragt einmal pro Planungsabend (Tag mit 4-Uhr-Wechsel, nur im Speicher) „Das ist schon viel für einen Tag – sicher?“. Keine Suche (bewusst).
 
 **Aufnahme und Bearbeiten:** Auf der Fokus-Seite plant der Hinzufügen-Button direkt für den aktiven Modus ein (Sprache: `plan` an `/voice-todos`, Ordner per Haiku, sonst System-Ordner; manuell: Formular startet mit System-Ordner, danach `POST …/plan`). Das Bearbeiten-Formular hat für einmalige Todos „Einplanen: – | Heute | Morgen“.
