@@ -31,7 +31,7 @@ let envInfo = null;
 
 function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
+  for (const [k, v] of Object.entries(props ?? {})) {
     if (v == null || v === false) continue;
     if (k === "class") el.className = v;
     else if (k === "style") el.setAttribute("style", v);
@@ -124,8 +124,11 @@ async function fetchSnapshot() {
     ...folders.map((f) => api.get(`/todos?folder_id=${f.id}`)),
   ]);
   const byFolder = {};
-  folders.forEach((f, i) => (byFolder[f.id] = lists[i]));
-  return { folders, urgent, routines, today: todayList, tomorrow, completions, byFolder, day: today };
+  folders.forEach((f, i) => (byFolder[f.id] = lists[i] ?? []));
+  return {
+    folders, urgent: urgent ?? [], routines: routines ?? [], today: todayList ?? [], tomorrow: tomorrow ?? [],
+    completions: completions ?? [], byFolder, day: today,
+  };
 }
 
 async function load() {
@@ -303,7 +306,8 @@ $("sidebar").addEventListener("keydown", (e) => {
   items[Math.min(items.length - 1, Math.max(0, i + (e.key === "ArrowDown" ? 1 : -1)))].focus();
 });
 
-function todoRow(todo, { showFolder = false } = {}) {
+function todoRow(todo, opts) {
+  const showFolder = opts?.showFolder ?? false;
   const folder = folderOf(todo);
   const c = color(folder);
   const meta = [];
@@ -336,7 +340,7 @@ function todoRow(todo, { showFolder = false } = {}) {
 }
 
 function section(title, todos, opts = {}) {
-  if (!todos.length) return null;
+  if (!todos?.length) return null;
   return h(
     "section",
     { class: "section" },
@@ -356,7 +360,7 @@ function pageHeader(title, subtitle, tint) {
 
 function recurringSections(todos, opts) {
   return Object.entries(RECURRENCE).map(([key, label]) =>
-    section(label, todos.filter((t) => t.recurrence === key), opts));
+    section(label, (todos ?? []).filter((t) => t.recurrence === key), opts));
 }
 
 function renderMain() {
