@@ -2,7 +2,10 @@ import logging
 import time
 from contextlib import asynccontextmanager
 
+from pathlib import Path
+
 from fastapi import FastAPI, Request
+from fastapi.staticfiles import StaticFiles
 from app import models
 from app.config import env
 from app.database import SessionLocal
@@ -56,3 +59,9 @@ def health():
 
 for r in (profiles, folders, todos, settings, voice, calender, stats):
     koe.include_router(r.router)
+
+# Web-Ansicht (statische Dateien in backend/web/, im Image unter /app/web). Ohne Auth erreichbar;
+# die Daten holt die Seite über die geschützte API.
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+if WEB_DIR.is_dir():
+    koe.mount("/web", StaticFiles(directory=WEB_DIR, html=True), name="web")

@@ -345,6 +345,9 @@ Gemeinsam: Jede Info erscheint nur in einem Widget, keine Routinen-Ansicht, Glas
 - **Nichts geht verloren:** Bei Fehler bleibt der Screen offen (Text, „Erneut senden“). Verlässt der Nutzer den Screen, ohne zu senden oder bewusst zu verwerfen (Bildschirm aus, Home, System beendet ihn), sichert die App den Text lokal und zeigt „Nicht gesendet – tippen zum erneut Senden“; Tippen öffnet den Screen mit dem Text, bis er gesendet oder verworfen ist.
 - Fehlt die Mikrofon-Berechtigung, fragt der Screen selbst; bei dauerhafter Ablehnung ein Hinweis mit Button zu den App-Einstellungen.
 
+### Web-Ansicht (PC)
+Das Backend liefert unter `/web` (ohne Auth) eine statische Seite für den Monitor aus; die Daten kommen über die normale API mit dem Profil-Code als Bearer-Token (localStorage; bei `401` zurück zur Anmeldung). Layout ab ca. 1024 px dreispaltig: Seitenleiste (Heute, Morgen, Routinen, Ordner mit Farbpunkt und Zahl offener Todos, Reihenfolge wie in der App), Mitte die Liste mit denselben Bereichen und derselben Sortierung wie in der App, rechts „Dringend“ (alle Ordner) und die Heatmap (13 Wochen, gleiche Stufen und Farben). Todos lassen sich abhaken und der Haken entfernen (optimistisch, Rückfall bei Fehler); Anlegen, Bearbeiten, Löschen und Einplanen gibt es hier nicht. Theme (drei Themes) und Hell/Dunkel/System sind wählbar und lokal gespeichert, Farben wie in der App. Neu laden beim Fokussieren des Tabs und alle 60 s. `DEV`-Badge, wenn `/health` `env = dev` meldet.
+
 ### Benachrichtigungen
 Vier lokale Benachrichtigungen (plus die Aufnahme-Ergebnisse vom Sperrbildschirm, siehe oben), von der App selbst geplant (kein Push). Ton freundlich ohne Schuldgefühle; Sprüche aus Pools (je 6), nie zweimal derselbe hintereinander. Kanäle: „Dringend“, „Planen“, „Zusammenfassung“, „Aufnahme“. Ohne gespeicherten Profil-Code werden keine gesendet.
 

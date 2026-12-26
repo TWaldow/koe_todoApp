@@ -24,6 +24,7 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
   7. **Widget-Icons in Theme-Farbe (umgesetzt, Test ausstehend):** Mikrofon und andere Icons der Glas-Widgets sind fest blau (`#2E6AC6`/`#75CCFF` aus dem alten Arctic-Theme); sie sollen die Akzentfarbe des aktiven Themes nutzen wie der Rest der Widgets.
   8. **Beobachten:** Taucht in den Widgets trotz Cache (seit v0.5.0) noch der Hinweis „Tailscale verbunden?“ auf? Falls ja → Bug.
   9. **Lizenz:** erledigt (MIT → Copyright).
+  10. **Web-Ansicht für den PC (umgesetzt, Test ausstehend):** Lesen und Abhaken unter `/web`, Pi-Deploy nötig.
 - **v0.5.4 (released):** drei Themes (Arctic Mountains neu, Polar Skies, Volcanic Glow), Farb-Plätze statt Familien (Migration `0005`), App-Icon je Theme (optional), Heatmap-Widget (erledigt). Pi-Deploy nötig.
 - Überfällig-Label auf die Theme-Warnfarbe (Bernstein) umstellen; der Code färbt noch Rot (`overdueLabelColorHex`).
 - Haiku-`question`: Rückfrage im Backend auslösen und in der UI beantwortbar machen (das Backend setzt `question` bisher nie, TODO in `voice.py`).
@@ -37,6 +38,7 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 
 ## Geplant
 
+- **Web-Ansicht, Anlegen und Bearbeiten:** Todos im Web anlegen, bearbeiten, löschen und einplanen (bisher nur Lesen und Abhaken).
 - **v0.5.6:** automatische DB-Backups (täglicher `pg_dump` per Cron, Rotation 7 Tage/4 Wochen, Kopie per Tailscale auf ein zweites Gerät, Restore-Skript + Test, README-Anleitung „Pi ist tot“).
 - Heute-Todos auf dem Sperrbildschirm: Fokus-Widget zusätzlich als keyguard-Widget (Android 16 QPR2+, z. B. Pixel); auf Geräten ohne Unterstützung (Samsung One UI) optional stille Dauer-Benachrichtigung „Heute“ – nach dem Release prüfen.
 - Einstellungen pro Profil (Dringend-Schwelle, Tagesbeginn, Zeitzone liegen noch global in der `settings`-Zeile).

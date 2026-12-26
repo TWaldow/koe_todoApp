@@ -5,6 +5,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY alembic.ini .
 COPY alembic ./alembic
 COPY app ./app
+COPY web ./web
 ARG KOE_VERSION=dev
 ENV KOE_VERSION=${KOE_VERSION}
 EXPOSE 8000
