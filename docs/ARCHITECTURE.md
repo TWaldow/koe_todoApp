@@ -9,7 +9,7 @@ flowchart LR
   subgraph Handy["Android-Handy (Samsung S23+)"]
     App["Koe-App<br/>Compose + ViewModels"]
     STT["SpeechRecognizer<br/>(Sprache → Text, auf dem Gerät)"]
-    W["Widgets (Glance)<br/>Aufnahme · Liste · Dringend · Heute|Morgen · Heatmap"]
+    W["Widgets (Glance)<br/>Aufnahme · Liste · Dringend · Heute|Morgen · Heatmap ×2"]
     N["Lokale Benachrichtigungen<br/>(WorkManager)"]
     TS["Tailscale-App<br/>(Always-on-VPN)"]
     STT --> App
@@ -115,10 +115,10 @@ Kotlin, Jetpack Compose, `minSdk` 34. Pakete unter `android/app/src/main/java/co
 - **Animation:** Zentral in `ui/common/Motion.kt`; bei „Animationen entfernen“ im System werden Springs zu kurzen Fades.
 
 **Widgets** (`widget/`, Jetpack Glance)
-- Fünf Widgets, je ein `GlanceAppWidget` plus Receiver: Aufnahme, Liste, Dringend, Heute|Morgen, Heatmap (`HeatmapWidget`: Zellgröße und Spaltenzahl aus `LocalSize`, Tageszahl für `/stats/completions` daraus, Daten in `HeatmapData`, Cache-Schlüssel `heatmap`). Gemeinsame Basis: `WidgetGlass` (Glas-Look), `WidgetCommon`, `WidgetConfigScaffold` (Konfiguration in `widget/config/`).
+- Sechs Widgets, je ein `GlanceAppWidget` plus Receiver: Aufnahme, Liste, Dringend, Heute|Morgen, Heatmap und Heatmap klein (`HeatmapWidget` und `HeatmapMiniWidget` teilen die Basis `HeatmapGlanceWidget`: Zellgröße und Spaltenzahl aus `LocalSize`, Tageszahl für `/stats/completions` daraus, Daten in `HeatmapData`, Cache-Schlüssel `heatmap` bzw. `heatmap_mini`; eine Konfigurations-Activity für beide). Gemeinsame Basis: `WidgetGlass` (Glas-Look), `WidgetCommon`, `WidgetConfigScaffold` (Konfiguration in `widget/config/`).
 - `RecordTileService`: Quick-Panel-Kachel „Koe Aufnahme“, startet `RecordActivity` per `startActivityAndCollapse(PendingIntent)` (kein `unlockAndRun`). `RecordActivity` ist `showWhenLocked`/`turnScreenOn`; gesperrt gestartet meldet das `VoiceRecordingViewModel` das Ergebnis über `NotificationBuilder` (Kanal „Aufnahme“, privat mit öffentlicher Kurzversion). Nicht gesendeter Text wird in `UnsentRecording` (SharedPreferences) gesichert und über `EXTRA_RESTORE` wiederhergestellt.
 - Einstellungen je Widget-Instanz (`appWidgetId`) liegen in `WidgetSettings`.
-- Aktualisierung: `WidgetRefresh.all` nach jeder Änderung in der App, dazu `updatePeriodMillis` = 30 min. Das Fokus-Widget wechselt kurz nach dem Tageswechsel per WorkManager von „Morgen“ auf „Heute“; derselbe Job (`FocusRollover`) lädt auch das Heatmap-Widget neu. Theme- und Heatmap-Einstellungswechsel rufen `WidgetRefresh.all`.
+- Aktualisierung: `WidgetRefresh.all` nach jeder Änderung in der App, dazu `updatePeriodMillis` = 30 min. Das Fokus-Widget wechselt kurz nach dem Tageswechsel per WorkManager von „Morgen“ auf „Heute“; derselbe Job (`FocusRollover`) lädt auch das Heatmap-Widgets neu. Theme- und Heatmap-Einstellungswechsel rufen `WidgetRefresh.all`.
 - Widgets laden selbst vom Backend (kein gemeinsamer Cache mit der App).
 - **Widget-Cache und Offline-Verhalten** (`WidgetCache.kt`): Fokus-, Listen- und Dringend-Widget speichern nach jedem erfolgreichen Laden ihren Stand lokal (SharedPreferences `widget_cache`, JSON, je Datenschlüssel: Fokus heute/morgen, Liste je Ordner, Dringend je Ordnerauswahl, mit Zeitstempel und Profil-Kennung). Der Cache gehört zum aktuellen Profil und wird bei Login, „Profil wechseln“ und 401 gelöscht (`ProfileStore`). Schlägt das Laden fehl und es gibt einen Cache, zeigt das Widget ihn mit gedämpfter Fußzeile „Stand HH:MM“ (älter als heute: „Stand dd.MM.“); die Abhak-Kreise sind gedimmt, Tippen öffnet die App. Ohne Cache bleibt der ruhige Fehler-Einzeiler. Beim Neuladen bleibt der angezeigte Stand stehen.
 - **Automatisches Nachladen:** Jeder Netz-/Serverfehler beim Laden plant `WidgetRetryWorker` (WorkManager, eindeutige One-Time-Work, `KEEP`, Constraint `NetworkType.CONNECTED`, exponentielles Backoff ab 1 min). Er prüft mit `GET /folders`, ob das Backend antwortet (nein → `retry()`), und ruft dann `WidgetRefresh.all` auf; danach endet die Work.
@@ -162,17 +162,18 @@ FastAPI + SQLAlchemy 2 + PostgreSQL (Python 3.12). Code in `backend/app/`.
 
 | Baustein | Datei | Aufgabe |
 |---|---|---|
-| Einstieg | `main.py` | App `koe`, Request-Log, `/health`, Start: settings-Zeile seeden |
-| Router | `routers/` | `profiles` (`GET /profiles/me`), `folders`, `todos`, `stats` (`GET /stats/completions`), `voice`, `settings`, `calender` (Stub, 501). Jeder Router hängt über `current_profile` (`auth.py`) am Profil des Bearer-Tokens |
+| Einstieg | `main.py` | App `koe`, Request-Log, `/health`, Start: settings-Zeile seeden; bindet `backend/web/` ohne Auth unter `/web` ein (`StaticFiles`) |
+| Web-Ansicht | `../web/` | statische Seite (`index.html`, `styles.css`, ES-Module `app.js`, `api.js`, `theme.js`, `heatmap.js`), kein Build, keine externen Ressourcen; nutzt dieselbe API per Bearer-Token aus localStorage. Farben in `theme.js` spiegeln `ui/theme/` der App |
+| Router | `routers/` | `profiles` (`GET`/`PATCH /profiles/me`), `folders`, `todos`, `stats` (`GET /stats/completions`), `voice`, `settings`, `calender` (Stub, 501). Jeder Router hängt über `current_profile` (`auth.py`) am Profil des Bearer-Tokens |
 | Models | `models.py` | Tabellen `Profile`, `Folder`, `Todo`, `Completion`, `ServerSettings` |
 | Admin | `admin.py`, `profiles.py` | CLI für Profile und gemeinsamer Helfer zum Anlegen (Profil + „Allgemein“ + Token) |
 | Schemas | `schemas.py` | Pydantic-Ein-/Ausgabeformate (Validierung) |
 | Logik Erledigt | `recurrence.py` | Periodenbeginn und `is_done` (wird beim Lesen berechnet, nichts wird zurückgesetzt) |
-| Logik Dringend/Planung | `routers/todos.py`, `serializers.py` | Dringend-Filter, Vorschläge, logischer Tag, `planned_day`, `carried_over` |
+| Logik Dringend/Planung | `routers/todos.py`, `serializers.py` | Dringend-Filter, Vorschläge, logischer Tag, `planned_day`, `carried_over`, `carry_over()` (automatisches Übernehmen beim Abruf, Profil-Schalter `auto_carry_over`) |
 | Haiku | `claude_client.py` | `parse_transcript` (Text → Todos) und `correct_transcript` (Korrektur), Modell `claude-haiku-5-5` |
 | Sonstiges | `color_palette.py`, `version.py`, `logging_setup.py`, `config.py` | Farb-Platz-Konstanten (Platz 1–6, Stufe 1–5, Standard 3/1), Version, Logging, `.env`-Einlesen |
 
-- **Berechnet statt gespeichert:** `is_done`, `days_until_due`, `planned_day`, `carried_over` entstehen beim Lesen aus `completed_at`, Datum und Settings (Zeitzone, `reset_hour`). Es gibt keinen Reset-Job.
+- **Berechnet statt gespeichert:** `is_done`, `days_until_due`, `planned_day`, `carried_over`, `carried_days` entstehen beim Lesen aus `completed_at`, Datum und Settings (Zeitzone, `reset_hour`). Es gibt keinen Reset-Job.
 - **Haiku-Aufrufe:** genau zwei Stellen. `/voice-todos` gibt Datum, Ordnernamen und aktuellen Ordner mit und erwartet nur JSON. `/voice-todos/correct` fällt bei Fehler oder Timeout auf den Originaltext zurück.
 - **Tests:** `backend/tests/` (pytest, eigene Test-Datenbank über `TEST_DATABASE_URL`); Android: Unit-Tests unter `android/app/src/test/`.
 
@@ -198,6 +199,7 @@ Koe - Todo/
 ├── backend/
 │   ├── Dockerfile, docker-compose.yml, requirements.txt
 │   ├── app/                 FastAPI-Code (siehe Abschnitt 4)
+│   ├── web/                 Web-Ansicht (statisch, unter /web ausgeliefert)
 │   └── tests/               pytest
 └── android/
     └── app/src/main/

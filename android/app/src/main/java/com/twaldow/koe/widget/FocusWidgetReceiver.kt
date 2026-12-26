@@ -64,6 +64,7 @@ class FocusRolloverWorker(context: Context, params: WorkerParameters) : Coroutin
         FocusRollover.enqueue(applicationContext, 1 - FocusRollover.slotOf(this))
         runCatching { FocusWidget().reloadAll(applicationContext) }
         runCatching { HeatmapWidget().reloadAll(applicationContext) }
+        runCatching { HeatmapMiniWidget().reloadAll(applicationContext) }
         return Result.success()
     }
 }

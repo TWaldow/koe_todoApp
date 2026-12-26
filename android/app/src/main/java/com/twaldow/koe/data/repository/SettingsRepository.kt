@@ -3,6 +3,7 @@ package com.twaldow.koe.data.repository
 import com.twaldow.koe.data.remote.KoeApi
 import com.twaldow.koe.data.remote.NetworkModule
 import com.twaldow.koe.data.remote.dto.HealthDto
+import com.twaldow.koe.data.remote.dto.ProfileUpdateRequest
 import com.twaldow.koe.data.remote.dto.SettingsDto
 import com.twaldow.koe.data.remote.dto.SettingsUpdateRequest
 
@@ -26,6 +27,11 @@ class SettingsRepository(private val api: KoeApi = NetworkModule.api) {
         if (settings.timezone == deviceZone) return settings
         return api.updateSettings(SettingsUpdateRequest(timezone = deviceZone))
     }
+
+    suspend fun getAutoCarryOver(): Boolean = api.getProfile().autoCarryOver
+
+    suspend fun setAutoCarryOver(enabled: Boolean): Boolean =
+        api.updateProfile(ProfileUpdateRequest(enabled)).autoCarryOver
 
     suspend fun getHealth(): HealthDto = api.getHealth()
 }

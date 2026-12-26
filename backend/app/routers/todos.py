@@ -13,13 +13,14 @@ from app.models import Completion, Folder, Profile, ServerSettings, Todo
 
 from app.auth import current_profile
 from app import recurrence
-from app.serializers import to_read, logical_now, plan_date
+from app.serializers import carry_over, to_read, logical_now, plan_date
 
 router = APIRouter(prefix="/todos", tags=["todos"])
 # ---------- Hilfsfunktionen (wandern später nach recurrence.py) ----------
 
 
 def get_todo_or_404(db: Session, profile: Profile, todo_id: int) -> Todo:
+    carry_over(db, profile)  # Plan-Stand vor dem Lesen aktualisieren (Profil-Schalter)
     todo = db.scalar(select(Todo).where(Todo.id == todo_id, Todo.profile_id == profile.id))
     if todo is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Todo not found")
@@ -61,6 +62,7 @@ def list_todos(
             detail="Exactly one of folder_id or view=routine is required",
         )
 
+    carry_over(db, profile)
     today, day_start = logical_now(db)
     urgent_days = db.get(ServerSettings, 1).urgent_days
     stmt = select(Todo).where(Todo.profile_id == profile.id)
@@ -113,6 +115,7 @@ def list_urgent(
     eigenen Dringenden (auch Allgemein nur seine, nicht die anderer Ordner). Sortierung:
     `due_date` aufsteigend (am längsten Überfälliges oben), dann wichtig vor nicht wichtig.
     Optional `within_days` (0-14) ersetzt `urgent_days` für diese Anfrage."""
+    carry_over(db, profile)
     today, day_start = logical_now(db)
     urgent_days = db.get(ServerSettings, 1).urgent_days
     if within_days is not None:
@@ -149,6 +152,7 @@ def list_planned(
     """Fokus-Ansicht: einmalige Todos mit `planned_for` = dieser logische Tag. Offene zuerst,
     bei `today` dahinter die heute erledigten. Ein vergangener Plan zählt nicht (er matcht
     nie `planned_for == Tag`), daher kein Reset-Job."""
+    carry_over(db, profile)
     today, day_start = logical_now(db)
     stmt = select(Todo).where(
         Todo.profile_id == profile.id,
@@ -174,6 +178,7 @@ def list_suggestions(db: Session = Depends(get_db), profile: Profile = Depends(c
     Deadline in den nächsten 7 Tagen (inkl. überfällig); zusammen max. 10. Dringend+wichtig,
     dringend, wichtig, normal; innerhalb nach `due_date`. Für HEUTE Geplante fehlen (sie stehen
     in `/todos/planned?day=today`); für morgen Geplante sind enthalten (`planned_day` zeigt das)."""
+    carry_over(db, profile)
     today, day_start = logical_now(db)
     urgent_days = db.get(ServerSettings, 1).urgent_days
     not_planned_today = or_(Todo.planned_for.is_(None), Todo.planned_for != today)
@@ -224,6 +229,7 @@ def list_suggestions(db: Session = Depends(get_db), profile: Profile = Depends(c
 def list_open(db: Session = Depends(get_db), profile: Profile = Depends(current_profile)):
     """Alle offenen einmaligen Todos aller Ordner („Alle offenen“), nach Ordner-`position`,
     dann Standardsortierung. Ohne die für HEUTE Geplanten (die gehören zu Heute)."""
+    carry_over(db, profile)
     today, day_start = logical_now(db)
     rows = db.execute(
         select(Todo, Folder.position)
@@ -331,6 +337,7 @@ def update_todo(
         setattr(todo, field, value)
     if todo.recurrence != Recurrence.NONE:
         todo.planned_for = None  # Routinen laufen von selbst, werden nie eingeplant
+        todo.carried_since = None
 
     db.commit()
     db.refresh(todo)
@@ -366,6 +373,7 @@ def plan_todo(
         )
     today, day_start = logical_now(db)
     todo.planned_for = plan_date(today, data.day)
+    todo.carried_since = None  # manuell (neu) eingeplant oder aus Heute entfernt
     db.commit()
     db.refresh(todo)
     return to_read(todo, today, day_start)
@@ -384,6 +392,7 @@ def complete_todo(
     already_done = recurrence.is_done(todo, today, day_start)
     now = datetime.now(timezone.utc)
     todo.completed_at = now
+    todo.carried_since = None
     if not already_done:
         db.add(Completion(profile_id=profile.id, todo_id=todo.id, completed_at=now, day=today))
     db.commit()

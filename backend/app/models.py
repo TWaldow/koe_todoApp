@@ -1,6 +1,6 @@
 from datetime import date, datetime, time
 
-from sqlalchemy import CheckConstraint, DateTime, Enum as SAEnum, ForeignKey, Index, String, Text, UniqueConstraint, func, select
+from sqlalchemy import CheckConstraint, DateTime, false, Enum as SAEnum, ForeignKey, Index, String, Text, UniqueConstraint, func, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.color_palette import DEFAULT_COLOR_SHADE, DEFAULT_COLOR_SLOT, SHADE_COUNT, SLOT_COUNT
@@ -17,6 +17,8 @@ class Profile(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(40), unique=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # Schalter „Unerledigtes automatisch übernehmen“ (siehe serializers.carry_over).
+    auto_carry_over: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -71,6 +73,8 @@ class Todo(Base):
     due_time: Mapped[time | None]  # erst mit Kalender-Feature
     # Fokus-Ansicht: logischer Tag, für den das Todo eingeplant ist (nur einmalige Todos).
     planned_for: Mapped[date | None]
+    # Ursprünglicher Plantag, an dem das Todo zum ersten Mal automatisch übernommen wurde.
+    carried_since: Mapped[date | None]
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

@@ -11,6 +11,7 @@ Nur gültige Regeln. Aufbau und Technik: [ARCHITECTURE.md](ARCHITECTURE.md). Beg
 | id | int, PK | |
 | name | text, 1–40 Zeichen, eindeutig | Anzeigename |
 | token_hash | text, eindeutig | SHA-256 des Tokens; der Klartext wird nie gespeichert |
+| auto_carry_over | bool | Standard `false`; Schalter „Unerledigtes automatisch übernehmen“ (siehe „Einplanen“) |
 | created_at | timestamptz | |
 
 - Jedes Gerät/jede Person hat ein Profil mit eigenen Ordnern und Todos. Alles Folgende (Ordner, Todos, Fokus, Vorschläge, Dringend, Routinen, Sprach-Kontext) gehört genau einem Profil.
@@ -47,6 +48,7 @@ Nur gültige Regeln. Aufbau und Technik: [ARCHITECTURE.md](ARCHITECTURE.md). Beg
 | due_date | date, nullable | |
 | due_time | time, nullable | nur `fixed`, erst mit Kalender-Feature |
 | planned_for | date, nullable | Fokus-Ansicht: Tag, für den das Todo eingeplant ist |
+| carried_since | date, nullable | ursprünglicher Plantag, an dem das Todo zum ersten Mal automatisch übernommen wurde (nur mit `auto_carry_over`) |
 | completed_at | timestamptz, nullable | |
 | created_at, updated_at | timestamptz | |
 
@@ -159,6 +161,7 @@ Einzige Quelle ist `GET /todos` (auch `view=routine`); die App übernimmt die Re
 ### Einplanen (Fokus-Ansicht)
 - Ein einmaliges Todo ist **heute, morgen oder gar nicht** eingeplant (`planned_for`). Neues Einplanen überschreibt.
 - **Nicht Geschafftes:** `planned_for` < heute und offen gilt als nicht geplant (beim Lesen berechnet, `planned_for = null`) und wird wieder Vorschlag.
+- **Automatisch übernehmen** (Profil-Schalter `auto_carry_over`, Standard aus): Ist er an, setzt das Backend bei jedem Abruf (kein Cron, eine idempotente Hilfsfunktion in derselben Transaktion) alle offenen einmaligen Todos des Profils mit `planned_for` < heute auf `planned_for = heute`. `carried_since` bekommt beim ersten Übernehmen den ursprünglichen Plantag und bleibt bei weiteren Übernahmen erhalten; es wird geleert, wenn das Todo erledigt, aus Heute entfernt oder manuell neu eingeplant wird. `TodoRead.carried_since` und `carried_days` (Tage seit `carried_since`) sind nur bei geplanten, offenen, übernommenen Todos gesetzt. Die App zeigt in Heute und im Fokus-Widget „von gestern“ (1 Tag) bzw. „seit N Tagen“. Ist der Schalter aus, gilt unverändert die Regel „Nicht Geschafftes“.
 - `TodoRead.planned_day` (`"today" | "tomorrow" | null`) ist das berechnete Feld für die App.
 - Routinen werden nie eingeplant (`422`).
 - **Grundregel:** Was für heute geplant ist, gehört zu Heute. In der Morgen-Ansicht steht es nur im Abschnitt „Schon für heute geplant“, nicht in Vorschlägen und nicht in „Alle offenen“.
@@ -166,12 +169,13 @@ Einzige Quelle ist `GET /todos` (auch `view=routine`); die App übernimmt die Re
 
 ## 3. API
 
-Alle Endpunkte außer `/health` verlangen `Authorization: Bearer <Profil-Token>`. Das Backend hasht den Token (SHA-256), sucht das Profil und liefert sonst `401`. Jeder Zugriff auf Ordner, Todos, Sprache und die Listen (Fokus, Vorschläge, Dringend, Routinen, „Alle offenen“) gilt nur dem eigenen Profil; fremde Ordner und Todos verhalten sich wie nicht vorhanden (`404`). Todo-Antworten enthalten berechnete Felder: `is_done`, `days_until_due`, `planned_day`, `carried_over`.
+Alle Endpunkte außer `/health` verlangen `Authorization: Bearer <Profil-Token>`. Das Backend hasht den Token (SHA-256), sucht das Profil und liefert sonst `401`. Jeder Zugriff auf Ordner, Todos, Sprache und die Listen (Fokus, Vorschläge, Dringend, Routinen, „Alle offenen“) gilt nur dem eigenen Profil; fremde Ordner und Todos verhalten sich wie nicht vorhanden (`404`). Todo-Antworten enthalten berechnete Felder: `is_done`, `days_until_due`, `planned_day`, `carried_over`, `carried_days`.
 
 | Methode | Pfad | Zweck |
 |---|---|---|
 | GET | `/health` | Lebenszeichen und Version (ohne Token) |
-| GET | `/profiles/me` | das Profil zum Token `{id, name}`; `401` bei unbekanntem Token. Kein Endpunkt legt Profile an |
+| GET | `/profiles/me` | das Profil zum Token `{id, name, auto_carry_over}`; `401` bei unbekanntem Token. Kein Endpunkt legt Profile an |
+| PATCH | `/profiles/me` | `{auto_carry_over: bool}`: Schalter „Unerledigtes automatisch übernehmen“ setzen; Antwort wie `GET` |
 | GET | `/folders` | alle Ordner, nach `position` |
 | PUT | `/folders/order` | Reihenfolge setzen `{folder_ids: [..]}`: genau alle Ordner des Profils, jeder einmal, sonst `422`; `position` = Index, eine Transaktion; Antwort wie `GET /folders` |
 | POST | `/folders` | anlegen `{name, color_slot, color_shade}` |
@@ -262,7 +266,7 @@ Der Pager hat eine Seite mehr als Ordner: Seite 0 ist die Fokus-Ansicht, danach 
 ### Fokus-Ansicht „Heute | Morgen“
 Ruhige Ansicht, kein Ordner. Umschalter „Heute | Morgen“ (Standard Heute).
 
-**Heatmap:** direkt unter dem Umschalter, in beiden Modi. Die letzten 13 Wochen als Spalten (Montag oben, Sonntag unten, heutige Woche rechts, Zukunftstage unsichtbar), Monatskürzel über den Spalten, in denen ein Monat beginnt. Stufen nach Erledigungen am Tag: 0 leer (neutraler Ton), 1–2 / 3–4 / 5 / 6+ in vier Stufen einer Theme-Farbe (Rollen `heatmapEmpty` und `heatmapFamily` im Theme; Arctic: `aurora`, Hell und Dunkel gleich). Stufe 4 ist die Grundfarbe, Stufe 1–3 mischen sie mit dem Theme-Hintergrund zu ca. 30 / 55 / 78 % Deckkraft (hell: heller, dunkel: dunkler). Darunter rechtsbündig die Legende „Weniger ▢▢▢▢▢ Mehr“. Darunter „N erledigt in 3 Monaten“; Tippen auf eine Zelle zeigt kurz „<Anzahl> erledigt am <Datum>“.
+**Heatmap:** direkt unter dem Umschalter, in beiden Modi. Die letzten 13 Wochen als Spalten (Montag oben, Sonntag unten, heutige Woche rechts, Zukunftstage unsichtbar), Monatskürzel über den Spalten, in denen ein Monat beginnt. Stufen nach Erledigungen am Tag: 0 leer (neutraler Ton), 1–2 / 3–4 / 5 / 6+ in vier Stufen einer Theme-Farbe (Rollen `heatmapEmpty` und `heatmapFamily` im Theme; Arctic: `aurora`, Hell und Dunkel gleich). Stufe 4 ist die Grundfarbe, Stufe 1–3 mischen sie mit dem Theme-Hintergrund zu ca. 30 / 55 / 78 % Deckkraft (hell: heller, dunkel: dunkler). Darunter rechtsbündig die Legende „Weniger ▢▢▢▢▢ Mehr“. Links neben dem Raster stehen kleine, gedämpfte Wochentagskürzel „Di“, „Do“, „Sa“ in Zeile 2, 4 und 6. Darunter „N erledigt in 3 Monaten“; Tippen auf eine Zelle zeigt kurz „<Anzahl> erledigt am <Datum>“.
 
 **Heute**
 - Oben eingeklappt „Routinen (N offen)“ (normal abhakbar).
@@ -271,9 +275,9 @@ Ruhige Ansicht, kein Ordner. Umschalter „Heute | Morgen“ (Standard Heute).
 - Leer: „Noch nichts für heute geplant“ + Knopf „Planen“.
 
 **Morgen (Planungsmodus)**
-- Kein Abhaken; Tippen wählt aus/ab (`plan tomorrow` ↔ `null`), gewählt = gefüllter Kreis mit Haken.
+- Einplanen ist kein Erledigen: Zeilen in „Vorschläge“, „Alle offenen“ und „Schon für heute geplant“ tragen einen neutralen Plus-Kreis (kein Häkchen, kein Durchstreichen). Antippen plant für morgen ein (`plan tomorrow`): Die Zeile verschwindet aus ihrer Liste und erscheint oben in „Für morgen geplant“ (ruhige Platzierungs-Animation). Dort hat jedes Todo die normale Abhak-Checkbox (erledigt es); Entfernen per Wischen = „Aus Morgen entfernen“ (Snackbar „Rückgängig“).
 - Oben blass: „Routinen laufen morgen automatisch weiter“.
-- Abschnitte: „Für morgen (N)“ · „Vorschläge“ (`/todos/suggestions`, Übernommene mit „gestern geplant“ zuerst) · „Alle offenen“ (`/todos/open`, nach Ordner, einklappbar, standardmäßig zu) · „Schon für heute geplant (N)“ (einklappbar, standardmäßig zu; nur offene aus `/todos/planned?day=today`; Tippen wählt sie für morgen und überschreibt heute, Hinweis „von heute verschoben“).
+- Abschnitte: „Für morgen geplant (N)“ · „Vorschläge“ (`/todos/suggestions`, Übernommene mit „gestern geplant“ zuerst) · „Alle offenen“ (`/todos/open` ohne die für morgen Geplanten, nach Ordner, einklappbar, standardmäßig zu) · „Schon für heute geplant (N)“ (einklappbar, standardmäßig zu; nur offene aus `/todos/planned?day=today`; Antippen plant sie für morgen ein und überschreibt heute, Hinweis „von heute verschoben“).
 - **Sanfte Grenze:** Beim 6. gewählten Todo fragt einmal pro Planungsabend (Tag mit 4-Uhr-Wechsel, nur im Speicher) „Das ist schon viel für einen Tag – sicher?“. Keine Suche (bewusst).
 
 **Aufnahme und Bearbeiten:** Auf der Fokus-Seite plant der Hinzufügen-Button direkt für den aktiven Modus ein (Sprache: `plan` an `/voice-todos`, Ordner per Haiku, sonst System-Ordner; manuell: Formular startet mit System-Ordner, danach `POST …/plan`). Das Bearbeiten-Formular hat für einmalige Todos „Einplanen: – | Heute | Morgen“.
@@ -309,7 +313,7 @@ Ist auf dem Gerät kein Token gespeichert, zeigt die App statt der Oberfläche e
 Kollabierende Titelleiste, Zurück-Pfeil, edge-to-edge. Zeilen mit einem Icon, Titel, Untertitel nur wenn nötig, keine Entwicklersprache. **Unterseiten:** Eine Zeile mit Titel, kurzer Zusammenfassung des Werts und Chevron öffnet eine Unterseite (gleiche Kopfzeile, Zurück-Pfeil oder Back-Geste); so bleibt die Hauptseite kurz. Gruppen:
 1. **Aussehen:** Farbthema als horizontale Kartengalerie (Foto, Name in Landessprache, Haken); Schalter „App-Icon an Theme anpassen“ (Hinweis: manche Launcher entfernen das Icon dabei vom Homescreen); „Hell | Dunkel“; Zeile „Heatmap ›“ (Unterseite).
 2. **Aufnahme:** „Text vor dem Speichern prüfen“, „Aufnahme im App-Icon-Menü“.
-3. **Tag & Fristen** („auf dem Server“): „Dringend ab N Tagen“ (−/+, 0–14, Live-Vorschau mit Datum); „Neuer Tag beginnt um“ (Stundenauswahl 0–23); „Zeitzone“ nur als Anzeige („Europe/Berlin (automatisch)“). Änderungen gelten sofort (Stepper nach kurzer Ruhe, ein Request) und werden bei Fehler zurückgesetzt, Meldung per Snackbar.
+3. **Tag & Fristen** („auf dem Server“): „Dringend ab N Tagen“ (−/+, 0–14, Live-Vorschau mit Datum); „Neuer Tag beginnt um“ (Stundenauswahl 0–23); „Zeitzone“ nur als Anzeige („Europe/Berlin (automatisch)“). dazu der Schalter „Unerledigtes automatisch übernehmen“ (kurze Erklärung, liest und schreibt `/profiles/me`). Änderungen gelten sofort (Stepper nach kurzer Ruhe, ein Request) und werden bei Fehler zurückgesetzt, Meldung per Snackbar.
 4. **Benachrichtigungen ›** („nur auf diesem Gerät“, Unterseite; Zusammenfassung z. B. „4 aktiv · 9:00, 13:00, 20:00, 21:30“): je Typ Schalter + Uhrzeit (24 h), „Ordner für die Planung“. `POST_NOTIFICATIONS` wird beim Einschalten angefragt; bei Ablehnung ein Dialog mit Weg in die Systemeinstellungen.
 5. **Widgets:** „Kachel zum Quick Panel hinzufügen“ (`requestAddTileService`; bei Ablehnung oder Fehler ein Hinweis zum manuellen Hinzufügen). „Widget hinzufügen ›“ öffnet ein Sheet (Aufnahme, Dringend, Liste, Heute) und ruft `requestPinAppWidget()` auf; ohne Launcher-Unterstützung ein Hinweis zum manuellen Hinzufügen.
 6. **Verbindung & Info:** „Profil: <Name>“ (in Dev mit „DEV“-Badge) und „Profil wechseln“ (Rückfrage; löscht den Token auf dem Gerät und führt zurück zum Einstieg). „Server“ (`GET /health`): „Erreichbar“ oder „Nicht erreichbar – Tailscale aktiv?“, Tippen prüft erneut, kein Hostname. „Version“: „App X · Server Y“ (alter Server ohne Versionsfeld: nur App).
@@ -324,9 +328,10 @@ Gemeinsam: Jede Info erscheint nur in einem Widget, keine Routinen-Ansicht, Glas
 |---|---|---|
 | **Aufnahme** | 1×1 bis 2×2, resizable | Mikrofon-Linien-Icon zentriert (40 % der kürzeren Seite, 40–64 dp), Glasfläche füllt die Zelle. Tippen öffnet den Aufnahme-Screen (Widgets kennen kein Gedrückthalten). |
 | **Liste** | 3×2 bis 4×4 | Offene Todos eines Ordners ohne Dringende. Kopf „‹ Ordnername ›“ wechselt den Ordner (rundum). Zwei Seiten „Einmalig“ / „Wiederkehrend“ per Chevron unten mittig. Zeile: Abhak-Kreis + Text, Wichtig = Balken. Abhaken blendet sofort aus, bei Fehler kommt das Todo zurück. Tippen auf den Text öffnet die App im Ordner. Leer: „Nichts offen“. Konfiguration: Glas-Stil + Startordner. |
-| **Dringend** | 4×1 und 2×2 | `GET /todos/urgent`, pro Instanz „Alle Ordner“ oder ein Ordner. Zeile: Text (max. 2 Zeilen, größte Schrift), Ordnername in Ordnerfarbe, Deadline rechts („heute“, „noch 2 Tage“, „3 Tage überfällig“, überfällig in Warnfarbe). 4×1: dringendstes Todo + „+N“; 2×2: scrollbare Liste. Abhaken per Kreis. Tippen öffnet die App im Ordner des Todos. Leer: „Keine dringenden Todos“. |
+| **Dringend** | 4×1 und 2×2 | `GET /todos/urgent`, pro Instanz „Alle Ordner“ oder ein Ordner. Überschrift „Dringend“ in der Warnfarbe des Themes (4×1: in der Ordnerzeile, 2×2: oben, bei gewähltem Ordner mit dessen Namen). Zeile: Text (max. 2 Zeilen, große Schrift, fett), Ordnername in Ordnerfarbe, Deadline rechts („heute“, „noch 2 Tage“, „3 Tage überfällig“, überfällig in Warnfarbe). 4×1: dringendstes Todo + „+N“; 2×2: scrollbare Liste. Abhaken per Kreis. Tippen öffnet die App im Ordner des Todos. Leer: „Keine dringenden Todos“. |
 | **Heute \| Morgen** | 3×2 bis 4×4 | Eingeplante, **offene einmalige** Todos (`/todos/planned`), keine Routinen/Vorschläge. Kopf: „Heute“/„Morgen“ + Datum des logischen Tages; bei Heute „2 von 5“. Umschalten per Chevron (Seite pro Instanz gemerkt). Zeile wie im Listen-Widget, dazu Ordnername klein in Ordnerfarbe. Kreis = abhaken; Tippen auf Zeile oder Kopf öffnet die Fokus-Seite im passenden Modus. Leer: Heute „Nichts geplant – tippen zum Planen“ (alles erledigt: „Alles geschafft“), Morgen „Noch nichts für morgen“. Kurz nach `reset_hour` wechselt „Morgen“ von selbst zu „Heute“. |
-| **Heatmap** | 2×2, in der Breite ziehbar bis 4×2 | Dieselbe Erledigt-Heatmap wie auf der Fokus-Seite (Montag oben, heutige Woche rechts, Zukunftstage leer) mit den Farben des aktiven Themes und den Schwellen aus den Heatmap-Einstellungen. Die Zahl der Wochen-Spalten ergibt sich aus der tatsächlichen Breite (bei 2×2 mindestens 5 Wochen, breiter mehr), Monatskürzel über den Spalten, wenn Platz ist, Fußzeile „N erledigt“ für den sichtbaren Zeitraum. Daten: `GET /stats/completions?days=<sichtbare Tage>`. Bei Fehler letzter Stand mit „Stand HH:MM“, ohne Anmeldung „In Koe anmelden“. Aktualisiert nach jedem Abhaken, beim Tageswechsel, periodisch und bei Änderung von Theme oder Heatmap-Einstellungen. Tippen öffnet die Fokus-Seite. |
+| **Heatmap** | 2×2, in der Breite ziehbar bis 4×2 (und darüber) | Dieselbe Erledigt-Heatmap wie auf der Fokus-Seite (Montag oben, heutige Woche rechts, Zukunftstage leer) mit den Farben des aktiven Themes und den Schwellen aus den Heatmap-Einstellungen. Bei ausreichend Platz (ab ca. 3×2) stehen links Wochentagskürzel „Di“, „Do“, „Sa“ in Zeile 2, 4, 6. Die Zellgröße folgt der Höhe (höchstens 16 dp), die Zahl der Wochen-Spalten ist das, was in die tatsächliche Breite passt (bei 2×2 ca. 9 Wochen, breiter mehr, höchstens 52); das Raster ist rechtsbündig, die heutige Woche also immer ganz rechts sichtbar, was nicht passt, fällt links weg, Monatskürzel über den Spalten, wenn Platz ist, Fußzeile „N erledigt“ für den sichtbaren Zeitraum. Daten: `GET /stats/completions?days=<sichtbare Tage>`. Bei Fehler letzter Stand mit „Stand HH:MM“, ohne Anmeldung „In Koe anmelden“. Aktualisiert nach jedem Abhaken, beim Tageswechsel, periodisch und bei Änderung von Theme oder Heatmap-Einstellungen. Tippen öffnet die Fokus-Seite. |
+| **Heatmap (klein)** | 1×1, nicht skalierbar | Mini-Heatmap der letzten 5 Wochen (7 Zeilen, heutige Woche rechts, Zukunftstage leer), nur Kästchen ohne Beschriftung, zentriert; gleiche Farben, Stufen und Schwellen wie das Heatmap-Widget, Glas-Stil pro Instanz. Daten, Cache, Nachladen und Aktualisierung wie beim Heatmap-Widget (eigener Cache). Fehler: winziger Einzeiler. Tippen öffnet die Fokus-Seite. |
 
 **Glas-Stil:** „Weißes Glas“ oder „Schwarzes Glas“, pro Instanz, unabhängig vom App-Theme. Einfarbige, leicht transparente Fläche (kein Verlauf, kein Rand), Eckenradius wie System-Widgets. Das Mikrofon-Icon nutzt die Akzentfarbe des aktiven Themes (hell auf Weiß, dunkel auf Schwarz). Die Vorschau in der Widget-Auswahl ist statisch.
 
@@ -343,6 +348,9 @@ Gemeinsam: Jede Info erscheint nur in einem Widget, keine Routinen-Ansicht, Glas
 - **Ergebnis-Benachrichtigung (nur wenn gesperrt gestartet, Kanal „Aufnahme“):** Erfolg „N Todos angelegt“ (+ „M Termine übersprungen“); auf dem Sperrbildschirm nur diese Zeile, entsperrt mit den Todo-Texten; Tippen öffnet die App; verschwindet nach ca. 1 min. Entsperrt gestartet: nur das kurze Ergebnis im Screen.
 - **Nichts geht verloren:** Bei Fehler bleibt der Screen offen (Text, „Erneut senden“). Verlässt der Nutzer den Screen, ohne zu senden oder bewusst zu verwerfen (Bildschirm aus, Home, System beendet ihn), sichert die App den Text lokal und zeigt „Nicht gesendet – tippen zum erneut Senden“; Tippen öffnet den Screen mit dem Text, bis er gesendet oder verworfen ist.
 - Fehlt die Mikrofon-Berechtigung, fragt der Screen selbst; bei dauerhafter Ablehnung ein Hinweis mit Button zu den App-Einstellungen.
+
+### Web-Ansicht (PC)
+Das Backend liefert unter `/web` (ohne Auth) eine statische Seite für den Monitor aus; die Daten kommen über die normale API mit dem Profil-Code als Bearer-Token (localStorage; bei `401` zurück zur Anmeldung). Layout ab ca. 1024 px dreispaltig: Seitenleiste (Heute, Morgen, Routinen, Ordner mit Farbpunkt und Zahl offener Todos, Reihenfolge wie in der App), Mitte die Liste mit denselben Bereichen und derselben Sortierung wie in der App, rechts „Dringend“ (alle Ordner) und die Heatmap (13 Wochen, gleiche Stufen und Farben). Todos lassen sich abhaken und der Haken entfernen (optimistisch, Rückfall bei Fehler); Anlegen, Bearbeiten, Löschen und Einplanen gibt es hier nicht. Theme (drei Themes) und Hell/Dunkel/System sind wählbar und lokal gespeichert, Farben wie in der App. Neu laden beim Fokussieren des Tabs und alle 60 s. `DEV`-Badge, wenn `/health` `env = dev` meldet.
 
 ### Benachrichtigungen
 Vier lokale Benachrichtigungen (plus die Aufnahme-Ergebnisse vom Sperrbildschirm, siehe oben), von der App selbst geplant (kein Push). Ton freundlich ohne Schuldgefühle; Sprüche aus Pools (je 6), nie zweimal derselbe hintereinander. Kanäle: „Dringend“, „Planen“, „Zusammenfassung“, „Aufnahme“. Ohne gespeicherten Profil-Code werden keine gesendet.

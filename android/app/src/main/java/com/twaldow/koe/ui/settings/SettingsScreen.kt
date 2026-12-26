@@ -102,6 +102,7 @@ import androidx.core.content.ContextCompat
 import com.twaldow.koe.widget.RecordTileService
 import com.twaldow.koe.widget.RecordWidgetReceiver
 import com.twaldow.koe.widget.FocusWidgetReceiver
+import com.twaldow.koe.widget.HeatmapMiniWidgetReceiver
 import com.twaldow.koe.widget.HeatmapWidgetReceiver
 import com.twaldow.koe.widget.ListWidgetReceiver
 import com.twaldow.koe.widget.UrgentWidgetReceiver
@@ -278,6 +279,13 @@ fun SettingsScreen(
                     icon = Icons.Filled.LocationOn,
                     title = "Zeitzone",
                     subtitle = "${state.timezone} (automatisch)",
+                )
+                SwitchRow(
+                    icon = Icons.Filled.Refresh,
+                    title = "Unerledigtes automatisch übernehmen",
+                    subtitle = "Offene Todos von Heute bleiben nach dem Tageswechsel für den neuen Tag geplant, statt zurückzufallen. Sie zeigen „von gestern“ bzw. „seit N Tagen“.",
+                    checked = state.autoCarryOver,
+                    onCheckedChange = { settingsViewModel.setAutoCarryOver(it) { mainViewModel.onUrgentDaysChanged(state.urgentDays) } },
                 )
             }
 
@@ -574,6 +582,12 @@ private fun WidgetSheet(onDismiss: () -> Unit, onPick: (Class<*>) -> Unit) {
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 leadingContent = { Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                 headlineContent = { Text("Heatmap", style = MaterialTheme.typography.titleMedium) },
+            )
+            ListItem(
+                modifier = Modifier.clickable { onPick(HeatmapMiniWidgetReceiver::class.java) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                leadingContent = { Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                headlineContent = { Text("Heatmap (klein)", style = MaterialTheme.typography.titleMedium) },
             )
         }
     }

@@ -104,6 +104,9 @@ class TodoRead(BaseModel):
     planned_day: Literal["today", "tomorrow"] | None = None
     # Gestern (oder früher) geplant, nicht geschafft und noch offen (Kennzeichen in den Vorschlägen).
     carried_over: bool = False
+    # Automatisch übernommen (Profil-Schalter): ursprünglicher Plantag und Tage seitdem.
+    carried_since: date | None = None
+    carried_days: int | None = None
     # Berechnete Felder: stehen nicht in der DB, werden beim Lesen ergänzt
     # (Logik kommt später nach recurrence.py).
     is_done: bool
@@ -224,6 +227,11 @@ class ProfileRead(BaseModel):
 
     id: int
     name: str
+    auto_carry_over: bool
+
+
+class ProfileUpdate(BaseModel):
+    auto_carry_over: bool
 
 
 # ---------- Statistik ----------

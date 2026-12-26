@@ -26,9 +26,10 @@ sealed interface HeatmapData {
 /**
  * Lädt `GET /stats/completions?days=<days>` und `reset_hour` (für den heutigen logischen Tag;
  * schlägt das fehl, zählt der zuletzt bekannte Wert, wie im Fokus-Widget). Bei einem Fehler: der
- * Cache-Stand, sonst ein ruhiger Einzeiler.
+ * Cache-Stand (je [variant] getrennt, da die Widgets verschieden viele Tage laden), sonst ein
+ * ruhiger Einzeiler.
  */
-suspend fun loadHeatmapData(context: Context, days: Int): HeatmapData {
+suspend fun loadHeatmapData(context: Context, days: Int, variant: String = "heatmap"): HeatmapData {
     val tag = WidgetCache.tag()
     return try {
         val resetHour = runCatching { SettingsRepository().getSettings().resetHour }
@@ -36,12 +37,12 @@ suspend fun loadHeatmapData(context: Context, days: Int): HeatmapData {
             .getOrDefault(WidgetSettings.resetHour(context))
         val today = LocalDateTime.now().minusHours(resetHour.toLong()).toLocalDate()
         val counts = TodoRepository().getCompletionCounts(days)
-        HeatmapData.Loaded(counts, today).also { WidgetCache.putHeatmap(context, tag, it) }
+        HeatmapData.Loaded(counts, today).also { WidgetCache.putHeatmap(context, tag, variant, it) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         val message = describeError("HeatmapWidget", e)
         WidgetRetry.onFailure(context, e)
-        WidgetCache.heatmap(context) ?: HeatmapData.Failed(message)
+        WidgetCache.heatmap(context, variant) ?: HeatmapData.Failed(message)
     }
 }

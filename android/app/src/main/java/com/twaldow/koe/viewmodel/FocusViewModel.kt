@@ -196,6 +196,7 @@ class FocusViewModel(
                 loadCompletions() // der Server hat das letzte Wort (z. B. Rücknahme einer Erledigung von gestern)
             } catch (e: Exception) {
                 _state.update { bumpToday(setDone(it, todo.id, todo.isDone), if (target) -1 else 1).copy(actionError = describeError(TAG, e)) }
+                refresh() // "Für morgen geplant" wieder herstellen
             }
         }
     }
@@ -211,6 +212,8 @@ class FocusViewModel(
         fun List<Todo>.mark() = map { if (it.id == id) it.copy(isDone = done) else it }.sortedWith(todoDisplayOrder)
         return s.copy(
             today = s.today.mark(),
+            // Erledigtes verlässt "Für morgen geplant" (dort stehen nur offene).
+            tomorrow = if (done) s.tomorrow.filterNot { it.id == id } else s.tomorrow,
             routines = s.routines.mark(),
             // Erledigtes ist weder Vorschlag noch "offen"; beim Zurücknehmen lädt der nächste Refresh es wieder.
             suggestions = if (done) s.suggestions.filterNot { it.id == id } else s.suggestions,

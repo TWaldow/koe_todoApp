@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Koe</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="login" class="login" hidden>
+    <form id="login-form" class="login-card" autocomplete="off">
+      <h1>Koe</h1>
+      <p class="muted">Gib den Profil-Code ein, den du auch in der App benutzt.</p>
+      <label for="login-token">Profil-Code</label>
+      <input id="login-token" name="token" type="password" required autocomplete="off" spellcheck="false">
+      <p id="login-error" class="login-error" role="alert" hidden></p>
+      <button type="submit" class="btn primary">Anmelden</button>
+    </form>
+  </main>
+
+  <div id="app" hidden>
+    <header class="topbar">
+      <span class="brand">Koe</span>
+      <span id="env-badge" class="badge" hidden>DEV</span>
+      <span class="spacer"></span>
+      <label class="select">
+        <span class="sr-only">Theme</span>
+        <select id="theme-select"></select>
+      </label>
+      <label class="select">
+        <span class="sr-only">Darstellung</span>
+        <select id="mode-select">
+          <option value="system">System</option>
+          <option value="light">Hell</option>
+          <option value="dark">Dunkel</option>
+        </select>
+      </label>
+      <span id="profile-name" class="profile"></span>
+      <button id="logout" type="button" class="btn">Abmelden</button>
+    </header>
+
+    <p id="banner" class="banner" role="status" hidden></p>
+
+    <div class="layout">
+      <nav id="sidebar" class="sidebar" aria-label="Listen"></nav>
+      <main id="main" class="main" aria-live="polite"></main>
+      <aside id="side" class="side" aria-label="Dringend und Verlauf"></aside>
+    </div>
+    <p id="toast" class="toast" role="alert" hidden></p>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

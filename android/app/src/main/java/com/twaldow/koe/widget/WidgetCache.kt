@@ -186,15 +186,13 @@ internal object WidgetCache {
     @Serializable
     private class HeatmapDto(val counts: Map<String, Int>, val today: String)
 
-    private const val HEATMAP_KEY = "heatmap"
-
-    fun putHeatmap(context: Context, tag: Int, data: HeatmapData.Loaded) = write(
-        context, HEATMAP_KEY, tag, HeatmapDto.serializer(),
+    fun putHeatmap(context: Context, tag: Int, variant: String, data: HeatmapData.Loaded) = write(
+        context, variant, tag, HeatmapDto.serializer(),
         HeatmapDto(data.counts.mapKeys { it.key.toString() }, data.today.toString()),
     )
 
-    fun heatmap(context: Context): HeatmapData.Loaded? =
-        read(context, HEATMAP_KEY, HeatmapDto.serializer())?.let { (dto, savedAt) ->
+    fun heatmap(context: Context, variant: String): HeatmapData.Loaded? =
+        read(context, variant, HeatmapDto.serializer())?.let { (dto, savedAt) ->
             runCatching {
                 HeatmapData.Loaded(
                     counts = dto.counts.mapKeys { LocalDate.parse(it.key) },
@@ -235,16 +233,17 @@ internal object WidgetCache {
         val daysUntilDue: Int?,
         val plannedDay: PlanDay?,
         val carriedOver: Boolean,
+        val carriedDays: Int? = null,
     ) {
         fun toModel() = Todo(
             id, text, folderId, important, recurrence, dueType, dueDate?.let(LocalDate::parse),
-            isDone, daysUntilDue, plannedDay, carriedOver,
+            isDone, daysUntilDue, plannedDay, carriedOver, carriedDays,
         )
 
         companion object {
             fun of(t: Todo) = TodoDto(
                 t.id, t.text, t.folderId, t.important, t.recurrence, t.dueType, t.dueDate?.toString(),
-                t.isDone, t.daysUntilDue, t.plannedDay, t.carriedOver,
+                t.isDone, t.daysUntilDue, t.plannedDay, t.carriedOver, t.carriedDays,
             )
         }
     }
