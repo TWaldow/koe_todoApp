@@ -13,6 +13,8 @@ wann welcher Teil der Version steigt.
 - **Heatmap-Widget (4×2):** Das Raster passt jetzt immer in die Breite (Zellgröße = Minimum aus Höhe und Breite, ganze dp, Sicherheitsrand) und ist rechtsbündig; die aktuelle Woche ist immer sichtbar, ältere fallen links weg. Zusätzlich ein eigener Cache je Heatmap-Widget.
 
 ### Geändert
+- **Heatmap in der App:** Wochentagskürzel „Di“, „Do“, „Sa“ links neben dem Raster (Zeile 2, 4, 6); im großen Heatmap-Widget nur, wenn bei der Größe genug Platz ist.
+- **Aufnahme-Widget:** Das Mikrofon nutzt die Akzentfarbe des aktiven Themes (hell auf Weißem, dunkel auf Schwarzem Glas) statt festem Blau.
 - **Dringend-Widget:** Überschrift „Dringend“ in der Warnfarbe des Themes, Todo-Text größer und fetter.
 
 ## v0.5.4 – 2026-12-22

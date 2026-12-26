@@ -25,12 +25,11 @@ fun WidgetGlassStyle.backgroundRes(): Int = when (this) {
     WidgetGlassStyle.BLACK -> R.drawable.widget_glass_black
 }
 
-/** Icon-Farbe: helles Blau (#75CCFF)
- * auf Schwarzem Glas, dunkles Blau (#2E6AC6) auf Weißem Glas - unabhängig vom Farbthema und vom (hell/
- * dunkel-)Modus, das bleibt eine eigene Einstellung (siehe [WidgetGlassStyle]). */
+/** Icon-Farbe: Akzentfarbe des aktiven Themes, hell auf Weißem, dunkel auf Schwarzem Glas - unabhängig vom (hell/
+ * dunkel-)Modus der App, das bleibt eine eigene Einstellung (siehe [WidgetGlassStyle]). */
 fun WidgetGlassStyle.iconTint(theme: KoeThemeDefinition): Color = when (this) {
-    WidgetGlassStyle.WHITE -> Color(android.graphics.Color.parseColor("#2E6AC6"))
-    WidgetGlassStyle.BLACK -> Color(android.graphics.Color.parseColor("#75CCFF"))
+    WidgetGlassStyle.WHITE -> Color(android.graphics.Color.parseColor(theme.light.accent))
+    WidgetGlassStyle.BLACK -> Color(android.graphics.Color.parseColor(theme.dark.accent))
 }
 
 /**

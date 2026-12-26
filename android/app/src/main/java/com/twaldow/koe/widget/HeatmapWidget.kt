@@ -140,12 +140,15 @@ class HeatmapMiniWidget : HeatmapGlanceWidget() {
 }
 
 /** Zellen-Layout für eine Widget-Größe: Zellgröße, Abstand, Spaltenzahl (Wochen) und Tage für den Abruf. */
-internal class HeatmapLayout(val cell: Dp, val weeks: Int, val gap: Dp) {
+internal class HeatmapLayout(val cell: Dp, val weeks: Int, val gap: Dp, val weekdayWidth: Dp = 0.dp) {
     val days: Int get() = weeks * 7
     val step: Dp get() = cell + gap
 
     /** Breite des Rasters (ohne Abstand nach der letzten Spalte). */
     val gridWidth: Dp get() = step * weeks - gap
+
+    /** Gesamtbreite inkl. Wochentags-Spalte (0 dp, wenn keine gezeigt wird). */
+    val blockWidth: Dp get() = weekdayWidth + gridWidth
 }
 
 private val PaddingH = 8.dp
@@ -158,6 +161,10 @@ private val FooterRow = 13.dp
 private val WidthSafety = 6.dp
 private val CellMin = 4.dp
 private val CellMax = 16.dp
+/** Wochentags-Kürzel (Di, Do, Sa) nur, wenn die Zelle und die Wochenzahl danach noch großzügig sind. */
+private val WeekdayColumn = 16.dp
+private val WeekdayMinCell = 8.dp
+private const val WEEKDAY_MIN_WEEKS = 8
 private const val MIN_WEEKS = 5
 private const val MAX_WEEKS = 52
 
@@ -178,7 +185,8 @@ internal fun heatmapLayout(size: DpSize): HeatmapLayout {
     if (fitWeeks(gridWidth, cell, Gap) < MIN_WEEKS) {
         cell = floorDp((gridWidth - Gap * (MIN_WEEKS - 1)) / MIN_WEEKS).coerceAtLeast(CellMin)
     }
-    return HeatmapLayout(cell, fitWeeks(gridWidth, cell, Gap).coerceIn(1, MAX_WEEKS), Gap)
+    val weekdayWidth = if (cell >= WeekdayMinCell && fitWeeks(gridWidth - WeekdayColumn, cell, Gap) >= WEEKDAY_MIN_WEEKS) WeekdayColumn else 0.dp
+    return HeatmapLayout(cell, fitWeeks(gridWidth - weekdayWidth, cell, Gap).coerceIn(1, MAX_WEEKS), Gap, weekdayWidth)
 }
 
 private val MiniPadding = 5.dp
@@ -266,9 +274,12 @@ private fun HeatmapContent(
         // Rechtsbündig: Was nicht passt, fällt links weg (ältere Wochen), nie rechts.
         Row(modifier = GlanceModifier.fillMaxWidth()) {
             Spacer(GlanceModifier.defaultWeight())
-            Column(modifier = GlanceModifier.width(layout.gridWidth)) {
+            Column(modifier = GlanceModifier.width(layout.blockWidth)) {
                 MonthLabels(first, loaded.today, layout, p)
-                HeatmapGrid(layout, first, loaded, thresholds, colors)
+                Row {
+                    if (layout.weekdayWidth > 0.dp) WeekdayLabels(layout, p)
+                    HeatmapGrid(layout, first, loaded, thresholds, colors)
+                }
             }
         }
         val footer = buildString {
@@ -314,6 +325,25 @@ private fun HeatmapMiniContent(
     }
 }
 
+/** "Di", "Do", "Sa" links neben den Zeilen 2, 4 und 6 (Montag = Zeile 1); gleiche Zeilenhöhe wie das Raster. */
+@Composable
+private fun WeekdayLabels(layout: HeatmapLayout, p: WidgetPalette) {
+    Column(modifier = GlanceModifier.width(layout.weekdayWidth)) {
+        // Je zwei Zeilen (Mo+Di, Mi+Do, Fr+Sa) ein Feld, Text unten = die geradzahlige Zeile.
+        listOf("Di", "Do", "Sa").forEach { label ->
+            Box(modifier = GlanceModifier.width(layout.weekdayWidth).height(layout.step * 2), contentAlignment = Alignment.BottomStart) {
+                Text(
+                    text = label,
+                    style = TextStyle(color = ColorProvider(p.muted), fontSize = 8.sp),
+                    maxLines = 1,
+                    modifier = GlanceModifier.padding(bottom = layout.gap),
+                )
+            }
+        }
+        Spacer(GlanceModifier.height(layout.cell))
+    }
+}
+
 /**
  * Monatskürzel über der Spalte, in der ein Monat beginnt - nur, wenn bis zum nächsten Monatsanfang
  * (bzw. Ende) genug Platz für das Kürzel ist.
@@ -326,7 +356,7 @@ private fun MonthLabels(firstMonday: LocalDate, today: LocalDate, layout: Heatma
         val first = (0 until 7).map { monday.plusDays(it.toLong()) }.firstOrNull { it.dayOfMonth == 1 }
         if (first != null && !first.isAfter(today)) week to first.monthValue else null
     }
-    Row(modifier = GlanceModifier.fillMaxWidth().height(MonthRow)) {
+    Row(modifier = GlanceModifier.fillMaxWidth().height(MonthRow).padding(start = layout.weekdayWidth)) {
         if (starts.firstOrNull()?.first != 0) {
             val until = starts.firstOrNull()?.first ?: layout.weeks
             Spacer(GlanceModifier.width((step * until).coerceAtMost(layout.gridWidth)))

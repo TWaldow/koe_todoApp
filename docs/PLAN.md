@@ -15,17 +15,15 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 ## Als Nächstes
 
 - **v0.5.5 (geplant)**, jeder Punkt später in einem eigenen Branch:
-  1. **Heatmap nach Punkten:** normales Todo/Routine = 1, „wichtig“ = 2, mit Deadline (auch dringend) = 3; es zählt der höchste Wert, nicht die Summe. Stufen in 5-Punkte-Schritten (1–4 / 5–9 / 10–14 / 15+), in den Heatmap-Einstellungen anpassbar. Die Punkte werden beim Abhaken in `completions` gespeichert (spätere Änderungen am Todo ändern die Historie nicht); Altdaten = 1 Punkt.
-  2. **Heatmap-Details:** Antippen eines Kästchens zeigt „N Punkte · M erledigt“ (`/stats/completions` liefert pro Tag `count` und `points`).
-  3. **Heatmap in der App:** Wochentags-Beschriftung links in Zeile 2, 4 und 6 (Di, Do, Sa).
-  4. **Heatmap-Widget, Bug (umgesetzt, Test ausstehend):** Beim Breiterziehen (z. B. 4×2) wachsen nur die Monate mit, die Kästchen skalieren nicht, und die neuesten Wochen (z. B. Nov/Dez) liegen außerhalb des sichtbaren Bereichs (wie ein Fenster, das größer als der Bildschirm ist); bei 2×2 sind sie sichtbar. Die aktuelle Woche muss immer rechts sichtbar sein.
-  5. **Heatmap-Widget klein (umgesetzt, Test ausstehend):** zusätzlich oder vorerst eine 1×1-Variante testen.
-  6. **Dringend-Widget (umgesetzt, Test ausstehend):** Beschriftung „Dringend“ sichtbar, Text größer und auffälliger.
-  7. **Unerledigtes automatisch übernehmen:** neuer Schalter pro Profil „Unerledigtes automatisch übernehmen“ (Standard aus). Wenn an, bleiben offene, für heute geplante einmalige Todos nach dem Tageswechsel (`reset_hour`) für den neuen Tag geplant, statt still zurückzufallen; Hinweis „von gestern“ bzw. „seit N Tagen“. Umsetzung im Backend beim Abruf (kein Cron), Einstellung am Profil (Migration). Wenn aus: Verhalten wie bisher (Vorschlag „gestern geplant“).
-  8. **Fokus-Modus, Einplanen vs. Abhaken:** Im Morgen-Modus sieht Einplanen aus wie Abhaken (Häkchen) – irritierend. Häkchen nur noch für „erledigt“; Einplanen bekommt ein eigenes Symbol (z. B. Plus → nach dem Tippen gefülltes Kalender-/Stern-Symbol), in beiden Modi einheitlich.
-  9. **Widget-Icons in Theme-Farbe:** Mikrofon und andere Icons der Glas-Widgets sind fest blau (`#2E6AC6`/`#75CCFF` aus dem alten Arctic-Theme); sie sollen die Akzentfarbe des aktiven Themes nutzen wie der Rest der Widgets.
-  10. **Beobachten:** Taucht in den Widgets trotz Cache (seit v0.5.0) noch der Hinweis „Tailscale verbunden?“ auf? Falls ja → Bug.
-  11. **Lizenz:** erledigt (MIT → Copyright).
+  1. **Heatmap in der App (umgesetzt, Test ausstehend):** Wochentags-Beschriftung links in Zeile 2, 4 und 6 (Di, Do, Sa).
+  2. **Heatmap-Widget, Bug (umgesetzt, Test ausstehend):** Beim Breiterziehen (z. B. 4×2) wachsen nur die Monate mit, die Kästchen skalieren nicht, und die neuesten Wochen (z. B. Nov/Dez) liegen außerhalb des sichtbaren Bereichs (wie ein Fenster, das größer als der Bildschirm ist); bei 2×2 sind sie sichtbar. Die aktuelle Woche muss immer rechts sichtbar sein.
+  3. **Heatmap-Widget klein (umgesetzt, Test ausstehend):** zusätzlich oder vorerst eine 1×1-Variante testen.
+  4. **Dringend-Widget (umgesetzt, Test ausstehend):** Beschriftung „Dringend“ sichtbar, Text größer und auffälliger.
+  5. **Unerledigtes automatisch übernehmen:** neuer Schalter pro Profil „Unerledigtes automatisch übernehmen“ (Standard aus). Wenn an, bleiben offene, für heute geplante einmalige Todos nach dem Tageswechsel (`reset_hour`) für den neuen Tag geplant, statt still zurückzufallen; Hinweis „von gestern“ bzw. „seit N Tagen“. Umsetzung im Backend beim Abruf (kein Cron), Einstellung am Profil (Migration). Wenn aus: Verhalten wie bisher (Vorschlag „gestern geplant“).
+  6. **Fokus-Modus, Einplanen vs. Abhaken:** Im Morgen-Modus sieht Einplanen aus wie Abhaken (Häkchen) – irritierend. Häkchen nur noch für „erledigt“; Einplanen bekommt ein eigenes Symbol (z. B. Plus → nach dem Tippen gefülltes Kalender-/Stern-Symbol), in beiden Modi einheitlich.
+  7. **Widget-Icons in Theme-Farbe (umgesetzt, Test ausstehend):** Mikrofon und andere Icons der Glas-Widgets sind fest blau (`#2E6AC6`/`#75CCFF` aus dem alten Arctic-Theme); sie sollen die Akzentfarbe des aktiven Themes nutzen wie der Rest der Widgets.
+  8. **Beobachten:** Taucht in den Widgets trotz Cache (seit v0.5.0) noch der Hinweis „Tailscale verbunden?“ auf? Falls ja → Bug.
+  9. **Lizenz:** erledigt (MIT → Copyright).
 - **v0.5.4 (released):** drei Themes (Arctic Mountains neu, Polar Skies, Volcanic Glow), Farb-Plätze statt Familien (Migration `0005`), App-Icon je Theme (optional), Heatmap-Widget (erledigt). Pi-Deploy nötig.
 - Überfällig-Label auf die Theme-Warnfarbe (Bernstein) umstellen; der Code färbt noch Rot (`overdueLabelColorHex`).
 - Haiku-`question`: Rückfrage im Backend auslösen und in der UI beantwortbar machen (das Backend setzt `question` bisher nie, TODO in `voice.py`).
@@ -58,6 +56,8 @@ Regeln: [spec-v1.md](spec-v1.md). Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md). Wa
 
 ## Geparkt
 
+- **Heatmap nach Punkten (Version offen):** normales Todo/Routine = 1, „wichtig“ = 2, mit Deadline (auch dringend) = 3; es zählt der höchste Wert, nicht die Summe. Stufen in 5-Punkte-Schritten (1–4 / 5–9 / 10–14 / 15+), in den Heatmap-Einstellungen anpassbar. Die Punkte werden beim Abhaken in `completions` gespeichert (spätere Änderungen am Todo ändern die Historie nicht); Altdaten = 1 Punkt.
+- **Heatmap-Details (Version offen):** Antippen eines Kästchens zeigt „N Punkte · M erledigt“ (`/stats/completions` liefert pro Tag `count` und `points`).
 - iOS-Version über Kotlin Multiplatform/Compose Multiplatform; Widgets als eigenes Swift/WidgetKit-Projekt; braucht Mac + Apple-Developer-Account.
 
 ### Beschreibung pro Todo
