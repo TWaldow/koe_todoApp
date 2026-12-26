@@ -7,7 +7,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -164,6 +167,17 @@ fun FocusPage(
                     folderById = folderById,
                     viewModel = viewModel,
                     onEdit = onEdit,
+                    onRemoved = { todo ->
+                        viewModel.plan(todo, null)
+                        scope.launch {
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            val result = snackbarHostState.showSnackbar(
+                                message = "Aus Morgen entfernt",
+                                actionLabel = "Rückgängig",
+                            )
+                            if (result == SnackbarResult.ActionPerformed) viewModel.plan(todo, PlanDay.TOMORROW)
+                        }
+                    },
                 )
             }
         }
@@ -260,6 +274,7 @@ private fun TodayContent(
             items(state.today, key = { "today-${it.id}" }) { todo ->
                 SwipeToRemoveRow(
                     todo = todo,
+                    label = "Aus Heute entfernen",
                     onRemove = { onRemoved(todo) },
                     modifier = Modifier.animateItem(placementSpec = placementSpec),
                 ) {
@@ -299,6 +314,7 @@ private fun TodayContent(
 @Composable
 private fun SwipeToRemoveRow(
     todo: Todo,
+    label: String,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
@@ -326,7 +342,7 @@ private fun SwipeToRemoveRow(
                         .padding(horizontal = 20.dp),
                     contentAlignment = if (dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd,
                 ) {
-                    Text("Aus Heute entfernen", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
                 }
             }
         },
@@ -397,12 +413,15 @@ private fun TomorrowContent(
     folderById: Map<Int, Folder>,
     viewModel: FocusViewModel,
     onEdit: (Todo) -> Unit,
+    onRemoved: (Todo) -> Unit,
 ) {
     val placementSpec = listPlacementSpec()
     var allExpanded by remember { mutableStateOf(false) }
     var todayExpanded by remember { mutableStateOf(false) }
     var collapsed by remember { mutableStateOf(emptySet<Int>()) }
-    val groups = remember(state.open, folders) { groupByFolder(state.open, folders) }
+    // Für morgen Geplantes steht oben in "Für morgen geplant", nicht mehr in Vorschlägen und "Alle offenen".
+    val groups = remember(state.open, folders) { groupByFolder(state.open.filter { it.plannedDay != PlanDay.TOMORROW }, folders) }
+    val suggestions = remember(state.suggestions) { state.suggestions.filter { it.plannedDay != PlanDay.TOMORROW } }
     val plannedToday = remember(state.today) { state.today.filter { !it.isDone } }
 
     LaunchedEffect(allExpanded) { if (allExpanded) viewModel.loadOpen() }
@@ -413,7 +432,8 @@ private fun TomorrowContent(
             todo = todo,
             folder = folderById[todo.folderId],
             selectMode = true,
-            checked = todo.plannedDay == PlanDay.TOMORROW,
+            planMarker = true,
+            checked = false,
             hint = when {
                 todo.plannedDay == PlanDay.TODAY -> "für heute geplant"
                 todo.carriedOver -> "gestern geplant"
@@ -441,7 +461,7 @@ private fun TomorrowContent(
             )
         }
 
-        item(key = "tomorrow-label") { SectionTitle("Für morgen (${state.tomorrow.size})") }
+        item(key = "tomorrow-label") { SectionTitle("Für morgen geplant (${state.tomorrow.size})") }
         if (state.tomorrow.isEmpty()) {
             item(key = "tomorrow-empty") {
                 Text(
@@ -453,12 +473,27 @@ private fun TomorrowContent(
             }
         }
         items(state.tomorrow, key = { "tomorrow-${it.id}" }) { todo ->
-            selectRow(todo, Modifier.animateItem(placementSpec = placementSpec))
+            SwipeToRemoveRow(
+                todo = todo,
+                label = "Aus Morgen entfernen",
+                onRemove = { onRemoved(todo) },
+                modifier = Modifier.animateItem(placementSpec = placementSpec),
+            ) {
+                // Normale Abhak-Checkbox (erledigen); Entfernen aus Morgen per Wischen.
+                FocusTodoRow(
+                    todo = todo,
+                    folder = folderById[todo.folderId],
+                    selectMode = false,
+                    checked = todo.isDone,
+                    onTap = { viewModel.toggleDone(todo) },
+                    onEdit = { onEdit(todo) },
+                )
+            }
         }
 
-        if (state.suggestions.isNotEmpty()) {
+        if (suggestions.isNotEmpty()) {
             item(key = "suggestions-label") { SectionTitle("Vorschläge") }
-            items(state.suggestions, key = { "suggestion-${it.id}" }) { todo ->
+            items(suggestions, key = { "suggestion-${it.id}" }) { todo ->
                 selectRow(todo, Modifier.animateItem(placementSpec = placementSpec))
             }
         }
@@ -582,6 +617,19 @@ private fun CollapsibleHeader(title: String, expanded: Boolean, onToggle: () -> 
     }
 }
 
+/** Plus im Kreis (Umriss): "für morgen einplanen", bewusst ohne Häkchen. */
+@Composable
+private fun PlanMarker(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val stroke = 2.dp.toPx()
+        drawCircle(color = color, radius = size.minDimension / 2 - stroke / 2, style = Stroke(width = stroke))
+        val c = size.width / 2
+        val arm = size.width * 0.22f
+        drawLine(color, androidx.compose.ui.geometry.Offset(c - arm, c), androidx.compose.ui.geometry.Offset(c + arm, c), strokeWidth = stroke * 1.2f, cap = StrokeCap.Round)
+        drawLine(color, androidx.compose.ui.geometry.Offset(c, c - arm), androidx.compose.ui.geometry.Offset(c, c + arm), strokeWidth = stroke * 1.2f, cap = StrokeCap.Round)
+    }
+}
+
 /**
  * Zeile der Fokus-Seite. [selectMode] = Planungsmarker (gefüllter Kreis in Akzentfarbe, Spring),
  * sonst die normale Abhak-Checkbox (Morph + Haptik wie in den Ordnern). Wichtig = schmaler Balken in
@@ -597,6 +645,8 @@ private fun FocusTodoRow(
     onEdit: () -> Unit,
     modifier: Modifier = Modifier,
     hint: String? = null,
+    /** Morgen-Modus: neutraler Plus-Kreis statt Häkchen (Einplanen ist kein Erledigen). */
+    planMarker: Boolean = false,
 ) {
     val folderColorHex = folder?.colorHex ?: colorToHex(MaterialTheme.colorScheme.primary)
     val rowBackground = MaterialTheme.colorScheme.surfaceVariant
@@ -632,7 +682,9 @@ private fun FocusTodoRow(
                 .clip(RoundedCornerShape(2.dp))
                 .background(if (todo.important) parseColor(folderColorHex) else Color.Transparent),
         )
-        TodoCheckbox(
+        if (planMarker) {
+            PlanMarker(color = MaterialTheme.colorScheme.primary)
+        } else TodoCheckbox(
             progress = progress,
             color = if (selectMode) MaterialTheme.colorScheme.primary else contentColor,
             checkColor = if (selectMode) MaterialTheme.colorScheme.onPrimary else rowBackground,
